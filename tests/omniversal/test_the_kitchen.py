@@ -1,13 +1,14 @@
 """
 Tests for The Kitchen.
 
-Five categories:
+Six categories:
   1. Structural tests -- each level has its canvas, start screen and controls.
   2. Self-containment tests -- the bundled engine is there and nothing is
      fetched from the network.
   3. Shift tests -- the Lights On task order and the things a hand can touch.
   4. Body tests -- how the feet and the apron are tied to the legs.
   5. Saving tests -- storage is guarded, documented and cleared.
+  6. People tests -- everyone runs on the player's body and rules.
 
 These read the levels as text. They don't run the 3D scene.
 """
@@ -112,12 +113,23 @@ class TestShift:
 
     def test_clocking_out_needs_the_lights_off(self, lights_on):
         assert "if (game.state === 'shift') setState('closing');" in lights_on
-        assert "else if (s === 'closing') { beep(1); tclock.msg = 'OUT';" in lights_on
+        assert "else if (s === 'closing') { beep(1); tclock.msgT = 0; tclock.msg = 'OUT';" in lights_on
+
+    def test_clocking_out_needs_the_chores_done(self, lights_on):
+        refuse = lights_on.index("s === 'closing' && tasksLeft().length")
+        assert refuse < lights_on.index("else if (s === 'closing') { beep(1);")
+
+    def test_chores_are_in_the_guide(self, lights_on):
+        chores = re.search(r"const CHORES = \[(.+?)\n\];", lights_on, flags=re.S).group(1)
+        names = re.findall(r"text: '([^']+)'", chores)
+        assert len(names) == 3
+        for name in names:
+            assert name in read("STAYME.md")
 
     def test_exit_door_stays_shut_until_clocked_out(self, lights_on):
         assert "if (game.state !== 'out') { knock('steel'); return; }" in lights_on
 
-    @pytest.mark.parametrize("handler", ["punch", "dent", "rattle", "dropKnife"])
+    @pytest.mark.parametrize("handler", ["punch", "dent", "rattle", "dropKnife", "writeLog", "pressFlap"])
     def test_touch_handler_is_defined_and_wired(self, lights_on, handler):
         assert f"function {handler}(" in lights_on
         assert re.search(rf"userData\.touch = (\(\) => )?{handler}\b", lights_on)
@@ -127,7 +139,7 @@ class TestBody:
     def test_stairs_take_one_tread_per_step(self, lights_on):
         run = float(re.search(r"RUN = (\.\d+)", lights_on).group(1))
         full, cut = map(float, re.search(
-            r"stride = \(\) => (\.\d+) - Math\.max\((\.\d+) \* me\.stairs", lights_on).groups())
+            r"stride = \(\) => \((\.\d+) - Math\.max\((\.\d+) \* me\.stairs", lights_on).groups())
         assert full - cut == pytest.approx(run)
 
     def test_feet_are_kept_apart(self, lights_on):
@@ -142,6 +154,29 @@ class TestBody:
         assert "frontOf(L.kl, L.al," in lights_on
 
 
+    def test_falling_mid_step_does_not_divide_by_zero(self, lights_on):
+        """Movement is zeroed on a fall, so the sidestep share must survive 0/0."""
+        assert "Math.abs(s) / (Math.hypot(f, s) || 1)" in lights_on
+
+
+class TestPeople:
+    def test_the_boss_moves_by_the_players_rules(self, lights_on):
+        tick = re.search(r"function bossTick\(dt\) \{(.+?)\n\}", lights_on, flags=re.S).group(1)
+        assert "move(dt); gait(dt); heights(dt);" in tick
+        assert "embody(dt);" in tick
+        assert tick.index("be(B)") < tick.index("move(dt)") < tick.index("be(you)")
+
+    def test_visits_fit_inside_the_shift(self, lights_on):
+        visits = [int(n) for n in re.search(r"at: \[([\d, ]+)\]", lights_on).group(1).split(",")]
+        shift = int(re.search(r"SHIFT: (\d+)", lights_on).group(1))
+        assert visits == sorted(visits)
+        assert visits[-1] + 40 < shift
+
+    def test_everything_said_is_also_shown(self, lights_on):
+        assert 'id="say" role="status"' in lights_on
+        assert "sayEl.textContent = text;" in lights_on
+
+
 class TestSaving:
     def test_storage_access_is_guarded(self, lights_on):
         for match in re.finditer(r"localStorage\.\w+\(", lights_on):
@@ -150,6 +185,11 @@ class TestSaving:
     def test_key_matches_docs(self, lights_on):
         key = re.search(r"const SAVE = '([\w.]+)'", lights_on).group(1)
         assert f"`{key}`" in read("STAYME.md")
+
+    def test_chores_and_visits_are_saved(self, lights_on):
+        snapshot = re.search(r"const snapshot = (.+?)\}\);", lights_on, flags=re.S).group(1)
+        for field in ("v:", "log:", "film:", "knives:"):
+            assert field in snapshot
 
     def test_walking_out_clears_the_save(self, lights_on):
         assert "setState('end'); keep();" in lights_on
