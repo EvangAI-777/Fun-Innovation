@@ -1600,7 +1600,7 @@ function keep() {
   if (!started || me.fall > 0) return;
   try { if (game.state === 'end') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
 }
-if (!hot) {
+{
   try {
     const d = JSON.parse(localStorage.getItem(SAVE));
     if (d && ['x', 'z', 'yaw', 'pitch', 't'].every(k => Number.isFinite(d[k])) && TASKS.some(t => t[0] === d.s)) {
