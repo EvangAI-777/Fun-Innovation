@@ -1226,7 +1226,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
             <div class="flex flex-wrap items-center gap-2.5 min-w-0">
               <span class="text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)]">Field Phase</span>
-              <span id="field-phase-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border tint-primary text-[var(--foreground)]">
+              <span id="field-phase-badge" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border tint-primary text-[var(--foreground)]">
                 Initializing…
               </span>
             </div>
@@ -1273,7 +1273,7 @@
           <!-- Interactive Canvas Container -->
           <div class="lg:col-span-8 space-y-2.5 min-w-0">
             <div id="canvas-wrap" class="relative w-full min-h-[340px] sm:min-h-[420px] h-[360px] sm:h-[440px] rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
-              <canvas id="resolution-canvas" class="block w-full h-full cursor-crosshair" aria-label="Interactive Resolution Field simulation canvas"></canvas>
+              <canvas id="resolution-canvas" class="block w-full h-full cursor-crosshair" role="img" aria-label="Resolution Field simulation: 32 agents moving between True North and two shallow decoys. The phase and meters above describe its state; use the Inject Ambiguity button to disturb it."></canvas>
             </div>
             <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
               Click or tap anywhere inside the field to drop an <strong class="font-medium text-[var(--foreground)]">Ambiguity Ripple</strong> and observe whether the task force collapses back into shallow closure or stays in negotiation.
@@ -1358,6 +1358,13 @@
                 class="focus-ring px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition-opacity"
               >
                 Reset Field
+              </button>
+              <button
+                id="btn-toggle-motion"
+                type="button"
+                class="focus-ring px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition-opacity"
+              >
+                Pause Motion
               </button>
             </div>
           </div>
@@ -2194,6 +2201,9 @@ window.LOOP_DATA = {
   window.initResolutionCanvas = function (options) {
     var noop = {
       destroy: function () {},
+      start: function () {},
+      stop: function () {},
+      settle: function () {},
       injectAmbiguity: function () {},
       reset: function () {}
     };
@@ -2213,6 +2223,7 @@ window.LOOP_DATA = {
     var palette = readThemePalette(colorParser);
 
     var destroyed = false;
+    var running = false;
     var rafId = null;
     var width = 0;
     var height = 0;
@@ -2426,6 +2437,9 @@ window.LOOP_DATA = {
 
       lastValidW = width;
       lastValidH = height;
+
+      // Resizing clears the canvas, so repaint when no animation frame will do it
+      if (!running) drawField(readSafeParams());
     }
 
     function spawnRipple(rx, ry, strength) {
@@ -3357,8 +3371,38 @@ window.LOOP_DATA = {
       ctx.restore();
     }
 
-    function frame(timestamp) {
+    function start() {
+      if (destroyed || running) return;
+      running = true;
+      lastTimestamp = 0;
+      measureAndResize();
+      rafId = window.requestAnimationFrame(frame);
+    }
+
+    function stop() {
+      running = false;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+
+    // Advance the simulation without animating, then paint the result once
+    function settle(seconds) {
       if (destroyed) return;
+      measureAndResize();
+      if (width < 20 || height < 20) return;
+      var dt = 1 / 60;
+      var steps = Math.round(seconds / dt);
+      var params = readSafeParams();
+      for (var i = 0; i < steps; i++) {
+        elapsedTime += dt;
+        stepPhysics(dt, params);
+      }
+      drawField(params);
+      emitState(true);
+    }
+
+    function frame(timestamp) {
+      if (destroyed || !running) return;
       rafId = window.requestAnimationFrame(frame);
 
       // Check size if currently zero (covers hidden-tab -> visible-tab transitions)
@@ -3382,8 +3426,8 @@ window.LOOP_DATA = {
       emitState(false);
     }
 
-    // Pointer interaction: drop an Ambiguity Ripple at click/tap point
-    function handlePointerDown(event) {
+    // Drop an Ambiguity Ripple at the click/tap point ("click", so a scroll swipe doesn't trigger it)
+    function handleCanvasClick(event) {
       if (destroyed) return;
       measureAndResize();
       if (width < 20 || height < 20) return;
@@ -3393,6 +3437,7 @@ window.LOOP_DATA = {
       if (Number.isFinite(x) && Number.isFinite(y)) {
         hasUserInteracted = true;
         spawnRipple(x, y, 1.15);
+        if (!running) settle(1);
       }
     }
 
@@ -3405,7 +3450,7 @@ window.LOOP_DATA = {
       measureAndResize();
     }
 
-    canvas.addEventListener('pointerdown', handlePointerDown);
+    canvas.addEventListener('click', handleCanvasClick);
     window.addEventListener('resize', handleWindowResize);
     window.addEventListener('themechange', handleThemeRefresh);
 
@@ -3439,19 +3484,15 @@ window.LOOP_DATA = {
       colorSchemeQuery.addEventListener('change', handleThemeRefresh);
     }
 
-    // Initial measurement & start animation loop
+    // Initial measurement; the caller decides when to start() the animation loop
     measureAndResize();
-    rafId = window.requestAnimationFrame(frame);
 
     return {
       destroy: function () {
         if (destroyed) return;
         destroyed = true;
-        if (rafId !== null && typeof window !== 'undefined' && window.cancelAnimationFrame) {
-          window.cancelAnimationFrame(rafId);
-        }
-        rafId = null;
-        canvas.removeEventListener('pointerdown', handlePointerDown);
+        stop();
+        canvas.removeEventListener('click', handleCanvasClick);
         window.removeEventListener('resize', handleWindowResize);
         window.removeEventListener('themechange', handleThemeRefresh);
         if (resizeObserver) {
@@ -3466,8 +3507,12 @@ window.LOOP_DATA = {
           colorSchemeQuery.removeEventListener('change', handleThemeRefresh);
         }
       },
+      start: start,
+      stop: stop,
+      settle: settle,
       injectAmbiguity: function (x, y) {
         injectAmbiguity(x, y);
+        if (!running) settle(1);
       },
       reset: function () {
         resetField();
@@ -3652,6 +3697,10 @@ window.LOOP_DATA = {
 
       var canvasController = null;
       var canvasInitialized = false;
+      var SETTLE_SECONDS = 12;
+      var motionPaused = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
 
       function createFreshScenarioState() {
         return {
@@ -4264,7 +4313,7 @@ window.LOOP_DATA = {
         syncSlidersUI();
 
         switchTab('field');
-        if (canvasInitialized && canvasController && typeof canvasController.reset === 'function') {
+        if (canvasController) {
           canvasController.reset();
         }
       }
@@ -4322,7 +4371,9 @@ window.LOOP_DATA = {
         var phase = state.phase || 'Productive Tension';
         var style = PHASE_STYLES[phase] || PHASE_STYLES['Productive Tension'];
 
-        if (badge) {
+        // Telemetry arrives 4x a second; only touch the live region when the phase changes
+        if (badge && badge.getAttribute('data-phase') !== phase) {
+          badge.setAttribute('data-phase', phase);
           badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border text-[var(--foreground)] ' + style.tintClass;
           badge.innerHTML =
             '<span class="w-2 h-2 rounded-full shrink-0" style="background-color: ' + style.dotColor + ';"></span>' +
@@ -4373,11 +4424,25 @@ window.LOOP_DATA = {
               onStateChange: updateFieldTelemetry
             });
             canvasInitialized = true;
+          }
+          if (motionPaused) {
+            canvasController.settle(SETTLE_SECONDS);
           } else {
-            // Ensure crisp resize if viewport changed while tab was hidden
-            window.dispatchEvent(new Event('resize'));
+            canvasController.start();
           }
         });
+      }
+
+      // With motion paused, jump straight to where the new settings would lead
+      function settleIfPaused() {
+        if (motionPaused && canvasController && activeTab === 'field') {
+          canvasController.settle(SETTLE_SECONDS);
+        }
+      }
+
+      function renderMotionButton() {
+        var btn = document.getElementById('btn-toggle-motion');
+        if (btn) btn.textContent = motionPaused ? 'Resume Motion' : 'Pause Motion';
       }
 
       function bindFieldControls() {
@@ -4388,6 +4453,7 @@ window.LOOP_DATA = {
             customPresetSource = '';
             fieldParams[key] = clamp(parseInt(slider.value, 10) || 0, 0, 100);
             syncSlidersUI();
+            settleIfPaused();
           });
         });
 
@@ -4405,6 +4471,7 @@ window.LOOP_DATA = {
             fieldParams.autonomy = preset.autonomy;
             fieldParams.patience = preset.patience;
             syncSlidersUI();
+            settleIfPaused();
           });
         }
 
@@ -4422,10 +4489,26 @@ window.LOOP_DATA = {
           resetBtn.addEventListener('click', function () {
             if (canvasController && typeof canvasController.reset === 'function') {
               canvasController.reset();
+              settleIfPaused();
             }
           });
         }
 
+        var motionBtn = document.getElementById('btn-toggle-motion');
+        if (motionBtn) {
+          motionBtn.addEventListener('click', function () {
+            motionPaused = !motionPaused;
+            renderMotionButton();
+            if (!canvasController) return;
+            if (motionPaused) {
+              canvasController.stop();
+            } else {
+              canvasController.start();
+            }
+          });
+        }
+
+        renderMotionButton();
         syncSlidersUI();
       }
 
@@ -4528,6 +4611,8 @@ window.LOOP_DATA = {
 
         if (nextTab === 'field') {
           ensureCanvasReady();
+        } else if (canvasController) {
+          canvasController.stop();
         }
       }
 
@@ -4588,12 +4673,6 @@ window.LOOP_DATA = {
             }
           });
         }
-
-        window.addEventListener('beforeunload', function () {
-          if (canvasController && typeof canvasController.destroy === 'function') {
-            canvasController.destroy();
-          }
-        });
       }
 
       // =====================================================================
