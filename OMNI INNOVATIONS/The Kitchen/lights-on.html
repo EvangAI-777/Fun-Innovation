@@ -17,6 +17,8 @@
   #veil p { font-size: 13px; line-height: 1.6; margin: 0 0 8px; color: #9a9488; max-width: 300px; }
   #enter { margin-top: 22px; border: 1px solid #6d675c; background: none; color: #e4dfd4; font: inherit;
     letter-spacing: .25em; font-size: 13px; padding: 12px 26px; cursor: pointer; }
+  #over { margin-top: 14px; border: 0; background: none; color: #8d877b; font: inherit; letter-spacing: .2em; font-size: 11px; padding: 8px 12px; cursor: pointer; }
+  #over[hidden] { display: none; }
   #status { margin-top: 18px; font-size: 12px; color: #6d675c; min-height: 16px; }
   #fall { position: fixed; top: 14px; right: 14px; z-index: 3; border: 1px solid rgba(200,195,185,.25); display: none;
     background: rgba(0,0,0,.25); color: rgba(220,215,205,.6); font: 11px Georgia, serif; letter-spacing: .2em;
@@ -46,7 +48,9 @@
   <p id="hintTouch">Left thumb walks. Right thumb looks. Tap a thing to put your hand on it.</p>
   <p id="hintKeys">W A S D walks. Mouse looks. Click to put your hand on a thing.</p>
   <p>Look down.</p>
+  <p id="kept" hidden>Your shift is where you left it.</p>
   <button id="enter">STAY</button>
+  <button id="over" hidden>START OVER</button>
   <div id="status">building the kitchen&hellip;</div>
 </div>
 <script src="vendor/three.min.js"></script>
@@ -1106,7 +1110,7 @@ function gameTick(dt) {
 }
 exitDoor.userData.touch = exitBar.userData.touch = () => {
   if (game.state !== 'out') { knock('steel'); return; }
-  knock('steel'); setState('end'); fadeEl.classList.add('on');
+  knock('steel'); setState('end'); keep(); fadeEl.classList.add('on');
 };
 
 /* ---------- controls: walk, look, and put a hand on what you tap ---------- */
@@ -1114,7 +1118,7 @@ const veil = document.getElementById('veil'), stick = document.getElementById('s
 let started = false;
 const lockPointer = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
 document.getElementById('enter').addEventListener('click', () => {
-  started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); audio(); if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); audio(); if (game.state === 'shift') ambience(true); if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
   if (!isTouch) lockPointer();
 });
 fallBtn.addEventListener('click', e => { e.stopPropagation(); me.fall = 0; fallBtn.style.display = 'none'; });
@@ -1221,10 +1225,29 @@ const hot = window.claude?.hot;
 function restore(d) {
   if (!d || typeof d.x !== 'number') return;
   window.__dbg.set(d.x, d.z, d.yaw, d.pitch); if (d.s && d.s !== 'end') setState(d.s); game.shiftT = d.t || 0;
-  (d.on || []).forEach((v, i) => { if (fixtures[i]) fixtures[i].on = v ? 1 : 0; }); if (d.msg) tclock.msg = d.msg;
+  (d.on || []).forEach((v, i) => { if (fixtures[i]) fixtures[i].on = v ? 1 : 0; }); if (d.msg) tclock.msg = d.msg === 'ALREADY IN' ? 'IN' : d.msg;
+  if (tclock.msg === 'IN') tclock.led.material.color.set(0x35e06a);
 }
-try { hot?.snapshot?.(() => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg })); } catch (e) {}
+const snapshot = () => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg });
+try { hot?.snapshot?.(snapshot); } catch (e) {}
 try { if (hot?.ready) hot.ready(restore); else restore(hot?.data); } catch (e) {}
+// the shift is kept in this browser, and let go once you have walked out
+const SAVE = 'theKitchen.lightsOn.v1';
+function keep() {
+  if (!started || me.fall > 0) return;
+  try { if (game.state === 'end') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
+}
+if (!hot) {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE));
+    if (d && ['x', 'z', 'yaw', 'pitch', 't'].every(k => Number.isFinite(d[k])) && TASKS.some(t => t[0] === d.s)) {
+      restore(d); document.getElementById('kept').hidden = document.getElementById('over').hidden = false;
+    }
+  } catch (e) {}
+  setInterval(keep, 2000); window.addEventListener('pagehide', keep);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  document.getElementById('over').addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); });
+}
 statusEl.textContent = '';
 frame();
 
