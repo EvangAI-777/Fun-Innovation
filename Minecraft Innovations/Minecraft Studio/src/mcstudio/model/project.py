@@ -138,9 +138,10 @@ class ModProject:
 
     @property
     def java_class_name(self) -> str:
-        """Main mod class name (PascalCase from mod ID)."""
-        from mcstudio.codegen.java import to_pascal_case
-        return to_pascal_case(self.mod_id)
+        """Main mod class name (PascalCase from mod ID), with Mod at the end if another class needs that name."""
+        from mcstudio.codegen.java import USED_CLASSES, to_pascal_case
+        name = to_pascal_case(self.mod_id)
+        return f"{name}Mod" if name in USED_CLASSES | {e.java_class_name for e in self.entities} else name
 
     # --- Serialization ---
 

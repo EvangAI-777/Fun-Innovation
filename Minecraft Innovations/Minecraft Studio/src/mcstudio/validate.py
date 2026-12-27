@@ -148,11 +148,13 @@ def _wrong_types(project: ModProject) -> Iterator[Problem]:
         if get_origin(hint) is not list or not isinstance(value, (list, tuple)):
             yield from (Problem(ERROR, "", message) for message in _misfits(value, hint, name))
             continue
+        expected = get_args(hint)[0]
         for number, thing in enumerate(value, 1):
+            fits = is_dataclass(thing) and isinstance(thing, expected)
             # The first field of everything with an ID is that ID
-            label = getattr(thing, fields(thing)[0].name) if is_dataclass(thing) and name != "event_handlers" else number
+            label = getattr(thing, fields(thing)[0].name) if fits and name != "event_handlers" else number
             where = f"{name.removesuffix('s').replace('entitie', 'entity').replace('_', ' ')} {label!r}"
-            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if is_dataclass(thing) else str, ""))
+            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if fits else expected, ""))
 
 
 def _misfits(value, hint, path: str) -> Iterator[str]:
@@ -192,6 +194,7 @@ class _Validator:
             | {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)},
             "block": {b.block_id for b in project.blocks},
             "entity": {e.entity_id for e in project.entities},
+            "advancement": {a.advancement_id for a in project.advancements},
             "biome": {b.biome_id for b in project.biomes},
             "item_tag": self._own_tags(project.items),
             "block_tag": self._own_tags(project.blocks),
@@ -468,7 +471,9 @@ class _Validator:
         for height in (placement.height_min, placement.height_max):
             if not -2032 <= height <= 2031:
                 self.error(where, f"height {height} is outside what Minecraft allows, -2032 to 2031")
-        self._range(where, "the height range", placement.height_min, placement.height_max)
+        if placement.height_min > placement.height_max:
+            self.warn(where, f"height_min {placement.height_min} is above height_max {placement.height_max}, "
+                             f"so Minecraft puts all of them at {placement.height_min}")
 
     # --- Recipes ---
 
@@ -607,8 +612,8 @@ class _Validator:
             self._reference(where, advancement.display.icon, "item", what="icon", air=False)
 
             parent, seen = parents[advancement.advancement_id], []
-            if parent and ":" not in parent and parent not in parents:
-                self.error(where, f"parent {parent!r} isn't in this mod.{self._suggest(parent, set(parents), frozenset())}")
+            if advancement.parent:
+                self._reference(where, advancement.parent, "advancement", what="parent", own_only=True)
             while parent in parents and parent not in seen:
                 seen.append(parent)
                 parent = parents[parent]

@@ -119,6 +119,8 @@ class TestTypes:
     @pytest.mark.parametrize("change,message", [
         (lambda p: setattr(p, "mc_version", None), "error: mc_version must be text, got None"),
         (lambda p: setattr(p, "blocks", None), "error: blocks must be a list, got None"),
+        (lambda p: setattr(p, "blocks", [Item("gem")]), f"error: block 1: must be a Block, got {Item('gem')!r}"),
+        (lambda p: p.recipes.append("x"), "error: recipe 1: must be a Recipe, got 'x'"),
         (lambda p: p.authors.append(5), "error: author 1: must be text, got 5"),
         (lambda p: setattr(p.items[0], "max_stack_size", 1.5), "error: item 'gem': max_stack_size must be a whole number, got 1.5"),
         (lambda p: setattr(p.blocks[0], "hardness", "hard"), "error: block 'ore': hardness must be a number, got 'hard'"),
@@ -321,7 +323,7 @@ class TestWorldgen:
 
     def test_upside_down_height(self):
         feature = PlacedFeature("f", placement=PlacementConfig(height_min=50, height_max=10))
-        only(self.biomes(Biome("a", features=[feature]), severity=WARNING), "above its maximum")
+        only(self.biomes(Biome("a", features=[feature]), severity=WARNING), "puts all of them at 50")
 
 
 class TestRecipes:
@@ -419,7 +421,8 @@ class TestAdvancements:
 
     @pytest.mark.parametrize("fields,message", [
         ({"icon": "minecraft:bow1"}, "icon"), ({"trigger": "minecraft:tik"}, "Did you mean 'minecraft:tick'?"),
-        ({"parent": "nope"}, "parent 'nope' isn't in this mod"), ({"parent": "demo:a"}, "its own ancestor"),
+        ({"parent": "nope"}, "parent 'nope' isn't an advancement in this mod"),
+        ({"parent": "minecraft:story/rot"}, "Did you mean 'minecraft:story/root'?"), ({"parent": "demo:a"}, "its own ancestor"),
         ({"criteria": ("x", "x")}, "more than one criterion"), ({"requirements": [["x"], ["y"]]}, "no criterion with that name"),
         ({"criteria": ("x", "y"), "requirements": [["x"]]}, "missing from the requirements"),
         ({"criteria": (), "requirements": []}, "Leave the requirements out"),
@@ -432,7 +435,8 @@ class TestAdvancements:
         assert len(self.advancements(*loop)) == 2
 
     def test_parents_that_work(self):
-        assert self.advancements(self.make(), self.make("b", parent="a"), self.make("c", parent="minecraft:story/root")) == []
+        assert self.advancements(self.make(), self.make("b", parent="a"), self.make("c", parent="minecraft:story/root"),
+                                 self.make("d", parent="other:thing")) == []
 
 
 class TestEventsAndConfig:

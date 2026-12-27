@@ -303,7 +303,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt) plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-594 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+614 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 

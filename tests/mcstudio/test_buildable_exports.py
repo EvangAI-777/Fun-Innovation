@@ -10,6 +10,7 @@ from full_project import make_full_project
 from mcstudio import cli
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import default_attributes, generate_entity_class
+from mcstudio.codegen.java import USED_CLASSES
 from mcstudio.codegen.worldgen import (
     generate_configured_feature_json, generate_dimension_json, generate_placed_feature_json, generate_worldgen_files,
 )
@@ -265,6 +266,29 @@ class TestWorldgen:
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))
         assert code.count('"some_ore"') == 1
+
+
+class TestClassNames:
+    @pytest.mark.parametrize("loader", EXPORTERS)
+    @pytest.mark.parametrize("mod_id,entity,classes", [
+        ("item", "cow", {"ItemMod", "CowEntity"}), ("string", "living", {"StringMod", "LivingMobEntity"}),
+        ("foo_entity", "foo", {"FooEntityMod", "FooEntity"}), ("mod", "fox", {"ModMod", "FoxEntity"}),
+    ])
+    def test_own_classes_never_share_a_name(self, loader, mod_id, entity, classes, tmp_path):
+        project = make_full_project("1.21.4")
+        project.mod_id = mod_id
+        project.add_entity(EntityType(entity))
+        files = list(export_project(project, loader, tmp_path).rglob("*.java"))
+        own = {p.stem for p in files}
+        assert classes <= own and not own & USED_CLASSES
+        assert not (own - {p.stem for p in files if p.parent.name == "client"}) & set(re.findall(
+            r"^import (?:static )?(?!com\.)[\w.]*\.(\w+);", "\n".join(p.read_text() for p in files), re.M))
+
+    def test_every_class_the_exports_import_is_known(self, exports):
+        for (loader, version), root in exports.items():
+            for path in root.rglob("*.java"):
+                imports = re.findall(r"^import (?:static )?(?!com\.fullmod)[\w.]*\.(\w+);", path.read_text(), re.M)
+                assert set(imports) <= USED_CLASSES, (loader, version, path.name)
 
 
 class TestSpawns:

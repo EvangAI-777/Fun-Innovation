@@ -23,6 +23,7 @@ REGISTRIES = {
 # Folders under data/minecraft. Before 1.21 the tag folders had an s
 FOLDERS = {
     "biome": ["worldgen/biome"], "biome_tag": ["tags/worldgen/biome"],
+    "advancement": ["advancement", "advancements"],
     "item_tag": ["tags/item", "tags/items"], "block_tag": ["tags/block", "tags/blocks"],
 }
 
