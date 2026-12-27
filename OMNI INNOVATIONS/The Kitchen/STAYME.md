@@ -74,7 +74,7 @@ Twice during the shift, the tall boss comes down the stairs. He says one thing a
 
 **Voices.** He speaks as a buzz through three moving resonances, so you hear the shape of the words. The words are on screen.
 
-**Saving.** Lights On keeps your shift in this browser's `localStorage` under `theKitchen.lightsOn.v1`, so you can close the tab and come back to the same spot. **START OVER** on the title screen clears it, and so does walking out. Nothing is sent anywhere.
+**Saving.** Lights On keeps your shift in this browser's `localStorage` under `theKitchen.lightsOn.v1`, so you can close the tab and come back to the same spot. **START OVER** on the title screen clears it, and so does walking out. Each place you play keeps its own save, so a shift started in the Claude artifact won't show up on the website. Nothing is sent anywhere.
 
 **Everything is drawn by code.** There are no image, model or sound files. Textures are painted onto canvases when the page opens, and sound is synthesized.
 
@@ -85,7 +85,7 @@ Twice during the shift, the tall boss comes down the stairs. He says one thing a
 - Only one other person, and he only does one thing.
 - His face doesn't move when he talks.
 - Spinning without stopping while you walk can make you dip low for a moment.
-- Tested with emulated phone touches, not yet on a real phone since the first build.
+- This version has only been tested with emulated phone touches. The last one played on a real phone was the December 17 build.
 
 ## Working on It
 
@@ -112,6 +112,7 @@ All in Lights On.
 - **Added** -- picking knives up off the floor.
 - **Changed** -- hands and shoes are sculpted instead of built from boxes, and the door at the top of the stairs opens.
 - **Added** -- the shift is saved, with START OVER.
+- **Fixed** -- saving and START OVER work inside a Claude artifact too.
 
 ### [v0.2.0] - 2026-12-27
 
