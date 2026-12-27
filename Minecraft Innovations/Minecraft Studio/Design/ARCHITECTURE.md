@@ -265,7 +265,7 @@ studio_project.db
 
 This architecture document describes the full vision. The project is being built in layers, with each layer fully functional before the next begins.
 
-### Layer 1: Data Model + Export Engine (v0.2.0 -- complete)
+### Layers 1 and 2: Data Model, Export Engine and Abstraction Layer (v0.4.0)
 
 The Python prototype implements the **Project Model** and **Export Engine** subsystems from the diagram above. This is the foundation that proves the cross-loader abstraction works before investing in the full IDE shell.
 
@@ -275,15 +275,18 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Project Model -- Item registry | `mcstudio.model.item` -- food, tool, creative tab support | Done |
 | Project Model -- Recipe registry | `mcstudio.model.recipe` -- all 7 vanilla types | Done |
 | Project Model -- Loot table registry | `mcstudio.model.loot` -- pools, conditions, functions | Done |
-| Project Model -- Entity registry | `mcstudio.model.entity` -- 8 base classes, 15 AI goals, spawn rules | Done (model only) |
-| Project Model -- World gen registry | `mcstudio.model.worldgen` -- biomes, features, placement | Done (model only) |
+| Project Model -- Entity registry | `mcstudio.model.entity` -- 8 base classes, 15 AI goals, spawn rules, per-loader Java codegen | Done |
+| Project Model -- World gen registry | `mcstudio.model.worldgen` -- biomes, features, placement, codegen | Done |
+| Project Model -- Advancements | `mcstudio.model.advancement` -- display, criteria, requirements | Done |
+| Project Model -- Events | `mcstudio.model.event` -- 14 event types, per-loader codegen | Done |
+| Project Model -- Configs | `mcstudio.model.config` -- typed entries with ranges, per-loader codegen | Done |
 | Project Model -- Serialization | JSON save/load with full round-trip | Done |
 | Export Engine -- Fabric | Complete Fabric Loom project generation | Done |
 | Export Engine -- Forge | Complete Forge Gradle project generation | Done |
 | Export Engine -- NeoForge | Complete NeoForge Gradle project generation | Done |
 | Export Engine -- Data Pack | Vanilla data pack generation | Done |
-| Export Engine -- Quilt | Quilt Loom project generation | Not started |
-| Export Engine -- Resource Pack | Standalone resource pack generation | Not started |
+| Export Engine -- Quilt | Quilt Loom project generation | Done |
+| Export Engine -- Resource Pack | Standalone resource pack generation | Done |
 | Export Engine -- Multiloader | Architectury project generation | Not started |
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
 | Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
@@ -295,11 +298,11 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Testing Environment | -- | Not started (Layer 8) |
 | IDE Shell | -- | Not started (Layer 4) |
 
-**What "model only" means:** Entity and world gen types have complete data models with serialization, validation, and test coverage, but the exporters don't yet generate Java entity classes or biome JSON for specific loaders. The model is ready; the code generation for these types is the next step.
+**What is left in Layer 2:** see the task table in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
-**What Layer 1 proves:** A mod can be defined once as a structured data model and exported to three different modloaders (Fabric, Forge, NeoForge) plus vanilla data packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
+**What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt) plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-118 passing tests. Zero external dependencies.
+219 passing tests. Zero external dependencies.
 
 ---
 
