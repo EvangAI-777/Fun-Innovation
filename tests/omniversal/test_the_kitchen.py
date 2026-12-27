@@ -200,7 +200,13 @@ class TestSaving:
 
     def test_walking_out_clears_the_save(self, lights_on):
         assert "setState('end'); keep();" in lights_on
-        assert "if (game.state === 'end') localStorage.removeItem(SAVE);" in lights_on
+        assert "if (game.state === 'end') { letGo(); return; }" in lights_on
+
+    def test_start_over_beats_an_older_host_snapshot(self, lights_on):
+        assert "over = true; letGo(); location.reload();" in lights_on
+        assert "JSON.stringify({ at: Date.now() })" in lights_on
+        assert "(d.at || 0) < savedAt" in lights_on
+        assert "over ? null : ({ at: Date.now()," in lights_on
 
 
 class TestDocumentation:
