@@ -29,6 +29,8 @@ from mcstudio.model.attachment import AttachmentTarget
 from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
+from mcstudio.model.terrain import DensityNode, NodeKind
+from mcstudio.model.worldgen import FeatureType
 from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
@@ -109,6 +111,15 @@ def validate(project: ModProject) -> list[Problem]:
 @lru_cache
 def _vanilla_groups() -> dict[str, dict[str, str]]:
     return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text())
+
+
+_ORE_GROUND = {"stone", "granite", "diorite", "andesite", "deepslate", "tuff"}
+
+
+@lru_cache
+def vanilla_noises() -> dict[str, list]:
+    """Minecraft's own noises: the first octave and the amplitudes of each. They are the same in every version we know."""
+    return json.loads(Path(__file__).with_name("vanilla_noises.json").read_text())
 
 
 @lru_cache
@@ -271,7 +282,7 @@ class _Validator:
         self._ids()
         self._java_names()
         for check in (
-            self._blocks, self._items, self._entities, self._biomes, self._recipes, self._recipe_types, self._loot_tables,
+            self._blocks, self._items, self._entities, self._biomes, self._terrain, self._recipes, self._recipe_types, self._loot_tables,
             self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
             self._config,
         ):
@@ -611,6 +622,91 @@ class _Validator:
                         f"feature {feature.feature_id!r}",
                         f"biomes {owner!r} and {biome.biome_id!r} define it differently. Give one of them another ID",
                     )
+
+    def _terrain(self) -> None:
+        terrain, where = self.project.terrain, "terrain"
+        if terrain is None:
+            return
+        if not self.project.biomes:
+            self.warn(where, "does nothing yet. The mod only gets a dimension of its own once it has a biome")
+        for kind, names in (("node", [n.node_id for n in terrain.nodes]), ("noise", [n.noise_id for n in terrain.noises])):
+            for repeat in _repeated(names):
+                self.error(where, f"has more than one {kind} called {repeat!r}")
+        if not -64 <= terrain.sea_level <= 320:
+            self.error(where, f"sea_level must be -64 to 320, got {terrain.sea_level}")
+        for what in ("block", "fluid", "top_block", "under_block"):
+            self._reference(where, getattr(terrain, what), "block", what=what)
+        if terrain.fluid not in ("minecraft:water", "minecraft:lava", "minecraft:air", "water", "lava", "air"):
+            self.warn(where, f"fluid is {terrain.fluid!r}, which isn't a fluid, so the sea is solid")
+        for noise in terrain.noises:
+            if not noise.amplitudes or not all(map(_is_number, noise.amplitudes)):
+                self.error(where, f"noise {noise.noise_id!r} needs a list of numbers as its amplitudes")
+            if not -32 <= noise.first_octave <= 32:
+                self.error(where, f"first_octave of noise {noise.noise_id!r} must be -32 to 32, got {noise.first_octave}")
+        for source, user in [(terrain.output, "output"), *((n.input(i), f"node {n.node_id!r}") for n in terrain.nodes for i in n.kind.inputs)]:
+            if isinstance(source, str) and terrain.get_node(source) is None:
+                self.error(where, f"{user} is connected to {source!r}, which doesn't exist")
+            elif not isinstance(source, str) and not (_is_number(source) and abs(source) <= 1_000_000):
+                self.error(where, f"{user} needs a node or a number from -1000000 to 1000000, got {_show(source)}")
+        circles = set()
+        for node in terrain.nodes:
+            try:
+                terrain.used_by(node.node_id)
+            except ValueError as error:
+                circle = str(error).removeprefix("goes round in a circle: ").split(" -> ")
+                if frozenset(circle) not in circles:
+                    circles.add(frozenset(circle))
+                    self.error(where, str(error))
+            self._density_node(f"terrain node {node.node_id!r}", node)
+        if circles:
+            return
+        used = terrain.used_by(terrain.output)
+        for node in terrain.nodes:
+            if node.node_id not in used:
+                self.warn(where, f"node {node.node_id!r} isn't connected to the output, so it does nothing")
+            if node.kind in (NodeKind.FLAT_CACHE, NodeKind.CACHE_2D):
+                if tall := [n for n in terrain.used_by(node.node_id) if self._depends_on_height(terrain.get_node(n))]:
+                    self.warn(where, f"node {node.node_id!r} remembers one value for all heights, but {tall[0]!r} changes with height")
+        ground = terrain.block.removeprefix("minecraft:")
+        if ground in vanilla_names("block", self.project.mc_version) - _ORE_GROUND and terrain.get_node(terrain.output):
+            if any(f.feature_type == FeatureType.ORE for b in self.project.biomes for f in b.features):
+                self.warn(where, f"Minecraft only puts ores in stone, so there won't be any in ground made of {terrain.block!r}")
+        if _is_number(terrain.output):
+            self.warn(where, f"the output is the plain number {terrain.output}, so the world is all {'ground' if terrain.output > 0 else 'air or sea'}")
+
+    @staticmethod
+    def _depends_on_height(node: DensityNode) -> bool:
+        return node.kind == NodeKind.Y_GRADIENT or node.kind == NodeKind.NOISE and node.setting("y_scale") != 0
+
+    def _density_node(self, where: str, node: DensityNode) -> None:
+        for name in node.kind.settings:
+            value = node.setting(name)
+            if name == "noise":
+                own = isinstance(value, str) and self.project.terrain.get_noise(value)
+                known = {f"minecraft:{n}" for n in vanilla_noises()}
+                if not isinstance(value, str) or not own and f"minecraft:{value.removeprefix('minecraft:')}" not in known and (
+                    ":" not in value or value.startswith("minecraft:")
+                ):
+                    self.error(where, f"there is no noise {value!r}")
+            elif name == "points":
+                self._spline(where, value)
+            elif name in ("from_y", "to_y"):
+                if not _is_whole_number(value) or not -4064 <= value <= 4062:
+                    self.error(where, f"{name} must be a whole number from -4064 to 4062, got {_show(value)}")
+            elif not _is_number(value) or abs(value) > 1_000_000:
+                self.error(where, f"{name} must be a number from -1000000 to 1000000, got {_show(value)}")
+        if node.kind == NodeKind.Y_GRADIENT and node.setting("from_y") == node.setting("to_y"):
+            self.error(where, "from_y and to_y are the same, so there is nothing between them")
+        if node.kind == NodeKind.CLAMP and all(_is_number(node.setting(n)) for n in ("min", "max")) and node.setting("min") > node.setting("max"):
+            self.error(where, "min is above max")
+
+    def _spline(self, where: str, points) -> None:
+        if not isinstance(points, (list, tuple)) or not points or not all(
+            isinstance(p, (list, tuple)) and len(p) == 3 and all(map(_is_java_float, p)) for p in points
+        ):
+            self.error(where, "points must be a list of [input, output, slope], all numbers")
+        elif any(a[0] >= b[0] for a, b in zip(points, points[1:])):
+            self.error(where, "the points must go from the lowest input to the highest")
 
     def _feature(self, feature) -> None:
         where, placement = f"feature {feature.feature_id!r}", feature.placement

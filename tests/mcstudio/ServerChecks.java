@@ -44,14 +44,19 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -240,6 +245,42 @@ public class ServerChecks {
             && dirt.soundName.equals("crunch") && dirt.spot.equals(BlockPos.ZERO), "defaults of a custom recipe");
         check(MeltingRecipe.find(level, new ItemStack(Items.SAND)).filter(r -> r.result.is(Items.GLASS) && r.result.getCount() == 2).isPresent(),
             "a recipe type without fields");
+    }
+
+    /** The land of the mod's dimension, compared with what the editor's preview says about the same seed. */
+    private static void checkTerrain(MinecraftServer server) {
+        ServerLevel own = server.getLevel(ResourceKey.create(Registries.DIMENSION, id("fullmod:fullmod")));
+        NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) own.getChunkSource().getGenerator();
+        RandomState state = RandomState.create(
+            generator.generatorSettings().value(), server.registryAccess().lookupOrThrow(Registries.NOISE), /*SEED*/L);
+        double[][] values = {/*DENSITIES*/};
+        for (double[] v : values) {
+            double density = state.router().initialDensityWithoutJaggedness().compute(
+                new DensityFunction.SinglePointContext((int) v[0], (int) v[1], (int) v[2]));
+            check(Math.abs(density - v[3]) < 1e-6, "terrain at " + (int) v[0] + " " + (int) v[1] + " " + (int) v[2] + ", got " + density + " for " + v[3]);
+        }
+        String[][] columns = {/*COLUMNS*/};
+        for (String[] c : columns) {
+            NoiseColumn column = generator.getBaseColumn(Integer.parseInt(c[0]), Integer.parseInt(c[1]), own, state);
+            StringBuilder real = new StringBuilder();
+            for (int y = -64; y < 320; y++) {
+                BlockState block = column.getBlock(y);
+                real.append(block.isAir() ? ' ' : block.is(Blocks.WATER) ? '~' : block.is(Blocks.LAVA) ? 'L' : block.is(FullmodBlocks.STONE_BLOCK/*GET*/) ? '#' : '?');
+            }
+            check(real.toString().equals(c[2]), "the ground at " + c[0] + " " + c[1] + ", got\n" + real + "\nfor\n" + c[2]);
+        }
+        // Grass, dirt and bedrock go on in a real chunk
+        int grass = 0, dirt = 0;
+        own.getChunk(3, 3);
+        for (int x = 48; x < 64; x++) for (int z = 48; z < 64; z++) {
+            for (int y = -64; y < 200; y++) {
+                BlockState block = own.getBlockState(new BlockPos(x, y, z));
+                if (block.is(Blocks.GRASS_BLOCK)) grass++;
+                if (block.is(Blocks.COARSE_DIRT)) dirt++;
+            }
+            check(own.getBlockState(new BlockPos(x, -64, z)).is(Blocks.BEDROCK), "bedrock");
+        }
+        check(dirt > 50, "dirt on the ground, got " + dirt + " and " + grass + " grass");
     }
 
     private static ItemStack bottle(Item item, String potion) {
@@ -481,6 +522,7 @@ public class ServerChecks {
         ServerLevel own = server.getLevel(ResourceKey.create(Registries.DIMENSION, id("fullmod:fullmod")));
         check(own != null, "dimension");
         if (own != null) {
+            checkTerrain(server);
             int ores = 0;
             for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) {
                 own.getChunk(x >> 4, z >> 4);

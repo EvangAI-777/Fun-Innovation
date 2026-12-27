@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
+from mcstudio.codegen.terrain import terrain_files
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
@@ -95,7 +96,7 @@ def _climate_points(biomes: list[Biome]) -> list[dict[str, float]]:
     return points
 
 
-def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
+def generate_dimension_json(biomes: list[Biome], mod_id: str, settings: str = "minecraft:overworld") -> dict:
     """An overworld-like dimension made of the mod's biomes, laid out by their climate values.
 
     A biome only generates where a dimension uses it. This is that place: ``/execute in <mod>:<mod>``.
@@ -105,7 +106,7 @@ def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
         "type": "minecraft:overworld",
         "generator": {
             "type": "minecraft:noise",
-            "settings": "minecraft:overworld",
+            "settings": settings,
             "biome_source": {
                 "type": "minecraft:multi_noise",
                 "biomes": [
@@ -377,7 +378,12 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
         files[f"worldgen/placed_feature/{feature.feature_id}.json"] = generate_placed_feature_json(
             feature, project.mod_id, version,
         )
-    files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id)
+    settings = "minecraft:overworld"
+    if project.terrain:
+        settings = f"{project.mod_id}:{project.mod_id}"
+        made = terrain_files(project.terrain, project.mod_id, lambda b: f"{project.mod_id}:{b}" if b in own_blocks else b)
+        files |= {f"worldgen/{path}": data for path, data in made.items()}
+    files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id, settings)
     return files
 
 

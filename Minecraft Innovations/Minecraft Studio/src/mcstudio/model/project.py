@@ -23,6 +23,7 @@ from .particle import Particle
 from .potion import Potion
 from .screen import Screen
 from .sound import Sound
+from .terrain import Terrain
 
 
 def _validate_mod_id(mod_id: str) -> str:
@@ -66,6 +67,7 @@ class ModProject:
     packets: list[Packet] = field(default_factory=list)
     screens: list[Screen] = field(default_factory=list)
     config: ModConfig | None = None
+    terrain: Terrain | None = None  # the land of the mod's own dimension; None = like the Overworld
 
     def __post_init__(self) -> None:
         self.mod_id = _validate_mod_id(self.mod_id)
@@ -252,6 +254,7 @@ class ModProject:
             "packets": [p.to_dict() for p in self.packets],
             "screens": [s.to_dict() for s in self.screens],
             "config": self.config.to_dict() if self.config else None,
+            "terrain": self.terrain.to_dict() if self.terrain else None,
         }
 
     def save(self, path: str | Path) -> Path:
@@ -311,6 +314,8 @@ class ModProject:
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)
+        if data.get("terrain"):
+            project.terrain = Terrain.from_dict(data["terrain"])
         return project
 
     def __repr__(self) -> str:

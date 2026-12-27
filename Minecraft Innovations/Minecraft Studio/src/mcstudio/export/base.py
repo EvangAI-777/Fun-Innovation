@@ -179,6 +179,8 @@ class Exporter(ABC):
                 add("blocks", tag, block.block_id)
             if block.requires_tool and not _VANILLA_MINING_TAGS & {tag.removeprefix("minecraft:") for tag in block.tags}:
                 add("blocks", f"mineable/{_MINING_TOOLS.get(block.material, 'pickaxe')}", block.block_id)
+            if project.terrain and full_block_id(project, project.terrain.block) == f"{project.mod_id}:{block.block_id}":
+                add("blocks", "stone_ore_replaceables", block.block_id)  # or the ground would have no ores
         for item in project.items:
             for tag in item.tags:
                 add("items", tag, item.item_id)

@@ -27,6 +27,7 @@ from mcstudio.model.recipe import (
 from mcstudio.model.screen import Screen, Widget, WidgetType
 from mcstudio.model.particle import Particle, ParticleShape
 from mcstudio.model.sound import Sound, SoundVariant
+from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 FEATURE_BLOCKS = {
@@ -275,11 +276,42 @@ def _worldgen(p: ModProject) -> None:
                       placement=PlacementConfig(4, -32, 64, kind, rarity=2))
         for kind in HeightRangeType
     ]
+    p.terrain = _terrain()
     p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
                       foliage_color="#11FF11", features=features,
                       spawn_costs={"shadow_beast": {"energy_budget": 0.7, "charge": 0.15}}))
     p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[2::-1]))
     p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
+
+
+def _terrain() -> Terrain:
+    """Hills with caves, made with every kind of node there is."""
+    kind = NodeKind
+    return Terrain([
+        DensityNode("height", kind.Y_GRADIENT, settings={"from_y": 0, "to_y": 128, "from_value": 1.0, "to_value": -1.0}),
+        DensityNode("bumps", kind.NOISE, settings={"noise": "minecraft:surface", "xz_scale": 0.5, "y_scale": 0.0}),
+        DensityNode("bumps_once", kind.FLAT_CACHE, {"input": "bumps"}),
+        DensityNode("curve", kind.SPLINE, {"input": "bumps_once"}, {"points": [[-0.6, -0.4, 0.0], [0.0, 0.1, 0.8], [0.5, 0.3, 0.1]]}),
+        DensityNode("curve_once", kind.CACHE_2D, {"input": "curve"}),
+        DensityNode("hills", kind.ADD, {"a": "height", "b": "curve_once"}),
+        DensityNode("lumps", kind.NOISE, settings={"noise": "lump", "xz_scale": 1.0, "y_scale": 1.5}),
+        DensityNode("lumps_once", kind.CACHE_ONCE, {"input": "lumps"}),
+        DensityNode("lumps_cubed", kind.CUBE, {"input": "lumps_once"}),
+        DensityNode("lumps_flat", kind.HALF_NEGATIVE, {"input": "lumps_cubed"}),
+        DensityNode("lumps_flatter", kind.QUARTER_NEGATIVE, {"input": "lumps_flat"}),
+        DensityNode("rough", kind.ADD, {"a": "hills", "b": "lumps_flatter"}),
+        DensityNode("holes", kind.ABS, {"input": "lumps_once"}),
+        DensityNode("holes_wide", kind.SQUARE, {"input": "holes"}),
+        DensityNode("small", kind.CONSTANT, settings={"value": -0.004}),
+        DensityNode("walls", kind.ADD, {"a": "holes_wide", "b": "small"}),
+        DensityNode("strong_walls", kind.MULTIPLY, {"a": "walls", "b": 8}),
+        DensityNode("cut", kind.MIN, {"a": "rough", "b": "strong_walls"}),
+        DensityNode("deep", kind.Y_GRADIENT, settings={"from_y": -64, "to_y": -40, "from_value": 1.0, "to_value": -1.0}),
+        DensityNode("floor", kind.MAX, {"a": "cut", "b": "deep"}),
+        DensityNode("limits", kind.CLAMP, {"input": "floor"}, {"min": -0.9, "max": 0.8}),
+        DensityNode("smooth", kind.SQUEEZE, {"input": "limits"}),
+        DensityNode("land", kind.BLEND, {"input": "smooth"}),
+    ], "land", [Noise("lump", -6, [1.0, 0.0, 0.5])], sea_level=60, block="stone_block", under_block="minecraft:coarse_dirt")
 
 
 def _data(p: ModProject) -> None:

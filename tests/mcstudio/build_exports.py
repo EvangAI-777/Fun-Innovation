@@ -25,7 +25,10 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import JavaModExporter
+from mcstudio.visual import TerrainPreview
 from mcstudio.visual.particle import fly
+
+TERRAIN_SEED = 20260
 
 TARGETS = [
     f"{name}-{version}"
@@ -143,6 +146,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         new io.netty.channel.embedded.EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, player);
         return player;"""
+    land = TerrainPreview(project.terrain, project.mod_id, TERRAIN_SEED)
     fill = {
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
@@ -184,6 +188,13 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
+        "SEED": str(TERRAIN_SEED),
+        "DENSITIES": ", ".join(f"{{{x}, {y}, {z}, {land.value(x, y, z)!r}}}" for x, y, z in (
+            (0, 0, 0), (7, 63, -5), (-133, 80, 250), (1000, 40, 1000), (-29999, -20, 12345), (3, -50, 3), (64, 100, 64), (5000003, 70, -4000001),
+        )),
+        "COLUMNS": ", ".join(f'{{"{x}", "{z}", "{land.column(x, z)}"}}' for x, z in (
+            (0, 0), (5, 3), (-1, -1), (-130, 77), (1001, -2003), (333, 334), (-40000, 90001),
+        )),
         "SEND_RECIPE": """net.minecraft.network.RegistryFriendlyByteBuf buffer = new net.minecraft.network.RegistryFriendlyByteBuf(
             Unpooled.buffer(), level.registryAccess());
         net.minecraft.world.item.crafting.Recipe.STREAM_CODEC.encode(buffer, crush);
