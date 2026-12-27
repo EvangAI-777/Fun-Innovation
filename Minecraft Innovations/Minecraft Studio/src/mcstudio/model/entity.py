@@ -147,8 +147,9 @@ class EntityType:
 
     @property
     def java_class_name(self) -> str:
-        from mcstudio.codegen.java import to_pascal_case
-        return to_pascal_case(self.entity_id) + "Entity"
+        from mcstudio.codegen.java import USED_CLASSES, to_pascal_case
+        name = to_pascal_case(self.entity_id)
+        return f"{name}MobEntity" if f"{name}Entity" in USED_CLASSES else f"{name}Entity"
 
     @property
     def java_constant(self) -> str:

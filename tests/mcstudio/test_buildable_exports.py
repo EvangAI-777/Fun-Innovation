@@ -10,6 +10,7 @@ from full_project import make_full_project
 from mcstudio import cli
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import default_attributes, generate_entity_class
+from mcstudio.codegen.java import USED_CLASSES
 from mcstudio.codegen.worldgen import (
     generate_configured_feature_json, generate_dimension_json, generate_placed_feature_json, generate_worldgen_files,
 )
@@ -20,7 +21,10 @@ from mcstudio.export.neoforge import NeoForgeExporter
 from mcstudio.export.quilt import QuiltExporter
 from mcstudio.model.block import Block
 from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, SpawnRules
+from mcstudio.model.item import Item
+from mcstudio.model.loot import LootCondition, LootEntry, LootPool, LootTable
 from mcstudio.model.project import ModProject
+from mcstudio.model.recipe import ShapelessRecipe
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 EXPORTERS = {
@@ -241,9 +245,67 @@ class TestWorldgen:
         disk = _json(exports["fabric", "1.21.4"], "data/fullmod/worldgen/configured_feature/own_disk.json")
         assert "fullmod:stone_block" in json.dumps(disk)
 
+    def test_own_mobs_get_their_full_id_in_spawn_costs(self, tmp_path):
+        project = ModProject(mod_id="mm", name="M")
+        cost = {"energy_budget": 1.0, "charge": 0.5}
+        project.add_biome(Biome("here", spawn_costs={"beast": cost, "minecraft:cow": cost}))
+        project.add_entity(EntityType("beast"))
+        root = export_project(project, "datapack", tmp_path)
+        assert json.loads(next(root.rglob("here.json")).read_text())["spawn_costs"] == {"mm:beast": cost, "minecraft:cow": cost}
+
+    @pytest.mark.parametrize("version,predicate", [("1.20.4", {"tag": "minecraft:axes"}), ("1.21.4", {"items": "#minecraft:axes"})])
+    @pytest.mark.parametrize("items", ["#minecraft:axes", ["#minecraft:axes"]])
+    def test_a_tool_tag_works_with_or_without_a_list(self, version, predicate, items, tmp_path):
+        project = ModProject(mod_id="mm", name="M", mc_version=version)
+        project.add_loot_table(LootTable("t", pools=[LootPool(
+            entries=[LootEntry("minecraft:stick")], conditions=[LootCondition.MATCH_TOOL],
+            condition_params={"match_tool": {"items": items}},
+        )]))
+        root = export_project(project, "datapack", tmp_path)
+        table = json.loads(next(root.rglob("t.json")).read_text())
+        assert table["pools"][0]["conditions"][0]["predicate"] == predicate
+
+    @pytest.mark.parametrize("version", ["1.20.4", "1.21.4"])
+    def test_own_tags_work_by_short_name(self, version, tmp_path):
+        project = ModProject(mod_id="mm", name="M", mc_version=version)
+        project.add_item(Item("hammer", tags=["mm:tools"]))
+        project.add_recipe(ShapelessRecipe("r", ["#tools", "#planks"], "minecraft:stick"))
+        project.add_entity(EntityType("fan", EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "#tools"})]))
+        project.add_loot_table(LootTable("t", pools=[LootPool(
+            entries=[LootEntry("minecraft:stick")], conditions=[LootCondition.MATCH_TOOL],
+            condition_params={"match_tool": {"items": "#tools"}},
+        )]))
+        root = export_project(project, "fabric", tmp_path)
+        recipe, table = (next(p for p in root.rglob(f"{n}.json") if "data" in p.parts).read_text() for n in "rt")
+        assert "mm:tools" in recipe and "mm:tools" in table and "mm:planks" not in recipe
+        assert '"mm", "tools"' in next(root.rglob("FanEntity.java")).read_text()
+
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))
         assert code.count('"some_ore"') == 1
+
+
+class TestClassNames:
+    @pytest.mark.parametrize("loader", EXPORTERS)
+    @pytest.mark.parametrize("mod_id,entity,classes", [
+        ("item", "cow", {"ItemMod", "CowEntity"}), ("string", "living", {"StringMod", "LivingMobEntity"}),
+        ("foo_entity", "foo", {"FooEntityMod", "FooEntity"}), ("mod", "fox", {"ModMod", "FoxEntity"}),
+    ])
+    def test_own_classes_never_share_a_name(self, loader, mod_id, entity, classes, tmp_path):
+        project = make_full_project("1.21.4")
+        project.mod_id = mod_id
+        project.add_entity(EntityType(entity))
+        files = list(export_project(project, loader, tmp_path).rglob("*.java"))
+        own = {p.stem for p in files}
+        assert classes <= own and not own & USED_CLASSES
+        assert not (own - {p.stem for p in files if p.parent.name == "client"}) & set(re.findall(
+            r"^import (?:static )?(?!com\.)[\w.]*\.(\w+);", "\n".join(p.read_text() for p in files), re.M))
+
+    def test_every_class_the_exports_import_is_known(self, exports):
+        for (loader, version), root in exports.items():
+            for path in root.rglob("*.java"):
+                imports = re.findall(r"^import (?:static )?(?!com\.fullmod)[\w.]*\.(\w+);", path.read_text(), re.M)
+                assert set(imports) <= USED_CLASSES, (loader, version, path.name)
 
 
 class TestSpawns:
@@ -333,5 +395,7 @@ class TestCli:
     def test_unsupported_version_is_a_message(self, monkeypatch, tmp_path):
         path = str(tmp_path / "old.json")
         self._run(monkeypatch, "new", "old", "--mc-version", "1.12.2", "-o", path)
-        with pytest.raises(SystemExit, match="doesn't support Minecraft 1.12.2"):
+        with pytest.raises(SystemExit, match="has 1 error"):
             self._run(monkeypatch, "export", path, "forge", "-o", str(tmp_path))
+        with pytest.raises(SystemExit, match="doesn't support Minecraft 1.12.2"):
+            self._run(monkeypatch, "export", path, "forge", "-o", str(tmp_path), "--force")

@@ -1,0 +1,743 @@
+"""Finds mistakes in a project before Minecraft does.
+
+``validate(project)`` returns a list of problems. An error can't work: the build fails, or Minecraft crashes, rejects
+the thing or quietly replaces it. A warning loads fine, but probably isn't what was meant.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, fields, is_dataclass
+from difflib import get_close_matches
+from functools import lru_cache
+from pathlib import Path
+from types import UnionType
+from typing import get_args, get_origin, get_type_hints
+
+from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
+from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
+from mcstudio.codegen.java import to_pascal_case
+from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
+from mcstudio.model.loot import LootCondition, LootTable
+from mcstudio.model.project import ModProject
+from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+
+ERROR, WARNING = "error", "warning"
+
+_PATH = re.compile(r"[a-z0-9_./-]+")
+_FULL_ID = re.compile(r"([a-z0-9_.-]+:)?[a-z0-9_./-]+")
+# Windows can't make files with these names, or folders that end in a dot
+_WINDOWS_NAME = re.compile(r"(^|[/:])(con|prn|aux|nul|com[1-9]|lpt[1-9])([./:]|$)|\./")
+_COLOR = re.compile(r"#?[0-9a-fA-F]{6}")
+_JAVA_NAME = re.compile(r"[A-Za-z_$][\w$]*", re.ASCII)
+_JAVA_KEYWORDS = set(
+    "abstract assert boolean break byte case catch char class const continue default do double else enum extends false "
+    "final finally float for goto if implements import instanceof int interface long native new null package private "
+    "protected public return short static strictfp super switch synchronized this throw throws transient true try void "
+    "volatile while _".split()
+)
+_TAKEN_MOD_IDS = {"minecraft", "forge", "neoforge", "fabric", "quilt", "java"}
+
+# The numbers each goal reads from its params. Tempt also reads an item
+_GOAL_PARAMS = {
+    AIGoalType.MELEE_ATTACK: {"speed"},
+    AIGoalType.RANGED_ATTACK: {"speed", "interval", "range"},
+    AIGoalType.WANDER_RANDOMLY: {"speed"},
+    AIGoalType.LOOK_AT_PLAYER: {"distance"},
+    AIGoalType.FLEE_ENTITY: {"distance", "speed"},
+    AIGoalType.PANIC: {"speed"},
+    AIGoalType.BREED: {"speed"},
+    AIGoalType.TEMPT: {"speed", "item"},
+    AIGoalType.FOLLOW_PARENT: {"speed"},
+    AIGoalType.LEAP_AT_TARGET: {"motion_y"},
+}
+_ATTACK_GOALS = {AIGoalType.MELEE_ATTACK, AIGoalType.RANGED_ATTACK, AIGoalType.LEAP_AT_TARGET}
+
+_LOOT_TYPES = set(
+    "empty chest command selector fishing entity archaeology gift barter advancement_reward advancement_entity "
+    "advancement_location generic block".split()
+)
+_NEWER_LOOT_TYPES = {
+    "1.20.5": set("equipment vault shearing block_use".split()),
+    "1.21": set("enchanted_damage enchanted_item enchanted_location enchanted_entity hit_block".split()),
+}
+# What Minecraft knows while it rolls each type of table
+_LOOT_WITH_TOOL = {"block", "fishing", "archaeology", "vault", "shearing", "advancement_location", "enchanted_item", "generic"}
+_LOOT_WITH_KILLER = {"entity", "generic"}
+_TOOL_CONDITIONS = {LootCondition.MATCH_TOOL, LootCondition.SILK_TOUCH, LootCondition.WITHOUT_SILK_TOUCH}
+
+_CLIMATE = ("temperature", "humidity", "continentalness", "erosion", "depth", "weirdness")
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One thing that is wrong, and where. ``where`` is empty when it is about the whole project."""
+    severity: str
+    where: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.severity}: {self.where + ': ' if self.where else ''}{self.message}"
+
+
+def validate(project: ModProject) -> list[Problem]:
+    """Check a whole project. Errors come first."""
+    # With text where a number belongs, the other checks can't tell anything useful
+    if wrong_types := list(_wrong_types(project)):
+        return wrong_types
+    return sorted(_Validator(project).run(), key=lambda p: p.severity != ERROR)
+
+
+@lru_cache
+def _vanilla_groups() -> dict[str, dict[str, str]]:
+    return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text())
+
+
+@lru_cache
+def vanilla_names(kind: str, mc_version: str) -> frozenset[str]:
+    """Minecraft's own names of a kind, without ``minecraft:``. Empty when that version's names aren't known.
+
+    A version between two known ones gets the names of both, so nothing real is called a mistake.
+    """
+    groups = {tuple(versions.split()): names.split() for versions, names in _vanilla_groups()[kind].items()}
+    known = sorted({v for versions in groups for v in versions}, key=lambda v: McVersion(v).key)
+    wanted = McVersion(mc_version)
+    older = [v for v in known if wanted.at_least(v)][-1:]
+    newer = [v for v in known if McVersion(v).at_least(mc_version)][:1]
+    if not older or not newer:
+        return frozenset()
+    return frozenset(n for versions, names in groups.items() if {*older, *newer} & {*versions} for n in names)
+
+
+def _repeated(values: Iterable) -> list:
+    seen, repeated = set(), {}
+    for value in values:
+        if value in seen:
+            repeated[value] = None
+        seen.add(value)
+    return list(repeated)
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= sys.float_info.max
+
+
+def _is_java_float(value) -> bool:
+    return _is_number(value) and abs(value) < 3.4e38
+
+
+def _is_whole_number(value) -> bool:
+    """A number that fits in a Java int."""
+    return isinstance(value, int) and not isinstance(value, bool) and -(2**31) <= value < 2**31
+
+
+# What each type in the model accepts, and what to call it
+_PLAIN_TYPES = {
+    str: (lambda v: isinstance(v, str), "text"),
+    bool: (lambda v: isinstance(v, bool), "true or false"),
+    int: (_is_whole_number, "a whole number"),
+    float: (_is_java_float, "a number"),
+    list: (lambda v: isinstance(v, (list, tuple)), "a list"),
+    dict: (lambda v: isinstance(v, dict), "a set of names and values"),
+}
+
+
+def _wrong_types(project: ModProject) -> Iterator[Problem]:
+    """Values that the model itself doesn't allow. Project files and editors can put anything in a field."""
+    if isinstance(project.mod_id, str):
+        try:
+            project.__post_init__()
+        except ValueError as error:
+            yield Problem(ERROR, "", str(error))
+    for name, hint in get_type_hints(ModProject).items():
+        value = getattr(project, name)
+        if get_origin(hint) is not list or not isinstance(value, (list, tuple)):
+            yield from (Problem(ERROR, "", message) for message in _misfits(value, hint, name))
+            continue
+        expected = get_args(hint)[0]
+        kinds = tuple(RECIPE_TYPES.values()) if expected is Recipe else expected
+        for number, thing in enumerate(value, 1):
+            fits = is_dataclass(thing) and isinstance(thing, kinds)
+            # The first field of everything with an ID is that ID
+            label = getattr(thing, fields(thing)[0].name) if fits and name != "event_handlers" else number
+            where = f"{name.removesuffix('s').replace('entitie', 'entity').replace('_', ' ')} {label!r}"
+            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if fits else kinds, ""))
+
+
+def _show(value) -> str:
+    try:
+        text = repr(value)
+    except ValueError:  # Python won't write out a number with thousands of digits
+        return "a huge number"
+    return text if len(text) <= 300 else f"{text[:60]}..."
+
+
+def _misfits(value, hint, path: str) -> Iterator[str]:
+    if isinstance(hint, tuple):
+        yield f"{path} must be one of {', '.join(t.__name__ for t in hint)}, got {_show(value)}"
+        return
+    options = get_args(hint) if isinstance(hint, UnionType) else (hint,)
+    if value is None and type(None) in options:
+        return
+    options = [o for o in options if o is not type(None)]
+    if len(options) > 1:  # only config values can be one of several plain types
+        if not _is_number(value) and not any(_PLAIN_TYPES[o][0](value) for o in options):
+            yield f"{path} must be {' or '.join(_PLAIN_TYPES[o][1] for o in options)}, got {_show(value)}"
+        return
+    kind = get_origin(options[0]) or options[0]
+    if is_dataclass(kind) and isinstance(value, kind):
+        problems = [
+            problem for name, field_hint in get_type_hints(kind).items()
+            for problem in _misfits(getattr(value, name), field_hint, f"{path} {name}".strip())
+        ]
+        yield from problems
+        if not problems and hasattr(value, "__post_init__"):
+            # The model checks its limits only when something is made, and an editor can change it after that
+            try:
+                value.__post_init__()
+            except ValueError as error:
+                yield f"{path}: {error}" if path else str(error)
+    elif kind not in _PLAIN_TYPES:
+        if not isinstance(value, kind):
+            yield f"{path} must be a {kind.__name__}, got {_show(value)}"
+    elif not _PLAIN_TYPES[kind][0](value):
+        yield f"{path} must be {_PLAIN_TYPES[kind][1]}, got {_show(value)}"
+    elif kind is list:
+        for number, thing in enumerate(value, 1):
+            yield from _misfits(thing, get_args(options[0])[0], f"{path} {number}")
+    elif kind is dict and get_args(options[0]):
+        for key, thing in value.items():
+            if not _PLAIN_TYPES[get_args(options[0])[0]][0](key):
+                yield f"{path} must have text for every name, got {_show(key)}"
+            yield from _misfits(thing, get_args(options[0])[1], f"{path} {key!r}")
+
+
+class _Validator:
+    def __init__(self, project: ModProject) -> None:
+        self.project = project
+        self.mc = McVersion(project.mc_version)
+        self.problems: list[Problem] = []
+        self.own = {
+            "item": {i.item_id for i in project.items}
+            | {b.block_id for b in project.blocks if b.has_block_item}
+            | {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)},
+            "block": {b.block_id for b in project.blocks},
+            "entity": {e.entity_id for e in project.entities},
+            "advancement": {a.advancement_id for a in project.advancements},
+            "biome": {b.biome_id for b in project.biomes},
+            "item_tag": self._own_tags(project.items),
+            "block_tag": self._own_tags(project.blocks),
+        }
+
+    def _own_tags(self, things: list) -> set[str]:
+        prefix = f"{self.project.mod_id}:"
+        return {t.removeprefix(prefix) for thing in things for t in thing.tags if t.startswith(prefix)}
+
+    def run(self) -> list[Problem]:
+        self._project()
+        self._ids()
+        self._java_names()
+        for check in (
+            self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
+            self._advancements, self._events, self._config,
+        ):
+            check()
+        return self.problems
+
+    def error(self, where: str, message: str) -> None:
+        self.problems.append(Problem(ERROR, where, message))
+
+    def warn(self, where: str, message: str) -> None:
+        self.problems.append(Problem(WARNING, where, message))
+
+    # --- References ---
+
+    def _reference(
+        self, where: str, value: str, kind: str, *, what: str = "", tag: bool = False,
+        own_only: bool = False, air: bool = True, report=None,
+    ) -> None:
+        """Check that an ID names something. ``own_only`` is for places where a short name always means this mod."""
+        report = report or self.error
+        name = f"{what} {value!r}" if what else repr(value)
+        if not isinstance(value, str) or not _FULL_ID.fullmatch(value.removeprefix("#")):
+            return report(where, f"{name} isn't a valid ID. IDs look like minecraft:stone, in lowercase and without spaces")
+        if value.startswith("#"):
+            if not tag:
+                return report(where, f"{name} is a tag, but this needs a single {kind}")
+            kind, value = f"{kind}_tag", value[1:]
+        namespace, _, path = value.rpartition(":")
+        mod_id, own = self.project.mod_id, self.own.get(kind, set())
+        vanilla = vanilla_names(kind, self.project.mc_version)
+        if namespace not in ("", "minecraft", mod_id):
+            return None  # another mod's, which can't be looked up
+        if path in own and namespace in ("", mod_id):
+            return None
+        if not air and value in ("air", "minecraft:air") and kind == "item":
+            return report(where, f"{name} is nothing at all, and Minecraft doesn't allow that here")
+        in_vanilla = namespace == "minecraft" or not (namespace or own_only)
+        if in_vanilla and (path in vanilla or not vanilla):
+            return None
+        label = kind.replace("_", " ")
+        if kind == "item" and path in self.own["block"] and namespace != "minecraft":
+            return report(where, f"{name} is a block without an item, because its has_block_item is off")
+        place = f"Minecraft {self.project.mc_version}" if namespace == "minecraft" else "this mod"
+        if in_vanilla and not namespace:
+            place += f" or Minecraft {self.project.mc_version}"
+        article = "an" if label[0] in "aeiou" else "a"
+        report(where, f"{name} isn't {article} {label} in {place}.{self._suggest(path, own, vanilla)}")
+        return None
+
+    def _suggest(self, path: str, own: set[str], vanilla: frozenset[str]) -> str:
+        names = {**{v: f"minecraft:{v}" for v in vanilla}, **{o: f"{self.project.mod_id}:{o}" for o in own}}
+        close = [path] if path in names else get_close_matches(path, sorted(names), n=1, cutoff=0.75)
+        return f" Did you mean {names[close[0]]!r}?" if close else ""
+
+    def _amount(self, where: str, what: str, low: int, high: int) -> None:
+        if low > high:
+            self.warn(where, f"{what} has a minimum of {low}, above its maximum of {high}")
+        elif high < 1:
+            self.warn(where, f"{what} is never above {high}, so it gives nothing")
+
+    def _tags(self, where: str, tags: list[str], kind: str) -> None:
+        for tag in tags:
+            if tag.startswith("#"):
+                self.error(where, f"tag {tag!r} shouldn't start with #. That is only for using a tag")
+            elif not _FULL_ID.fullmatch(tag) or leaves_folder(tag):
+                self.error(where, f"tag {tag!r} isn't a valid ID")
+            elif _WINDOWS_NAME.search(tag):
+                self.error(where, f"Windows can't make a file for tag {tag!r}. Pick another name")
+            elif tag.rpartition(":")[0] in ("", "minecraft"):
+                path, vanilla = tag.removeprefix("minecraft:"), vanilla_names(f"{kind}_tag", self.project.mc_version)
+                if vanilla and path not in vanilla:
+                    self.warn(where, f"Minecraft has no {kind} tag {tag!r}, so it does nothing.{self._suggest(path, set(), vanilla)}")
+
+    # --- The project as a whole ---
+
+    def _project(self) -> None:
+        project = self.project
+        if project.mod_id in _JAVA_KEYWORDS | _TAKEN_MOD_IDS:
+            self.error("", f"mod ID {project.mod_id!r} is a word Java or a mod loader already uses. Pick another one")
+        elif _WINDOWS_NAME.search(project.mod_id):
+            self.error("", f"Windows can't make a folder called {project.mod_id!r}. Pick another mod ID")
+        if not project.version.strip():
+            self.error("", "the version is empty")
+        elif re.search(r"[/\\]", project.version):
+            self.error("", f"version {project.version!r} can't have slashes, because it is part of the mod's file name")
+        elif not project.version[0].isdigit():
+            self.warn("", f"version {project.version!r} doesn't start with a number, so Forge and NeoForge won't load the mod")
+        if not self.mc.at_least("1.20") or self.mc.key > McVersion("1.21.4").key:
+            self.error("", f"Minecraft {project.mc_version} isn't supported. Use 1.20 to 1.21.4")
+        elif not any(project.mc_version in getattr(e, "versions", ()) for e in EXPORTERS.values()):
+            self.warn("", f"no mod loader export supports Minecraft {project.mc_version}, only the data and resource packs")
+
+    def _ids(self) -> None:
+        project = self.project
+        groups = {
+            "block": [b.block_id for b in project.blocks],
+            "item": [i.item_id for i in project.items],
+            "entity": [e.entity_id for e in project.entities],
+            "biome": [b.biome_id for b in project.biomes],
+            "recipe": [r.recipe_id for r in project.recipes],
+            "loot table": [t.table_id for t in project.loot_tables],
+            "advancement": [a.advancement_id for a in project.advancements],
+        }
+        for kind, ids in groups.items():
+            for repeat in _repeated(ids):
+                self.error(f"{kind} {repeat!r}", "defined more than once")
+            for thing_id in dict.fromkeys(ids):
+                self._id(f"{kind} {thing_id!r}", thing_id)
+        # Blocks with an item, items and spawn eggs all share Minecraft's item registry
+        items = groups["item"] + [b.block_id for b in project.blocks if b.has_block_item]
+        items += [f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)]
+        for repeat in _repeated(items):
+            if groups["item"].count(repeat) < 2 and groups["block"].count(repeat) < 2 and repeat in groups["item"] + groups["block"]:
+                self.error(f"item {repeat!r}", "a block's item or a spawn egg already has this ID")
+
+    def _id(self, where: str, thing_id: str) -> None:
+        if not _PATH.fullmatch(thing_id):
+            self.error(where, "the ID can only have a-z, 0-9, underscore, dot, slash and hyphen")
+        elif leaves_folder(thing_id):
+            self.error(where, "every part of the ID between slashes needs a name, and it can't be . or ..")
+        elif _WINDOWS_NAME.search(thing_id):
+            self.error(where, "Windows can't make a file with this name. Pick another ID")
+
+    def _java_names(self) -> None:
+        """Two IDs can differ and still turn into the same Java name, such as ``a-b`` and ``a_b``."""
+        project = self.project
+        classes = {
+            "block": [("BLOCKS", ""), ("BLOCK_ITEMS", "")]
+            + [(b.java_constant, b.block_id) for b in project.blocks]
+            + [(f"{b.java_constant}_ITEM", b.block_id) for b in project.blocks if b.has_block_item],
+            "item": [("ITEMS", "")] + [(i.java_constant, i.item_id) for i in project.items],
+            "entity": [("ENTITY_TYPES", ""), ("SPAWN_EGGS", "")]
+            + [(e.java_constant, e.entity_id) for e in project.entities]
+            + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)]
+            + [(e.java_class_name, e.entity_id) for e in project.entities],
+            "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
+        }
+        for kind, names in classes.items():
+            owners: dict[str, str] = {}
+            clashes = set()
+            for name, thing_id in names:
+                other = owners.setdefault(name, thing_id)
+                if other != thing_id and (thing_id, other) not in clashes:
+                    clashes.add((thing_id, other))
+                    clash = f"{kind} {other!r}" if other else "a name the export uses itself"
+                    self.error(f"{kind} {thing_id!r}", f"turns into the same Java name as {clash}. Rename one of them")
+
+    # --- Blocks, items and entities ---
+
+    def _blocks(self) -> None:
+        tables = {t.table_id for t in self.project.loot_tables}
+        for block in self.project.blocks:
+            where = f"block {block.block_id!r}"
+            self._tags(where, block.tags, "block")
+            if not block.requires_tool and any(t.removeprefix("minecraft:").startswith("needs_") for t in block.tags):
+                self.warn(where, "has a tag for the tool level it needs, but requires_tool is off, so any tool works")
+            for drop in block.drops:
+                self._reference(where, drop.item_id, "item", what="drop", own_only=True)
+                self._amount(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
+            if block.drops and f"blocks/{block.block_id}" in tables:
+                self.warn(where, f"its drops are ignored, because loot table 'blocks/{block.block_id}' decides instead")
+
+    def _items(self) -> None:
+        for item in self.project.items:
+            where = f"item {item.item_id!r}"
+            self._tags(where, item.tags, "item")
+            if item.is_tool and item.tool.durability < 1:
+                self.warn(where, f"durability should be at least 1, got {item.tool.durability}")
+            if item.is_food:
+                if item.food.nutrition < 0:
+                    self.warn(where, f"nutrition shouldn't be negative, got {item.food.nutrition}")
+                if item.food.eat_seconds <= 0:
+                    self.warn(where, f"eat_seconds should be above 0, got {item.food.eat_seconds}")
+
+    def _entities(self) -> None:
+        for entity in self.project.entities:
+            where = f"entity {entity.entity_id!r}"
+            attributes = vanilla_names("attribute", self.project.mc_version)
+            for attribute in entity.attributes:
+                if attributes and attribute.attribute not in attributes | {"spawn_reinforcements_chance"}:
+                    close = get_close_matches(attribute.attribute.split(".")[-1], sorted(attributes), n=1)
+                    hint = f" Did you mean {close[0]!r}?" if close else ""
+                    self.error(where, f"Minecraft {self.project.mc_version} has no attribute {attribute.attribute!r}.{hint}")
+            for repeat in _repeated(a.attribute for a in entity.attributes):
+                self.warn(where, f"sets {repeat!r} more than once, and only the last one counts")
+            table = entity.loot_table_id
+            if table and table.rpartition(":")[0] in ("", self.project.mod_id):
+                own = {t.table_id for t in self.project.loot_tables}
+                if (path := table.rpartition(":")[2]) not in own:
+                    self.error(where, f"loot table {table!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+            self._goals(where, entity)
+            if entity.spawn_rules:
+                self._spawning(where, entity)
+
+    def _goals(self, where: str, entity: EntityType) -> None:
+        base = _java_base(entity)
+        types = {g.goal_type for g in entity.goals if _goal_fits(g.goal_type, base)}
+        if misfits := [g.goal_type.value for g in entity.goals if g.goal_type not in types]:
+            self.warn(where, f"a {entity.base_class.value} can't use these goals, so they are left out: {', '.join(misfits)}")
+        for goal in entity.goals:
+            name = goal.goal_type.value
+            if goal.goal_type not in types:
+                continue
+            known = _GOAL_PARAMS.get(goal.goal_type, set())
+            for param, value in goal.params.items():
+                if param not in known:
+                    reads = f"It reads {', '.join(sorted(known))}" if known else "It has no settings"
+                    self.warn(where, f"the {name} goal doesn't know {param!r}. {reads}")
+                elif param == "item":
+                    self._reference(where, value, "item", what="tempt item", tag=True, air=False)
+                elif not _is_number(value):
+                    self.error(where, f"{param} of the {name} goal must be a number, got {value!r}")
+                elif param == "interval" and not (_is_whole_number(value) and value > 0):
+                    self.error(where, f"interval of the {name} goal must be a whole number above 0, got {value}")
+        if types & _ATTACK_GOALS and not types & _TARGET_GOALS:
+            self.warn(where, "can attack but never picks a target. Add a hurt_by_target or nearest_attackable_target goal")
+
+    def _spawning(self, where: str, entity: EntityType) -> None:
+        rules = entity.spawn_rules
+        if not is_mob(entity):
+            return self.warn(where, "a living_entity never spawns naturally, so its spawn rules are ignored")
+        if rules.category == MobCategory.MISC:
+            self.warn(where, "the misc category never spawns naturally. Pick another one")
+        if rules.weight < 0:
+            self.error(where, f"spawn weight can't be negative, got {rules.weight}")
+        elif rules.weight == 0:
+            self.warn(where, "spawn weight is 0, so it never spawns")
+        if rules.min_group < 1:
+            self.error(where, f"spawn groups need at least 1 mob, got {rules.min_group}")
+        if rules.min_group > rules.max_group:
+            self.error(where, f"spawn group minimum {rules.min_group} is above its maximum {rules.max_group}")
+        for biome in rules.biomes:
+            self._reference(where, biome, "biome", what="spawn biome", tag=True)
+        return None
+
+    # --- World generation ---
+
+    def _biomes(self) -> None:
+        climates: dict[tuple, str] = {}
+        features: dict[str, tuple[dict, str]] = {}
+        for biome in self.project.biomes:
+            where = f"biome {biome.biome_id!r}"
+            for name in ("sky_color", "fog_color", "water_color", "water_fog_color", "grass_color", "foliage_color"):
+                color = getattr(biome, name)
+                if color is not None and not _COLOR.fullmatch(color):
+                    self.error(where, f"{name} {color!r} isn't a color. Colors look like #78A7FF")
+            for name in _CLIMATE:
+                if not -2 <= getattr(biome, name) <= 2:
+                    self.warn(where, f"{name} {getattr(biome, name)} is outside -2 to 2, so the map uses the nearest end")
+            twin = climates.setdefault(tuple(getattr(biome, name) for name in _CLIMATE), biome.biome_id)
+            if twin != biome.biome_id:
+                self.warn(where, f"has the same climate as biome {twin!r}, so the export moves it to a nearby one")
+            for repeat in _repeated(self._full_id(e, "entity") for e in biome.spawn_costs):
+                self.error(where, f"has two spawn costs for {repeat!r}, once by its short name. Leave one out")
+            for entity, cost in biome.spawn_costs.items():
+                self._reference(where, entity, "entity", what="spawn cost")
+                if set(cost) != {"energy_budget", "charge"} or not all(map(_is_number, cost.values())):
+                    self.error(where, f"the spawn cost of {entity!r} needs two numbers, energy_budget and charge")
+            for feature in biome.features:
+                definition = feature.to_dict()
+                first, owner = features.setdefault(feature.feature_id, (definition, biome.biome_id))
+                if first is definition:
+                    self._feature(feature)
+                elif first != definition:
+                    self.error(
+                        f"feature {feature.feature_id!r}",
+                        f"biomes {owner!r} and {biome.biome_id!r} define it differently. Give one of them another ID",
+                    )
+
+    def _feature(self, feature) -> None:
+        where, placement = f"feature {feature.feature_id!r}", feature.placement
+        self._id(where, feature.feature_id)
+        self._reference(where, feature.block, "block", what="block")
+        if not 0 <= placement.count <= 256:
+            self.error(where, f"count must be 0 to 256, got {placement.count}")
+        if placement.rarity is not None and placement.rarity < 1:
+            self.error(where, f"rarity must be at least 1, got {placement.rarity}")
+        for height in (placement.height_min, placement.height_max):
+            if not -2032 <= height <= 2031:
+                self.error(where, f"height {height} is outside what Minecraft allows, -2032 to 2031")
+        if placement.height_min > placement.height_max:
+            self.warn(where, f"height_min {placement.height_min} is above height_max {placement.height_max}, "
+                             f"so Minecraft puts all of them at {placement.height_min}")
+
+    # --- Recipes ---
+
+    def _full_id(self, thing_id: str, kind: str = "item") -> str:
+        """The one full ID for something with a short name too, so that two can be compared."""
+        prefix = "#" if thing_id.startswith("#") else ""
+        name = thing_id.removeprefix("#")
+        if ":" not in name:
+            name = f"{self.project.mod_id if name in self.own[kind + '_tag' if prefix else kind] else 'minecraft'}:{name}"
+        return prefix + name
+
+    def _max_stack(self, item_id: str) -> int:
+        if item_id.rpartition(":")[0] in ("", self.project.mod_id):
+            item = self.project.get_item(item_id.rpartition(":")[2])
+            if item:
+                return 1 if item.is_tool else item.max_stack_size
+        return 64
+
+    def _recipes(self) -> None:
+        makes: dict[tuple, str] = {}
+        for recipe in self.project.recipes:
+            where = f"recipe {recipe.recipe_id!r}"
+            if isinstance(recipe, ShapedRecipe):
+                ingredients = list(recipe.key.values())
+                self._pattern(where, recipe)
+            elif isinstance(recipe, ShapelessRecipe):
+                ingredients = recipe.ingredients
+            elif isinstance(recipe, SmithingRecipe):
+                ingredients = [recipe.template, recipe.base, recipe.addition]
+            else:
+                ingredients = [recipe.ingredient]
+            for ingredient in dict.fromkeys(ingredients):
+                self._reference(where, ingredient, "item", what="ingredient", tag=True, air=False)
+            self._reference(where, recipe.result, "item", what="result", air=False)
+
+            count, most = getattr(recipe, "count", 1), self._max_stack(recipe.result)
+            if not 1 <= count <= most:
+                report = self.error if count < 1 or self.mc.at_least("1.20.5") else self.warn
+                report(where, f"makes {count} of {recipe.result!r}, but it should be 1 to {most}, the size of a stack")
+            if getattr(recipe, "cooking_time", 1) < 1:
+                self.warn(where, f"cooking_time should be at least 1, got {recipe.cooking_time}")
+            if getattr(recipe, "experience", 0) < 0:
+                self.warn(where, f"experience shouldn't be negative, got {recipe.experience}")
+
+            # A stonecutter offers a choice, so there only the same result clashes
+            uses = self._grid(recipe) if isinstance(recipe, ShapedRecipe) else tuple(map(self._full_id, ingredients))
+            if isinstance(recipe, ShapelessRecipe):
+                uses = tuple(sorted(uses))
+            elif isinstance(recipe, StonecuttingRecipe):
+                uses += (self._full_id(recipe.result),)
+            other = makes.setdefault((recipe.recipe_type(), uses), recipe.recipe_id)
+            if other != recipe.recipe_id:
+                self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _pattern(self, where: str, recipe: ShapedRecipe) -> None:
+        used = set("".join(recipe.pattern)) - {" "}
+        if not used:
+            self.error(where, "the pattern is empty, which crashes the server")
+        if len({len(row) for row in recipe.pattern}) > 1:
+            self.error(where, "every row of the pattern must be the same width. Fill gaps with spaces")
+        for symbol in sorted(used - set(recipe.key)):
+            self.error(where, f"the pattern uses {symbol!r}, but the key doesn't say what it is")
+        for symbol in recipe.key:
+            if len(symbol) != 1 or symbol == " ":
+                self.error(where, f"key {symbol!r} must be a single character other than a space")
+            elif symbol not in used:
+                self.error(where, f"the key has {symbol!r}, but the pattern never uses it")
+
+    def _grid(self, recipe: ShapedRecipe) -> tuple:
+        """The pattern with IDs in place of symbols, without empty edges. A mirrored recipe counts as the same."""
+        width = max(map(len, recipe.pattern))
+        rows = [[self._full_id(recipe.key.get(s, s)) if s != " " else "" for s in row.ljust(width)] for row in recipe.pattern]
+        for _ in range(4):  # trim one side, then turn the grid
+            while rows and not any(rows[0]):
+                rows.pop(0)
+            rows = [list(row) for row in zip(*rows)][::-1]
+        return min(tuple(map(tuple, rows)), tuple(tuple(reversed(row)) for row in rows))
+
+    # --- Loot tables and advancements ---
+
+    def _loot_tables(self) -> None:
+        types = _LOOT_TYPES.union(*(names for since, names in _NEWER_LOOT_TYPES.items() if self.mc.at_least(since)))
+        for table in self.project.loot_tables:
+            where = f"loot table {table.table_id!r}"
+            if table.table_type not in types:
+                self.warn(where, f"{table.table_type!r} isn't a type of loot table. Most are block, entity or chest")
+            for folder, kind in (("blocks/", "block"), ("entities/", "entity")):
+                thing = table.table_id.removeprefix(folder)
+                if thing != table.table_id and thing not in self.own[kind]:
+                    self.warn(where, f"this mod has no {kind} {thing!r}, so nothing uses it")
+            for number, pool in enumerate(table.pools, 1):
+                if pool.rolls_max > 0 or pool.bonus_rolls <= 0:  # with bonus rolls, luck can still give something
+                    self._amount(where, f"the roll count of pool {number}", pool.rolls_min, pool.rolls_max)
+                if not pool.entries:
+                    self.warn(where, f"pool {number} is empty, so it gives nothing")
+                self._conditions(where, table, f"pool {number}", pool)
+                for entry in pool.entries:
+                    self._reference(where, entry.item_id, "item", own_only=True)
+                    self._amount(where, f"the count of {entry.item_id!r}", entry.count_min, entry.count_max)
+                    if entry.weight < 1:
+                        self.warn(where, f"{entry.item_id!r} has weight {entry.weight}, so it is never picked")
+                    self._conditions(where, table, repr(entry.item_id), entry)
+
+    def _conditions(self, where: str, table: LootTable, what: str, part) -> None:
+        params, used = part.condition_params or {}, {c.value for c in part.conditions}
+        for name in params:
+            if name not in used:
+                self.warn(where, f"{what} has settings for {name!r}, but doesn't have that condition")
+        for condition in dict.fromkeys(part.conditions):
+            settings = params.get(condition.value) or {}
+            if condition in _TOOL_CONDITIONS and table.table_type not in _LOOT_WITH_TOOL:
+                self.warn(where, f"{what} checks the tool with {condition.value}, but a {table.table_type} table has no tool")
+            elif condition == LootCondition.KILLED_BY_PLAYER and table.table_type not in _LOOT_WITH_KILLER:
+                self.warn(where, f"{what} needs a kill by a player, but a {table.table_type} table has no kill")
+            if condition == LootCondition.RANDOM_CHANCE:
+                chance = settings.get("chance", 0.5)
+                if not _is_number(chance):
+                    self.error(where, f"the chance of {what} must be a number, got {chance!r}")
+                elif not 0 < chance <= 1:
+                    self.warn(where, f"the chance of {what} is {chance}, but it goes from 0 (never) to 1 (always)")
+            elif condition == LootCondition.MATCH_TOOL:
+                items = settings.get("items", [])
+                if not isinstance(items, (str, list, tuple)):
+                    self.error(where, f"the items of match_tool in {what} must be a list of IDs, got {items!r}")
+                    continue
+                if not items:
+                    self.warn(where, f"{what} has match_tool without items, so any tool matches")
+                items = [items] if isinstance(items, str) else items
+                for item in items:
+                    self._reference(where, item, "item", what="tool", tag=len(items) == 1)
+
+    def _advancements(self) -> None:
+        mod_id = self.project.mod_id
+        parents = {a.advancement_id: (a.parent or "").removeprefix(f"{mod_id}:") for a in self.project.advancements}
+        for advancement in self.project.advancements:
+            where = f"advancement {advancement.advancement_id!r}"
+            self._reference(where, advancement.display.icon, "item", what="icon", air=False)
+
+            parent, seen = parents[advancement.advancement_id], []
+            if advancement.parent:
+                self._reference(where, advancement.parent, "advancement", what="parent", own_only=True)
+            while parent in parents and parent not in seen:
+                seen.append(parent)
+                parent = parents[parent]
+            if advancement.advancement_id in seen:
+                self.error(where, "is its own ancestor, so it never shows up. One advancement needs to have no parent")
+
+            names = [c.name for c in advancement.criteria]
+            for repeat in _repeated(names):
+                self.error(where, f"has more than one criterion called {repeat!r}")
+            for criterion in advancement.criteria:
+                self._reference(where, criterion.trigger, "trigger", what="trigger")
+            if advancement.requirements is not None:
+                needed = {name for group in advancement.requirements for name in group}
+                for name in sorted(needed - set(names)):
+                    self.error(where, f"requires {name!r}, but has no criterion with that name")
+                for name in dict.fromkeys(names):
+                    if name not in needed:
+                        self.error(where, f"criterion {name!r} is missing from the requirements, and Minecraft wants all of them there")
+                if not names and not needed:
+                    self.error(where, "has requirements but no criteria. Leave the requirements out")
+
+    # --- Events and config ---
+
+    def _events(self) -> None:
+        for handler in self.project.event_handlers:
+            if not _JAVA_NAME.fullmatch(handler.handler_name) or handler.handler_name in _JAVA_KEYWORDS:
+                self.error(f"event handler {handler.handler_name!r}", "isn't a name Java allows for a method")
+        for event, name in _repeated((h.event_type, h.handler_name) for h in self.project.event_handlers):
+            self.error(f"event handler {name!r}", f"there is more than one with this name for {event.value}")
+
+    def _config(self) -> None:
+        if not self.project.config:
+            return
+        sections = self.project.config.sections
+        for repeat in _repeated(s.name for s in sections):
+            self.error(f"config section {repeat!r}", "defined more than once")
+        owners = {name: "a name the export uses itself" for name in RESERVED_CONSTANTS}
+        for (section, key), constant in _constants(self.project.config).items():
+            where = f"config {section}.{key}"
+            other = owners.setdefault(constant, where)
+            if other != where:
+                self.error(where, f"turns into the same Java name as {other}. Rename one of them")
+            if not _JAVA_NAME.fullmatch(constant):
+                self.error(where, "the name needs at least one letter or digit, and only plain ones")
+        for section in sections:
+            for repeat in _repeated(e.key for e in section.entries):
+                self.error(f"config {section.name}.{repeat}", "defined more than once")
+            for entry in section.entries:
+                self._config_entry(f"config {section.name}.{entry.key}", entry)
+
+    def _config_entry(self, where: str, entry) -> None:
+        limits = [v for v in (entry.min_value, entry.max_value) if v is not None]
+        fits = {
+            "bool": lambda v: isinstance(v, bool),
+            "int": _is_whole_number,
+            "float": _is_number,
+            "string": lambda v: isinstance(v, str),
+        }[entry.value_type]
+        kind = {"int": "whole number", "float": "number"}.get(entry.value_type, entry.value_type)
+        if not fits(entry.default):
+            return self.error(where, f"the default must be a {kind}, got {entry.default!r}")
+        if entry.value_type in ("bool", "string"):
+            if limits:
+                self.warn(where, f"a {entry.value_type} has no minimum or maximum, so they are ignored")
+            return None
+        if not all(map(fits, limits)):
+            return self.error(where, f"the minimum and maximum must each be a {kind}")
+        if len(limits) == 2 and limits[0] > limits[1]:
+            return self.error(where, f"the minimum {limits[0]} is above the maximum {limits[1]}")
+        if (entry.min_value is not None and entry.default < entry.min_value) or (
+            entry.max_value is not None and entry.default > entry.max_value
+        ):
+            self.error(where, f"the default {entry.default} is outside its own minimum and maximum")
+        return None

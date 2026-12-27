@@ -5,6 +5,34 @@ from __future__ import annotations
 import re
 from io import StringIO
 
+# Classes from Java, Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
+USED_CLASSES = set((
+    "AbstractArrow AgeableMob Animal AttackEntityCallback AttackEntityEvent AttributeSupplier Attributes "
+    "AvoidEntityGoal AxeItem BiomeModifications BiomeSelectors Block BlockBehaviour BlockItem BlockRenderLayerMap "
+    "Boolean BreakEvent BreedGoal BuildCreativeModeTabContentsEvent BuiltInRegistries Class ClientModInitializer "
+    "Component Consumables CreativeModeTab CreativeModeTabs DataComponents DeferredBlock DeferredHolder "
+    "DeferredItem DeferredRegister DeferredSpawnEggItem Dist Double EatBlockGoal EntityAttributeCreationEvent "
+    "EntityJoinLevelEvent EntityPlaceEvent EntityRendererProvider EntityRendererRegistry EntityRenderersEvent "
+    "EntitySpawnReason EntityType EquipmentSlot Event EventPriority Exception FMLEnvironment "
+    "FMLJavaModLoadingContext FabricDefaultAttributeRegistry FabricItemGroup FabricLoader Files FloatGoal "
+    "FlyingMob FollowParentGoal FoodProperties ForgeConfigSpec ForgeRegistries ForgeSpawnEggItem GenerationStep "
+    "GsonBuilder Heightmap HoeItem HumanoidArm HumanoidModel HumanoidRenderState HurtByTargetGoal IEventBus "
+    "IOException Ingredient Integer InteractionResult Item ItemGroupEvents ItemStack Items Iterable JsonObject "
+    "JsonParser LeapAtTargetGoal Level LevelTickEvent List LivingDeathEvent LivingEntity LivingEntityRenderer "
+    "Load LogUtils Logger LookAtPlayerGoal MapColor Math MeleeAttackGoal MinecraftForge Mob MobCategory "
+    "MobRenderer Mod ModConfig ModConfigSpec ModContainer ModInitializer ModLoadingContext ModelLayers Monster "
+    "NearestAttackableTargetGoal NeoForge Object Override PanicGoal Path PathfinderMob PickaxeItem Player "
+    "PlayerBlockBreakEvents PlayerLoggedInEvent PlayerLoggedOutEvent PlayerRespawnEvent Post ProjectileUtil "
+    "QuiltLoader RandomLookAroundGoal RangedAttackGoal RangedAttackMob Reader RegisterSpawnPlacementsEvent "
+    "Registries Registry RegistryObject RenderType ResourceKey ResourceLocation RightClickBlock Runtime "
+    "RuntimeException ServerEntityEvents ServerLevel ServerLifecycleEvents ServerLivingEntityEvents "
+    "ServerPlayConnectionEvents ServerPlayerEvents ServerStartedEvent ServerStartingEvent ServerStoppingEvent "
+    "ServerTickEvents ServerWorldEvents ShovelItem SoundType SpawnEggItem SpawnPlacementRegisterEvent "
+    "SpawnPlacementTypes SpawnPlacements String SubscribeEvent SuppressWarnings SwordItem System TagKey "
+    "TamableAnimal TemptGoal TickEvent Tiers ToolMaterial UseBlockCallback Void WaterAnimal "
+    "WaterAvoidingRandomStrollGoal"
+).split())
+
 
 class JavaWriter:
     """Builds a Java source file with proper formatting."""

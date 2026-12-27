@@ -355,11 +355,13 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
         for f in unique_features(project.biomes)
     }
     order = list(features)
+    own_entities = {e.entity_id for e in project.entities}
     for biome in project.biomes:
+        costs = {f"{project.mod_id}:{e}" if e in own_entities else e: cost for e, cost in biome.spawn_costs.items()}
         # The game refuses to start when two biomes list the same features in a different order
         in_order = [features[i] for i in sorted({f.feature_id for f in biome.features}, key=order.index)]
         files[f"worldgen/biome/{biome.biome_id}.json"] = generate_biome_json(
-            replace(biome, features=in_order), project.mod_id, version,
+            replace(biome, features=in_order, spawn_costs=costs), project.mod_id, version,
         )
     for feature in features.values():
         files[f"worldgen/configured_feature/{feature.feature_id}.json"] = generate_configured_feature_json(

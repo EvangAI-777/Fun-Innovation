@@ -103,7 +103,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Event model + codegen, config model + codegen, Quilt exporter, resource pack exporter, advancement model + export | **v0.4.0 -- in progress** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet) | Planned |
+| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -162,7 +162,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-399 passing tests across 5 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
+672 passing tests across 6 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 13 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated. It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -170,6 +170,27 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 python tests/mcstudio/build_exports.py --run                 # everything
 python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
 ```
+
+### Layer 3: Validation engine (done, first piece of v0.5.0)
+
+`mcstudio validate my_mod.json` looks for mistakes in a project in under a second, so you don't find them when the build fails or the server crashes:
+
+```
+error: recipe 'sword': ingredient 'minecraft:dimond' isn't an item in Minecraft 1.21.4. Did you mean 'minecraft:diamond'?
+warning: entity 'beast': can attack but never picks a target. Add a hurt_by_target or nearest_attackable_target goal
+
+My Mod: 1 error and 1 warning
+```
+
+- **Errors** can't work: the build fails, or Minecraft crashes, rejects the thing or quietly replaces it. **Warnings** load fine, but probably aren't what you meant.
+- `mcstudio export` checks first, and stops when there are errors. `--force` exports anyway.
+- From Python, `mcstudio.validate.validate(project)` returns the same list. The visual editors will use it too.
+
+It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
+
+The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/mcstudio/update_vanilla_ids.py`](../../tests/mcstudio/update_vanilla_ids.py) rebuilds that list.
+
+What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
 ### The lake that ended the world
 
