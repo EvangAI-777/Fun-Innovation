@@ -29,7 +29,7 @@ from mcstudio.model.attachment import AttachmentTarget
 from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
-from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
+from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
@@ -57,7 +57,9 @@ _GOAL_PARAMS = {
     AIGoalType.RANGED_ATTACK: {"speed", "interval", "range"},
     AIGoalType.WANDER_RANDOMLY: {"speed"},
     AIGoalType.LOOK_AT_PLAYER: {"distance"},
-    AIGoalType.FLEE_ENTITY: {"distance", "speed"},
+    AIGoalType.FLEE_ENTITY: {"distance", "speed", "target"},
+    AIGoalType.NEAREST_ATTACKABLE_TARGET: {"target"},
+    AIGoalType.FOLLOW_OWNER: {"speed", "start", "stop"},
     AIGoalType.PANIC: {"speed"},
     AIGoalType.BREED: {"speed"},
     AIGoalType.TEMPT: {"speed", "item"},
@@ -520,6 +522,8 @@ class _Validator:
                     self.warn(where, f"the {name} goal doesn't know {param!r}. {reads}")
                 elif param == "item":
                     self._reference(where, value, "item", what="tempt item", tag=True, air=False)
+                elif param == "target":
+                    self._reference(where, value, "entity", what=f"target of the {name} goal")
                 elif not _is_number(value):
                     self.error(where, f"{param} of the {name} goal must be a number, got {value!r}")
                 elif param == "interval" and not (_is_whole_number(value) and value > 0):
@@ -543,6 +547,18 @@ class _Validator:
             self.error(where, f"spawn group minimum {rules.min_group} is above its maximum {rules.max_group}")
         for biome in rules.biomes:
             self._reference(where, biome, "biome", what="spawn biome", tag=True)
+        for block in rules.blocks:
+            self._reference(where, block, "block", what="spawn block", tag=True)
+        if rules.blocks and entity.base_class == EntityBase.WATER_ANIMAL:
+            self.warn(where, "spawns in water, so there is never one of its spawn blocks below it")
+        for name, low, high, lowest, highest in (
+            ("light", rules.min_light, rules.max_light, 0, 15), ("height", rules.min_y, rules.max_y, -64, 319),
+        ):
+            low, high = lowest if low is None else low, highest if high is None else high
+            if low > high:
+                self.error(where, f"spawns at a {name} from {low} to {high}, which is never")
+            elif name == "light" and not lowest <= low <= high <= highest:
+                self.error(where, f"spawn {name} must be {lowest} to {highest}, got {low} to {high}")
         return None
 
     # --- World generation ---

@@ -25,7 +25,7 @@ from mcstudio.model.entity import EntityType
 from mcstudio.model.packet import Packet
 from mcstudio.model.project import ModProject
 
-from .base import Exporter, full_item_id, full_sound_id
+from .base import Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -229,11 +229,14 @@ class JavaModExporter(Exporter):
     def _write_entities(self) -> None:
         for entity in self.project.entities:
             name = entity.java_class_name
+            rules = entity.spawn_rules
             entity = replace(entity, goals=[
-                replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
-                if "item" in g.params else g
+                replace(g, params={**g.params, **{
+                    setting: full_id(self.project, g.params[setting])
+                    for setting, full_id in (("item", full_item_id), ("target", full_entity_id)) if setting in g.params
+                }})
                 for g in entity.goals
-            ], **{
+            ], spawn_rules=rules and replace(rules, blocks=[full_block_id(self.project, b) for b in rules.blocks]), **{
                 name: full_sound_id(self.project, sound)
                 for name in ("ambient_sound", "hurt_sound", "death_sound") if (sound := getattr(entity, name))
             })

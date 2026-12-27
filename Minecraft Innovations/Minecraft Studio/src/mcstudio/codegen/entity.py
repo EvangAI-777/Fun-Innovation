@@ -35,6 +35,10 @@ _GOAL_CLASS_MAP = {
     AIGoalType.LEAP_AT_TARGET: ("LeapAtTargetGoal", "net.minecraft.world.entity.ai.goal.LeapAtTargetGoal"),
     AIGoalType.HURT_BY_TARGET: ("HurtByTargetGoal", "net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal"),
     AIGoalType.NEAREST_ATTACKABLE_TARGET: ("NearestAttackableTargetGoal", "net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal"),
+    AIGoalType.FOLLOW_OWNER: ("FollowOwnerGoal", "net.minecraft.world.entity.ai.goal.FollowOwnerGoal"),
+    AIGoalType.SIT_WHEN_ORDERED: ("SitWhenOrderedToGoal", "net.minecraft.world.entity.ai.goal.SitWhenOrderedToGoal"),
+    AIGoalType.OWNER_HURT_BY_TARGET: ("OwnerHurtByTargetGoal", "net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal"),
+    AIGoalType.OWNER_HURT_TARGET: ("OwnerHurtTargetGoal", "net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal"),
 }
 
 # Map attribute names to Minecraft Attributes constants
@@ -58,7 +62,13 @@ _PATHFINDER_GOALS = {
     AIGoalType.TEMPT, AIGoalType.HURT_BY_TARGET,
 }
 _ANIMAL_GOALS = {AIGoalType.BREED, AIGoalType.FOLLOW_PARENT}
-_TARGET_GOALS = {AIGoalType.HURT_BY_TARGET, AIGoalType.NEAREST_ATTACKABLE_TARGET}
+_OWNER_GOALS = {
+    AIGoalType.FOLLOW_OWNER, AIGoalType.SIT_WHEN_ORDERED, AIGoalType.OWNER_HURT_BY_TARGET, AIGoalType.OWNER_HURT_TARGET,
+}
+_TARGET_GOALS = {
+    AIGoalType.HURT_BY_TARGET, AIGoalType.NEAREST_ATTACKABLE_TARGET, AIGoalType.OWNER_HURT_BY_TARGET,
+    AIGoalType.OWNER_HURT_TARGET,
+}
 
 _ANIMAL_BASES = {EntityBase.ANIMAL, EntityBase.TAMABLE_ANIMAL}
 _NOT_PATHFINDERS = {EntityBase.MOB, EntityBase.FLYING_MOB, EntityBase.LIVING_ENTITY}
@@ -76,8 +86,18 @@ def _java_base(entity: EntityType) -> EntityBase:
     return entity.base_class
 
 
-def spawn_placement(entity: EntityType) -> tuple[str, str, str]:
+def _has_spawn_limits(entity: EntityType) -> bool:
+    rules = entity.spawn_rules
+    return bool(is_mob(entity) and rules and (
+        rules.blocks or any(v is not None for v in (rules.min_light, rules.max_light, rules.min_y, rules.max_y))
+    ))
+
+
+def spawn_placement(entity: EntityType, package: str) -> tuple[str, str, str]:
     """Where a mob may spawn: placement type, the class with the rule, and the rule method."""
+    if _has_spawn_limits(entity):
+        placement = "IN_WATER" if entity.base_class == EntityBase.WATER_ANIMAL else "ON_GROUND"
+        return placement, f"{package}.{entity.java_class_name}", "checkSpawnRules"
     if entity.base_class == EntityBase.WATER_ANIMAL:
         return "IN_WATER", "net.minecraft.world.entity.animal.WaterAnimal", "checkSurfaceWaterAnimalSpawnRules"
     if entity.base_class == EntityBase.MONSTER:
@@ -92,6 +112,8 @@ def _goal_fits(goal_type: AIGoalType, base: EntityBase) -> bool:
         return False
     if goal_type in _ANIMAL_GOALS:
         return base in _ANIMAL_BASES
+    if goal_type in _OWNER_GOALS:
+        return base == EntityBase.TAMABLE_ANIMAL
     return goal_type not in _PATHFINDER_GOALS or base not in _NOT_PATHFINDERS
 
 
@@ -161,11 +183,17 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
         for goal in goals:
             name, goal_import = _GOAL_CLASS_MAP[goal.goal_type]
             if not _goal_fits(goal.goal_type, base):
-                w.comment(f"{name} needs {'an Animal' if goal.goal_type in _ANIMAL_GOALS else 'a PathfinderMob'}, so it is left out")
+                needs = "an Animal" if goal.goal_type in _ANIMAL_GOALS else "a PathfinderMob"
+                needs = "a TamableAnimal" if goal.goal_type in _OWNER_GOALS else needs
+                w.comment(f"{name} needs {needs}, so it is left out")
                 continue
             w.add_import(goal_import)
             selector = "targetSelector" if goal.goal_type in _TARGET_GOALS else "goalSelector"
             expr = _goal_constructor(goal, version)
+            if "LivingEntity.class" in expr:
+                w.add_import("net.minecraft.world.entity.LivingEntity")
+            if "target" in goal.params and "BuiltInRegistries." in expr:
+                w.add_import(*version.lookup("ENTITY_TYPE", goal.params["target"])[1])
             if "Player.class" in expr:
                 w.add_import("net.minecraft.world.entity.player.Player")
             if goal.goal_type == AIGoalType.TEMPT:
@@ -194,6 +222,10 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
         _write_ranged_attack(w, version)
     if base in _ANIMAL_BASES:
         _write_animal_methods(w, entity, version)
+    if base == EntityBase.TAMABLE_ANIMAL:
+        _write_taming(w, any(g.goal_type == AIGoalType.SIT_WHEN_ORDERED for g in goals))
+    if _has_spawn_limits(entity):
+        _write_spawn_rules(w, entity, base_name, version)
     if base == EntityBase.LIVING_ENTITY:
         _write_living_methods(w)
     _write_sounds(w, entity, base, version)
@@ -248,6 +280,96 @@ def _write_animal_methods(w: JavaWriter, entity: EntityType, version: McVersion)
     w.close_block()
 
 
+def _write_taming(w: JavaWriter, sits: bool) -> None:
+    """Feeding it makes a player its owner, one time out of three, like a wolf."""
+    w.add_import(
+        "net.minecraft.world.InteractionHand",
+        "net.minecraft.world.InteractionResult",
+        "net.minecraft.world.entity.player.Player",
+    )
+    w.line()
+    w.annotation("Override")
+    w.open_block("public InteractionResult mobInteract(Player player, InteractionHand hand)")
+    w.line("ItemStack stack = player.getItemInHand(hand);")
+    w.open_block("if (!isTame() && isFood(stack))")
+    w.open_block("if (!level().isClientSide)")
+    w.line("if (!player.getAbilities().instabuild) stack.shrink(1);")
+    w.line("boolean tamed = random.nextInt(3) == 0;")
+    w.line("if (tamed) tame(player);")
+    w.line("level().broadcastEntityEvent(this, (byte) (tamed ? 7 : 6)); // hearts or smoke")
+    w.close_block()
+    w.line("return InteractionResult.SUCCESS;")
+    w.close_block()
+    if sits:
+        w.open_block("if (isTame() && isOwnedBy(player) && !isFood(stack))")
+        w.line("if (!level().isClientSide) setOrderedToSit(!isOrderedToSit());")
+        w.line("return InteractionResult.SUCCESS;")
+        w.close_block()
+    w.line("return super.mobInteract(player, hand);")
+    w.close_block()
+
+
+def _write_spawn_rules(w: JavaWriter, entity: EntityType, base_name: str, version: McVersion) -> None:
+    """The mob's own light, block and height, and Minecraft's rules for whatever isn't given."""
+    rules, base = entity.spawn_rules, entity.base_class
+    reason = "EntitySpawnReason" if version.modern else "MobSpawnType"
+    has_light, has_height = (any(v is not None for v in pair) for pair in (
+        (rules.min_light, rules.max_light), (rules.min_y, rules.max_y),
+    ))
+    checks = []
+    if base == EntityBase.WATER_ANIMAL:
+        if has_height:
+            w.add_import("net.minecraft.tags.FluidTags")
+            checks.append("level.getFluidState(pos.below()).is(FluidTags.WATER)")
+        else:
+            checks.append("checkSurfaceWaterAnimalSpawnRules(type, level, reason, pos, random)")
+    else:
+        if base == EntityBase.MONSTER:
+            w.add_import("net.minecraft.world.Difficulty")
+            checks.append("level.getDifficulty() != Difficulty.PEACEFUL")
+            if not has_light:
+                checks.append("isDarkEnoughToSpawn(level, pos, random)")
+        elif base in _ANIMAL_BASES and not has_light:
+            checks.append("isBrightEnoughToSpawn(level, pos)")
+        if not rules.blocks:
+            if base in _ANIMAL_BASES:
+                w.add_import("net.minecraft.tags.BlockTags")
+                checks.append("level.getBlockState(pos.below()).is(BlockTags.ANIMALS_SPAWNABLE_ON)")
+            else:
+                checks.append("checkMobSpawnRules(type, level, reason, pos, random)")
+    for limit, sign, value in (
+        (rules.min_light, ">=", "level.getMaxLocalRawBrightness(pos)"), (rules.max_light, "<=", "level.getMaxLocalRawBrightness(pos)"),
+        (rules.min_y, ">=", "pos.getY()"), (rules.max_y, "<=", "pos.getY()"),
+    ):
+        if limit is not None:
+            checks.append(f"{value} {sign} {limit}")
+    if rules.blocks:
+        options = []
+        for block in rules.blocks:
+            if block.startswith("#"):
+                expr = f"TagKey.create(Registries.BLOCK, {version.full_location(block[1:])})"
+                w.add_import(
+                    "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceLocation",
+                    "net.minecraft.tags.TagKey",
+                )
+            else:
+                expr, imports = version.lookup("BLOCK", block)
+                w.add_import(*imports)
+            options.append(f"level.getBlockState(pos.below()).is({expr})")
+        checks.append(options[0] if len(options) == 1 else f"({' || '.join(options)})")
+    w.add_import(
+        "net.minecraft.core.BlockPos", "net.minecraft.util.RandomSource", f"net.minecraft.world.entity.{reason}",
+        "net.minecraft.world.level.ServerLevelAccessor",
+    )
+    w.line()
+    w.open_block(
+        f"public static boolean checkSpawnRules(EntityType<? extends {base_name}> type, ServerLevelAccessor level, "
+        f"{reason} reason, BlockPos pos, RandomSource random)"
+    )
+    w.line("return " + "\n            && ".join(checks) + ";")
+    w.close_block()
+
+
 def _write_living_methods(w: JavaWriter) -> None:
     """LivingEntity leaves equipment abstract. This one carries nothing."""
     w.add_import(
@@ -295,7 +417,11 @@ def _goal_constructor(goal, version: McVersion = DEFAULT_VERSION) -> str:
     name, _ = _GOAL_CLASS_MAP[goal.goal_type]
     params = goal.params
     speed = params.get("speed", 1.0)
+    target = params.get("target", "minecraft:player")
+    is_target = f"target.getType() == {_entity_type(target, version)}"
     args = {
+        AIGoalType.FOLLOW_OWNER: f", {speed}, {params.get('start', 10.0)}f, {params.get('stop', 2.0)}f"
+                                 + ("" if version.modern else ", false"),
         AIGoalType.MELEE_ATTACK: f", {speed}, true",
         AIGoalType.WANDER_RANDOMLY: f", {speed}",
         AIGoalType.LOOK_AT_PLAYER: f", Player.class, {params.get('distance', 8.0)}f",
@@ -307,11 +433,25 @@ def _goal_constructor(goal, version: McVersion = DEFAULT_VERSION) -> str:
         AIGoalType.FLEE_ENTITY: f", Player.class, {params.get('distance', 6.0)}f, {speed}, {speed * 1.5}",
         AIGoalType.RANGED_ATTACK: f", {speed}, {params.get('interval', 20)}, {params.get('range', 15.0)}f",
     }.get(goal.goal_type, "")
+    if target not in ("player", "minecraft:player"):
+        if goal.goal_type == AIGoalType.NEAREST_ATTACKABLE_TARGET:
+            names = "(target, level)" if version.modern else "target"
+            args = f", LivingEntity.class, 10, true, false, {names} -> {is_target}"
+        elif goal.goal_type == AIGoalType.FLEE_ENTITY:
+            args = f", LivingEntity.class, target -> {is_target}{args.removeprefix(', Player.class')}, target -> true"
     if goal.goal_type == AIGoalType.TEMPT:
         item, _ = version.food_choice(params.get("item", "minecraft:wheat"))
         food = f"stack -> stack.is({item})" if version.modern else f"Ingredient.of({item})"
         args = f", {speed}, {food}, false"
-    return f"new {name}(this{args})"
+    generic = "<>" if "LivingEntity.class" in args else ""
+    return f"new {name}{generic}(this{args})"
+
+
+def _entity_type(entity_id: str, version: McVersion) -> str:
+    namespace, _, path = entity_id.rpartition(":")
+    if namespace in ("", "minecraft"):
+        return f"EntityType.{path.upper()}"
+    return version.lookup("ENTITY_TYPE", entity_id)[0]
 
 
 def generate_entity_renderer(

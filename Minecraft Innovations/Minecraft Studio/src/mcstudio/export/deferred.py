@@ -300,7 +300,7 @@ class DeferredExporter(JavaModExporter):
         w.line()
         w.open_block(f"private static void registerSpawnPlacements({event_class} event)")
         for entity in self._spawning_mobs():
-            placement, rule_import, rule = spawn_placement(entity)
+            placement, rule_import, rule = spawn_placement(entity, self.pkg)
             type_expr, type_import = self.mc.spawn_placement_type(placement)
             w.add_import(type_import, rule_import)
             w.line(

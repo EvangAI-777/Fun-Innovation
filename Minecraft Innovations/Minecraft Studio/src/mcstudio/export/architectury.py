@@ -478,7 +478,7 @@ dependencies {{
                 w.add_import(attributes_import)
             lines.append(f"EntityAttributeRegistry.register({entity.java_constant}, () -> {attributes});")
         for entity in self._spawning_mobs():
-            placement, rule_import, rule = spawn_placement(entity)
+            placement, rule_import, rule = spawn_placement(entity, self.pkg)
             type_expr, type_import = self.mc.spawn_placement_type(placement)
             w.add_import(
                 "dev.architectury.registry.level.entity.SpawnPlacementsRegistry",

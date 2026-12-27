@@ -163,6 +163,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",
+        "NATURAL": "net.minecraft.world.entity." + ("EntitySpawnReason" if mc.modern else "MobSpawnType") + ".NATURAL",
         "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",

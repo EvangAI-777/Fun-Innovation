@@ -41,6 +41,19 @@ def full_item_id(project: ModProject, item_id: str) -> str:
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
 
 
+def full_block_id(project: ModProject, block_id: str) -> str:
+    """Give one of the project's own blocks or #tags its namespace. Other IDs stay as they are."""
+    if block_id.startswith("#"):
+        own_tag = f"{project.mod_id}:{block_id[1:]}"
+        return f"#{own_tag}" if any(own_tag in b.tags for b in project.blocks) else block_id
+    return f"{project.mod_id}:{block_id}" if any(b.block_id == block_id for b in project.blocks) else block_id
+
+
+def full_entity_id(project: ModProject, entity_id: str) -> str:
+    """Give one of the project's own entities its namespace. Other IDs stay as they are."""
+    return f"{project.mod_id}:{entity_id}" if any(e.entity_id == entity_id for e in project.entities) else entity_id
+
+
 def full_sound_id(project: ModProject, sound_id: str) -> str:
     """Give one of the project's own sounds its namespace. Other IDs stay as they are."""
     return f"{project.mod_id}:{sound_id}" if any(s.sound_id == sound_id for s in project.sounds) else sound_id

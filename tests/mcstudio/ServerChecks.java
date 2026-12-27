@@ -26,18 +26,22 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -105,6 +109,48 @@ public class ServerChecks {
 
     private static ServerPlayer connectedPlayer(GameTestHelper helper) {
         /*CONNECTED_PLAYER*/
+    }
+
+    /** Spawning on the block that is given, and taming, obeying and hunting. */
+    private static void checkHound(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos floor = helper.absolutePos(new BlockPos(1, 1, 2));
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        check(!spawns(FullmodEntities.GEM_HOUND/*GET*/, level, floor), "not spawning on stone");
+        level.setBlockAndUpdate(floor, Blocks.OAK_PLANKS.defaultBlockState());
+        check(spawns(FullmodEntities.GEM_HOUND/*GET*/, level, floor), "spawning on a block tag");
+        level.setBlockAndUpdate(floor, FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState());
+        check(spawns(FullmodEntities.GEM_HOUND/*GET*/, level, floor), "spawning on the mod's own block");
+        check(!spawns(FullmodEntities.DAY_FIEND/*GET*/, level, floor), "not spawning below min_y");
+
+        GemHoundEntity hound = FullmodEntities.GEM_HOUND/*GET*/.create(level/*SPAWN_REASON*/);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
+        for (int i = 0; i < 64 && !hound.isTame(); i++) hound.mobInteract(player, InteractionHand.MAIN_HAND);
+        check(hound.isTame() && hound.isOwnedBy(player), "taming");
+        check(player.getMainHandItem().getCount() < 64, "taming costs food");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        hound.mobInteract(player, InteractionHand.MAIN_HAND);
+        check(hound.isOrderedToSit(), "sitting");
+        hound.mobInteract(player, InteractionHand.MAIN_HAND);
+        check(!hound.isOrderedToSit(), "standing up");
+
+        // It hunts chickens, so give it one
+        GemHoundEntity hunter = FullmodEntities.GEM_HOUND/*GET*/.create(level/*SPAWN_REASON*/);
+        Chicken chicken = EntityType.CHICKEN.create(level/*SPAWN_REASON*/);
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 2, 0));
+        hunter.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        chicken.moveTo(pos.getX() + 1.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        level.addFreshEntity(hunter);
+        level.addFreshEntity(chicken);
+        helper.runAfterDelay(50, () -> check(
+            hunter.getTarget() == chicken || chicken.getHealth() < chicken.getMaxHealth(), "hunting what it is told to"
+        ));
+    }
+
+    private static boolean spawns(EntityType<?> type, ServerLevel level, BlockPos floor) {
+        return SpawnPlacements.checkSpawnRules(type, level, /*NATURAL*/, floor.above(), level.random);
     }
 
     private static void checkLoot(GameTestHelper helper) {
@@ -282,6 +328,7 @@ public class ServerChecks {
         checkPackets(helper);
         checkScreens(helper);
         checkLoot(helper);
+        checkHound(helper);
 
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);

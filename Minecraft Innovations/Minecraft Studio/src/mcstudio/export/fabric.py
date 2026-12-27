@@ -288,7 +288,7 @@ rootProject.name = '{self.project.mod_id}'
         self._write_java(f"{self.cls}Entities", w.build())
 
     def _write_spawning(self, w, entity: EntityType) -> None:
-        placement, rule_import, rule = spawn_placement(entity)
+        placement, rule_import, rule = spawn_placement(entity, self.pkg)
         type_expr, type_import = self.mc.spawn_placement_type(placement)
         w.add_import(
             "net.minecraft.world.entity.SpawnPlacements", "net.minecraft.world.level.levelgen.Heightmap",

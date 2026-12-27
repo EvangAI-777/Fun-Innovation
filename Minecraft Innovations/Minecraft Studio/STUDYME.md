@@ -103,7 +103,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo, recipe editor and loot table editor done |
+| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table and entity AI editors done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -126,7 +126,7 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `item` | Item definitions -- stack sizes, creative tabs, food properties (nutrition, saturation, meat, always-edible), tool properties (tier, damage, speed, durability), tags. Resource location ID validation |
 | `recipe` | All 8 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, campfire cooking, stonecutting, smithing transform |
 | `loot` | Loot tables with pools, weighted entries (items, tags, other tables or nothing), conditions such as biome, looting and tools, and functions such as NBT, enchanting and exploration maps |
-| `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 15 AI goal types, entity attributes, spawn rules with biome targeting and mob categories, hitbox dimensions |
+| `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 19 AI goal types (with a choice of whom to attack or flee from, and an owner to follow, defend and obey), entity attributes, spawn rules with biomes, light, blocks, height and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
 
 ### Layer 2: Abstraction Layer -- v0.4.0 (complete)
@@ -171,7 +171,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1057 passing tests across 16 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1075 passing tests across 17 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -202,7 +202,7 @@ The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
-### Layer 3: Undo, the recipe editor and the loot table editor (done)
+### Layer 3: Undo, and the recipe, loot table and entity AI editors (done)
 
 The visual editors get their brains first and their windows later. Everything goes through an `EditSession`, so everything can be undone:
 
@@ -224,6 +224,8 @@ session.undo()
 - **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all eight recipe types.
 
 - **The loot table editor** (`LootTableEditor`) shows a table as a tree of pools and entries. Drag an entry's chance to 25% and it works out the weights, and `average_drops()` tells you what a chest really gives, luck, random chances and tables inside tables included.
+
+- **The entity AI editor** (`EntityEditor`) keeps a mob's behavior and its targets as two lists to drag goals around in. It only offers goals that kind of mob can have, and `conflicts()` says when a goal is in the wrong place, such as wandering off in the middle of a fight. It also sets attributes and spawn rules. Tamable animals can now really be tamed: feed one, and it follows, sits and fights for you.
 
 ### The planks that couldn't count
 

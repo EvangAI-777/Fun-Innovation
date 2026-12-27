@@ -224,6 +224,22 @@ def _entities(p: ModProject) -> None:
         "nibbler", EntityBase.ANIMAL, spawn_rules=SpawnRules(),
         goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "steak-2", "speed": 1.2})],
     ))
+    p.add_entity(EntityType(
+        "gem_hound", EntityBase.TAMABLE_ANIMAL, attributes=[EntityAttribute("attack_damage", 3.0)],
+        goals=[
+            AIGoal(AIGoalType.SIT_WHEN_ORDERED, 1), AIGoal(AIGoalType.MELEE_ATTACK, 2),
+            AIGoal(AIGoalType.FOLLOW_OWNER, 3, {"speed": 1.2, "start": 8, "stop": 3}),
+            AIGoal(AIGoalType.FLEE_ENTITY, 4, {"target": "shadow_beast"}), AIGoal(AIGoalType.OWNER_HURT_TARGET, 1),
+            AIGoal(AIGoalType.NEAREST_ATTACKABLE_TARGET, 2, {"target": "minecraft:chicken"}),
+            AIGoal(AIGoalType.NEAREST_ATTACKABLE_TARGET, 3, {"target": "nibbler"}),
+        ],
+        spawn_rules=SpawnRules(weight=5, biomes=["minecraft:plains"], min_light=0, max_light=15,
+                               blocks=["#minecraft:planks", "magic_ore"], min_y=-60, max_y=100),
+    ))
+    p.add_entity(EntityType("deep_fish", EntityBase.WATER_ANIMAL, spawn_rules=SpawnRules(MobCategory.WATER_CREATURE, max_y=20)))
+    p.add_entity(EntityType("day_fiend", EntityBase.MONSTER, spawn_rules=SpawnRules(MobCategory.MONSTER, min_light=0, min_y=200)))
+    p.add_entity(EntityType("high_goat", EntityBase.ANIMAL, spawn_rules=SpawnRules(min_y=250)))
+    p.add_entity(EntityType("ore_ghost", EntityBase.FLYING_MOB, spawn_rules=SpawnRules(blocks=["minecraft:bedrock"])))
     for name, food in (("ore_eater", "fullmod:magic_ore"), ("plank_eater", "#minecraft:planks")):
         p.add_entity(EntityType(name, EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": food})]))
 
