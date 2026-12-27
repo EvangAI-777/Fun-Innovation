@@ -7,30 +7,49 @@ from io import StringIO
 
 # Classes from Java, Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
 USED_CLASSES = set((
-    "AbstractArrow AgeableMob Animal AttackEntityCallback AttackEntityEvent AttributeSupplier Attributes "
-    "AvoidEntityGoal AxeItem BiomeModifications BiomeSelectors Block BlockBehaviour BlockItem BlockRenderLayerMap "
-    "Boolean BreakEvent BreedGoal BuildCreativeModeTabContentsEvent BuiltInRegistries Class ClientModInitializer "
-    "Component Consumables CreativeModeTab CreativeModeTabs DataComponents DeferredBlock DeferredHolder "
-    "DeferredItem DeferredRegister DeferredSpawnEggItem Dist Double EatBlockGoal EntityAttributeCreationEvent "
-    "EntityJoinLevelEvent EntityPlaceEvent EntityRendererProvider EntityRendererRegistry EntityRenderersEvent "
-    "EntitySpawnReason EntityType EquipmentSlot Event EventPriority Exception FMLEnvironment "
-    "FMLJavaModLoadingContext FabricDefaultAttributeRegistry FabricItemGroup FabricLoader Files FloatGoal "
-    "FlyingMob FollowParentGoal FoodProperties ForgeConfigSpec ForgeRegistries ForgeSpawnEggItem GenerationStep "
-    "GsonBuilder Heightmap HoeItem HumanoidArm HumanoidModel HumanoidRenderState HurtByTargetGoal IEventBus "
-    "IOException Ingredient Integer InteractionResult Item ItemGroupEvents ItemStack Items Iterable JsonObject "
-    "JsonParser LeapAtTargetGoal Level LevelTickEvent List LivingDeathEvent LivingEntity LivingEntityRenderer "
-    "Load LogUtils Logger LookAtPlayerGoal MapColor Math MeleeAttackGoal MinecraftForge Mob MobCategory "
+    "AbstractArrow AbstractContainerMenu AbstractContainerScreen AgeableMob Animal ArchitecturySpawnEggItem "
+    "AssertionError AttachCapabilitiesEvent AttachmentRegistry AttachmentTarget AttachmentType "
+    "AttackEntityCallback AttackEntityEvent AttributeSupplier Attributes AvoidEntityGoal AxeItem BaseEntityBlock "
+    "BiConsumer BiomeModifications BiomeSelectors Block BlockBehaviour BlockEntity BlockEntityTicker "
+    "BlockEntityType BlockEvent BlockHitResult BlockItem BlockPos BlockPosArgument BlockRenderLayerMap BlockState "
+    "BlockStateArgument BoolArgumentType Boolean BreakEvent BreedGoal BuildCreativeModeTabContentsEvent "
+    "BuiltInRegistries Button Capability CapabilityManager CapabilityToken ChannelBuilder ChestMenu Class "
+    "ClientGamePacketListener ClientModInitializer ClientPlayNetworking ClientboundBlockEntityDataPacket Codec "
+    "Collection CommandBuildContext CommandContext CommandDispatcher CommandRegistrationCallback "
+    "CommandRegistrationEvent CommandSourceStack CommandSyntaxException Commands Component CompoundTag "
+    "Consumables Container ContainerHelper Containers CreativeModeTab CreativeModeTabs CreativeTabRegistry "
+    "CustomPacketPayload DamageSource DataComponents DeferredBlock DeferredHolder DeferredItem DeferredRegister "
+    "DeferredSpawnEggItem Direction Dist Double EatBlockGoal EditBox Entity EntityArgument "
+    "EntityAttributeCreationEvent EntityAttributeRegistry EntityEvent EntityJoinLevelEvent EntityPlaceEvent "
+    "EntityRendererProvider EntityRendererRegistry EntityRenderersEvent EntitySpawnReason EntityType Env "
+    "EquipmentSlot Event EventBuses EventPriority EventResult Exception ExpectPlatform "
+    "ExtendedScreenHandlerFactory ExtendedScreenHandlerType FMLClientSetupEvent FMLEnvironment "
+    "FMLJavaModLoadingContext FabricBlockEntityTypeBuilder FabricDefaultAttributeRegistry FabricItemGroup "
+    "FabricLoader FeatureFlags Files Float FloatArgumentType FloatGoal FlyingMob FollowParentGoal FoodProperties "
+    "ForgeConfigSpec ForgeRegistries ForgeSpawnEggItem FriendlyByteBuf Function GenerationStep GsonBuilder "
+    "GuiGraphics Heightmap HoeItem HolderLookup HopperMenu HumanoidArm HumanoidModel HumanoidRenderState "
+    "HurtByTargetGoal ICapabilitySerializable IEventBus IForgeMenuType IMenuTypeExtension IOException "
+    "IPayloadRegistrar Ingredient Integer IntegerArgumentType InteractionEvent InteractionHand InteractionResult "
+    "Inventory Item ItemArgument ItemGroupEvents ItemStack Items Iterable JsonObject JsonParser LazyOptional "
+    "LeapAtTargetGoal Level LevelChunk LevelTickEvent LifecycleEvent List LivingDeathEvent LivingEntity "
+    "LivingEntityRenderer Load LocalPlayer LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math "
+    "MeleeAttackGoal MenuProvider MenuRegistry MenuScreens MenuType Minecraft MinecraftForge Mob MobCategory "
     "MobRenderer Mod ModConfig ModConfigSpec ModContainer ModInitializer ModLoadingContext ModelLayers Monster "
-    "NearestAttackableTargetGoal NeoForge Object Override PanicGoal Path PathfinderMob PickaxeItem Player "
-    "PlayerBlockBreakEvents PlayerLoggedInEvent PlayerLoggedOutEvent PlayerRespawnEvent Post ProjectileUtil "
-    "QuiltLoader RandomLookAroundGoal RangedAttackGoal RangedAttackMob Reader RegisterSpawnPlacementsEvent "
-    "Registries Registry RegistryObject RenderType ResourceKey ResourceLocation RightClickBlock Runtime "
-    "RuntimeException ServerEntityEvents ServerLevel ServerLifecycleEvents ServerLivingEntityEvents "
-    "ServerPlayConnectionEvents ServerPlayerEvents ServerStartedEvent ServerStartingEvent ServerStoppingEvent "
-    "ServerTickEvents ServerWorldEvents ShovelItem SoundType SpawnEggItem SpawnPlacementRegisterEvent "
-    "SpawnPlacementTypes SpawnPlacements String SubscribeEvent SuppressWarnings SwordItem System TagKey "
-    "TamableAnimal TemptGoal TickEvent Tiers ToolMaterial UseBlockCallback Void WaterAnimal "
-    "WaterAvoidingRandomStrollGoal"
+    "NearestAttackableTargetGoal NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager "
+    "NetworkRegistry NonNullList Object Override Packet PacketByteBufs PacketDistributor PanicGoal Path "
+    "PathfinderMob PayloadRegistrar PayloadTypeRegistry PickaxeItem Platform Player PlayerBlockBreakEvents "
+    "PlayerEvent PlayerLoggedInEvent PlayerLoggedOutEvent PlayerRespawnEvent Post ProjectileUtil Provider "
+    "QuiltLoader RandomLookAroundGoal RandomizableContainerBlockEntity RangedAttackGoal RangedAttackMob Reader "
+    "RegisterCapabilitiesEvent RegisterCommandsEvent RegisterMenuScreensEvent RegisterPayloadHandlerEvent "
+    "RegisterPayloadHandlersEvent RegisterSpawnPlacementsEvent Registries Registry RegistryObject "
+    "RegistrySupplier RenderShape RenderType RenderTypeRegistry ResourceKey ResourceLocation RightClickBlock "
+    "Runtime RuntimeException ServerEntityEvents ServerLevel ServerLifecycleEvents ServerLivingEntityEvents "
+    "ServerPlayConnectionEvents ServerPlayNetworking ServerPlayer ServerPlayerEvents ServerStartedEvent "
+    "ServerStartingEvent ServerStoppingEvent ServerTickEvents ServerWorldEvents Set ShovelItem SimpleChannel "
+    "SimpleContainer SimpleMenuProvider Slot SoundEvent SoundType SpawnEggItem SpawnPlacementRegisterEvent "
+    "SpawnPlacementTypes SpawnPlacements SpawnPlacementsRegistry StreamCodec String StringArgumentType "
+    "SubscribeEvent SuppressWarnings SwordItem System TagKey TamableAnimal TemptGoal TickEvent Tiers ToolMaterial "
+    "Unpooled UseBlockCallback Void WaterAnimal WaterAvoidingRandomStrollGoal"
 ).split())
 
 
@@ -65,9 +84,9 @@ class JavaWriter:
         self._indent += 1
         return self
 
-    def close_block(self) -> JavaWriter:
+    def close_block(self, ending: str = "") -> JavaWriter:
         self._indent = max(0, self._indent - 1)
-        self.line("}")
+        self.line("}" + ending)
         return self
 
     def annotation(self, name: str) -> JavaWriter:

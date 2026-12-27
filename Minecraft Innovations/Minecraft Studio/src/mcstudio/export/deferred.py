@@ -7,6 +7,7 @@ from abc import abstractmethod
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
+from mcstudio.codegen.screens import block_of, write_openers
 from mcstudio.model.block import Block
 
 from .java_mod import JavaModExporter
@@ -16,7 +17,9 @@ class DeferredExporter(JavaModExporter):
     root_package: str  # net.minecraftforge or net.neoforged.neoforge
     bus_package: str
     dist_imports: tuple[str, str]
+    get = ".get()"
     event_bus: tuple[str, str]  # class with the game's EVENT_BUS, and its import
+    bus = "modEventBus"  # what a DeferredRegister is given to register itself
 
     # --- What a registered object looks like ---
 
@@ -43,6 +46,10 @@ class DeferredExporter(JavaModExporter):
         """Import of the event that registers spawn placements."""
 
     @abstractmethod
+    def _menu_type(self) -> str:
+        """Import of the method that creates menu types which are told a position."""
+
+    @abstractmethod
     def _constructor(self, w: JavaWriter) -> str:
         """Open the mod constructor so that ``modEventBus`` is in scope. Returns the config registration line."""
 
@@ -51,6 +58,10 @@ class DeferredExporter(JavaModExporter):
         if block.transparent:
             model["render_type"] = "minecraft:cutout"
         return model
+
+    @abstractmethod
+    def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
+        """Write ``registerScreens``, the listener that says which screen shows which menu."""
 
     # --- Mod class ---
 
@@ -62,19 +73,28 @@ class DeferredExporter(JavaModExporter):
         register_config = self._constructor(w)
         for present, part in (
             (project.blocks, "Blocks"),
+            (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
+            (project.sounds, "Sounds"),
+            (project.attachments, "Attachments"),
+            (project.screens, "Screens"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
         ):
             if present:
                 w.line(f"{self.cls}{part}.register(modEventBus);")
-        if project.entities:
+        if self.packets:
+            w.line(f"{self.cls}Network.register({'modEventBus' if self.loader_name() == 'neoforge' else ''});")
+        if self._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
-        if project.event_handlers:
-            bus_class, bus_import = self.event_bus
+        bus_class, bus_import = self.event_bus
+        if project.event_handlers or project.commands:
             w.add_import(bus_import)
+        if project.event_handlers:
             w.line(f"{bus_class}.EVENT_BUS.register({self.cls}Events.class);")
+        if project.commands:
+            w.line(f"{bus_class}.EVENT_BUS.addListener({self.cls}Commands::register);")
         if project.config:
             w.line(register_config)
         w.line(f"LOGGER.info({to_java_string(f'Initializing {project.name}')});")
@@ -84,13 +104,18 @@ class DeferredExporter(JavaModExporter):
 
     # --- Registries ---
 
+    def _create_register(self, registry: str) -> str:
+        return f"DeferredRegister.create(Registries.{registry}, {self.mod_id})"
+
     def _open_registry(self, w: JavaWriter, part: str) -> None:
-        w.add_import(f"{self.bus_package}.IEventBus", *self._registry_imports())
+        w.add_import(*self._registry_imports())
         w.open_block(f"public class {self.cls}{part}")
 
     def _close_registry(self, w: JavaWriter, part: str, lines: list[str]) -> None:
         w.line()
-        w.open_block("public static void register(IEventBus modEventBus)")
+        if self.bus:
+            w.add_import(f"{self.bus_package}.IEventBus")
+        w.open_block(f"public static void register({f'IEventBus {self.bus}' if self.bus else ''})")
         for line in lines:
             w.line(line)
         w.close_block()
@@ -107,10 +132,9 @@ class DeferredExporter(JavaModExporter):
         w.line()
         for block in self.project.blocks:
             name = block.java_constant
-            props = self.mc.block_properties(block, self.mod_id)
             w.field(
                 "public static final", holder, name,
-                f'BLOCKS.register("{block.block_id}", () -> new Block({props}))',
+                f'BLOCKS.register("{block.block_id}", () -> {self.mc.new_block(block, self.mod_id)})',
             )
             if block.has_block_item:
                 props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
@@ -118,15 +142,35 @@ class DeferredExporter(JavaModExporter):
                     "public static final", item_holder, f"{name}_ITEM",
                     f'BLOCK_ITEMS.register("{block.block_id}", () -> new BlockItem({name}.get(), {props}))',
                 )
-        self._close_registry(w, "Blocks", ["BLOCKS.register(modEventBus);", "BLOCK_ITEMS.register(modEventBus);"])
+        self._close_registry(w, "Blocks", [f"BLOCKS.register({self.bus});", f"BLOCK_ITEMS.register({self.bus});"])
+
+    def _write_block_entity_registry(self) -> None:
+        w = self._writer(
+            "java.util.Set",
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.world.level.block.entity.BlockEntityType",
+        )
+        self._open_registry(w, "BlockEntities")
+        w.field(
+            "public static final", "DeferredRegister<BlockEntityType<?>>", "BLOCK_ENTITIES",
+            self._create_register("BLOCK_ENTITY_TYPE"),
+        )
+        w.line()
+        data_fixer = "" if self.mc.modern else ", null"
+        for block in self._entity_blocks():
+            name, entity = block.java_constant, block.entity_class_name
+            value = f"new BlockEntityType<>({entity}::new, Set.of({self.cls}Blocks.{name}.get()){data_fixer})"
+            w.field(
+                "public static final", self._holder("BlockEntityType<?>", f"BlockEntityType<{entity}>"), name,
+                f'BLOCK_ENTITIES.register("{block.block_id}", () -> {value})',
+            )
+        self._close_registry(w, "BlockEntities", [f"BLOCK_ENTITIES.register({self.bus});"])
 
     def _write_items(self) -> None:
         items = self.project.items
         register, holder, create = self._item_holder()
         w = self._writer(
-            *self.mc.item_imports(items),
-            f"{self.root_package}.event.BuildCreativeModeTabContentsEvent",
-            "net.minecraft.world.item.CreativeModeTabs",
+            *self.mc.item_imports(items), "net.minecraft.world.item.CreativeModeTabs",
         )
         self._open_registry(w, "Items")
         w.field("public static final", register, "ITEMS", create)
@@ -136,15 +180,64 @@ class DeferredExporter(JavaModExporter):
                 "public static final", holder, item.java_constant,
                 f'ITEMS.register("{item.item_id}", () -> {self.mc.new_item(item, self.mod_id)})',
             )
+        self._close_registry(w, "Items", [f"ITEMS.register({self.bus});", *self._write_tabs(w)])
+
+    def _write_tabs(self, w: JavaWriter) -> list[str]:
+        """Put the items into the game's creative tabs. Returns the lines that ``register`` runs for it."""
+        w.add_import(f"{self.root_package}.event.BuildCreativeModeTabContentsEvent")
         w.line()
         w.open_block("private static void addToTabs(BuildCreativeModeTabContentsEvent event)")
-        for item in items:
+        for item in self.project.items:
             w.line(
                 f"if (event.getTabKey() == CreativeModeTabs.{item.creative_tab.name}) "
                 f"event.accept({item.java_constant}.get());"
             )
         w.close_block()
-        self._close_registry(w, "Items", ["ITEMS.register(modEventBus);", f"modEventBus.addListener({self.cls}Items::addToTabs);"])
+        return [f"modEventBus.addListener({self.cls}Items::addToTabs);"]
+
+    def _write_sound_registry(self) -> None:
+        w = self._writer(
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.resources.ResourceLocation",
+            "net.minecraft.sounds.SoundEvent",
+        )
+        self._open_registry(w, "Sounds")
+        w.field(
+            "public static final", "DeferredRegister<SoundEvent>", "SOUNDS",
+            self._create_register("SOUND_EVENT"),
+        )
+        w.line()
+        for sound in self.project.sounds:
+            w.field(
+                "public static final", self._holder("SoundEvent", "SoundEvent"), sound.java_constant,
+                f'SOUNDS.register("{sound.sound_id}", () -> {self.mc.sound_event(sound, self.mod_id)})',
+            )
+        self._close_registry(w, "Sounds", [f"SOUNDS.register({self.bus});"])
+
+    def _write_screen_registry(self) -> None:
+        w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.inventory.MenuType")
+        self._open_registry(w, "Screens")
+        w.field(
+            "public static final", "DeferredRegister<MenuType<?>>", "MENUS",
+            self._create_register("MENU"),
+        )
+        w.line()
+        for screen in self.project.screens:
+            menu = screen.menu_class_name
+            if block_of(self.project, screen):
+                creator, method = self._menu_type().rsplit(".", 1)
+                w.add_import(creator)
+                create = f"{creator.rsplit('.', 1)[-1]}.{method}"
+                value = f"{create}((id, inventory, buffer) -> new {menu}(id, inventory, buffer.readBlockPos()))"
+            else:
+                w.add_import("net.minecraft.world.flag.FeatureFlags")
+                value = f"new MenuType<>({menu}::new, FeatureFlags.VANILLA_SET)"
+            w.field(
+                "public static final", self._holder("MenuType<?>", f"MenuType<{menu}>"), screen.java_constant,
+                f'MENUS.register("{screen.screen_id}", () -> {value})',
+            )
+        write_openers(w, self.project)
+        self._close_registry(w, "Screens", [f"MENUS.register({self.bus});"])
 
     def _write_entity_registry(self) -> None:
         egg_class, egg_import = self._spawn_egg()
@@ -155,12 +248,11 @@ class DeferredExporter(JavaModExporter):
             "net.minecraft.world.entity.EntityType",
             "net.minecraft.world.entity.MobCategory",
             "net.minecraft.world.item.Item",
-            f"{self.root_package}.event.entity.EntityAttributeCreationEvent",
         )
         self._open_registry(w, "Entities")
         w.field(
             "public static final", "DeferredRegister<EntityType<?>>", "ENTITY_TYPES",
-            f"DeferredRegister.create(Registries.ENTITY_TYPE, {self.mod_id})",
+            self._create_register("ENTITY_TYPE"),
         )
         w.field("public static final", item_register, "SPAWN_EGGS", item_create)
         w.line()
@@ -179,6 +271,13 @@ class DeferredExporter(JavaModExporter):
                     "public static final", self._holder("Item", "Item"), f"{name}_SPAWN_EGG",
                     f'SPAWN_EGGS.register("{entity.entity_id}_spawn_egg", () -> new {egg_class}({args}))',
                 )
+        self._close_registry(w, "Entities", [
+            f"ENTITY_TYPES.register({self.bus});", f"SPAWN_EGGS.register({self.bus});", *self._write_entity_setup(w),
+        ])
+
+    def _write_entity_setup(self, w: JavaWriter) -> list[str]:
+        """Give the entities their attributes and spawn rules. Returns the lines that ``register`` runs for it."""
+        w.add_import(f"{self.root_package}.event.entity.EntityAttributeCreationEvent")
         w.line()
         w.open_block("private static void registerAttributes(EntityAttributeCreationEvent event)")
         for entity in self.project.entities:
@@ -188,15 +287,11 @@ class DeferredExporter(JavaModExporter):
             w.line(f"event.put({entity.java_constant}.get(), {attributes}.build());")
         w.close_block()
 
-        lines = [
-            "ENTITY_TYPES.register(modEventBus);",
-            "SPAWN_EGGS.register(modEventBus);",
-            f"modEventBus.addListener({self.cls}Entities::registerAttributes);",
-        ]
+        lines = [f"modEventBus.addListener({self.cls}Entities::registerAttributes);"]
         if self._spawning_mobs():
             lines.append(f"modEventBus.addListener({self.cls}Entities::registerSpawnPlacements);")
             self._write_spawn_placements(w)
-        self._close_registry(w, "Entities", lines)
+        return lines
 
     def _write_spawn_placements(self, w: JavaWriter) -> None:
         event = self._spawn_placement_event()
@@ -216,23 +311,37 @@ class DeferredExporter(JavaModExporter):
         w.close_block()
 
     def _write_client_class(self) -> None:
-        w = self._writer(
-            f"{self.root_package}.client.event.EntityRenderersEvent",
-            f"{self.bus_package}.IEventBus",
-            f"{self.pkg}.{self.cls}Entities",
-            sub_package="client",
-        )
-        w.open_block(f"public class {self.cls}Client")
+        w = self._writer(f"{self.bus_package}.IEventBus", sub_package="client")
+        cls, entities, screens = f"{self.cls}Client", self.project.entities, self.project.screens
+        w.open_block(f"public class {cls}")
         w.open_block("public static void register(IEventBus modEventBus)")
-        w.line(f"modEventBus.addListener({self.cls}Client::registerRenderers);")
+        if entities:
+            w.line(f"modEventBus.addListener({cls}::registerRenderers);")
+        if screens:
+            w.line(f"modEventBus.addListener({cls}::registerScreens);")
         w.close_block()
-        w.line()
-        w.open_block("private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event)")
-        for entity in self.project.entities:
-            w.line(f"event.registerEntityRenderer({self.cls}Entities.{entity.java_constant}.get(), {entity.java_class_name}Renderer::new);")
+        if entities:
+            w.add_import(f"{self.root_package}.client.event.EntityRenderersEvent", f"{self.pkg}.{self.cls}Entities")
+            w.line()
+            w.open_block("private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event)")
+            for entity in entities:
+                w.line(
+                    f"event.registerEntityRenderer({self.cls}Entities.{entity.java_constant}.get(), "
+                    f"{entity.java_class_name}Renderer::new);"
+                )
+            w.close_block()
+        if screens:
+            w.add_import(f"{self.pkg}.{self.cls}Screens")
+            w.line()
+            self._write_screen_factories(w, [
+                f"register({self.cls}Screens.{s.java_constant}.get(), {s.screen_class_name}::new);" for s in screens
+            ])
         w.close_block()
-        w.close_block()
-        self._write_java(f"{self.cls}Client", w.build(), "client")
+        self._write_java(cls, w.build(), "client")
+
+    def _tab_builder(self, w: JavaWriter) -> tuple[str, str]:
+        """What comes before and after the settings of a creative tab."""
+        return "CreativeModeTab.builder()", ".build()"
 
     def _write_creative_tab(self) -> None:
         entries = self._tab_entries()
@@ -245,19 +354,20 @@ class DeferredExporter(JavaModExporter):
         self._open_registry(w, "CreativeTab")
         w.field(
             "public static final", "DeferredRegister<CreativeModeTab>", "TABS",
-            f"DeferredRegister.create(Registries.CREATIVE_MODE_TAB, {self.mod_id})",
+            self._create_register("CREATIVE_MODE_TAB"),
         )
         w.line()
         holder = self._holder("CreativeModeTab", "CreativeModeTab")
-        w.line(f'public static final {holder} TAB = TABS.register("creative_tab", () -> CreativeModeTab.builder()')
+        start, end = self._tab_builder(w)
+        w.line(f'public static final {holder} TAB = TABS.register("creative_tab", () -> {start}')
         w.line(f'    .title(Component.translatable("itemGroup.{self.project.mod_id}"))')
         w.line(f"    .icon(() -> new ItemStack({entries[0]}.get()))")
         w.line("    .displayItems((params, output) -> {")
         for entry in entries:
             w.line(f"        output.accept({entry}.get());")
         w.line("    })")
-        w.line("    .build());")
-        self._close_registry(w, "CreativeTab", ["TABS.register(modEventBus);"])
+        w.line(f"    {end});")
+        self._close_registry(w, "CreativeTab", [f"TABS.register({self.bus});"])
 
     # --- Biome modifiers ---
 

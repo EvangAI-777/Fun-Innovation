@@ -16,6 +16,11 @@ from .worldgen import Biome
 from .advancement import Advancement
 from .event import EventHandler
 from .config import ModConfig
+from .attachment import Attachment
+from .command import Command
+from .packet import Packet
+from .screen import Screen
+from .sound import Sound
 
 
 def _validate_mod_id(mod_id: str) -> str:
@@ -50,6 +55,11 @@ class ModProject:
     loot_tables: list[LootTable] = field(default_factory=list)
     advancements: list[Advancement] = field(default_factory=list)
     event_handlers: list[EventHandler] = field(default_factory=list)
+    sounds: list[Sound] = field(default_factory=list)
+    commands: list[Command] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
+    packets: list[Packet] = field(default_factory=list)
+    screens: list[Screen] = field(default_factory=list)
     config: ModConfig | None = None
 
     def __post_init__(self) -> None:
@@ -107,6 +117,36 @@ class ModProject:
         self.event_handlers.append(handler)
         return handler
 
+    def add_sound(self, sound: Sound) -> Sound:
+        if any(s.sound_id == sound.sound_id for s in self.sounds):
+            raise ValueError(f"Duplicate sound ID: {sound.sound_id!r}")
+        self.sounds.append(sound)
+        return sound
+
+    def add_command(self, command: Command) -> Command:
+        if any(c.name == command.name for c in self.commands):
+            raise ValueError(f"Duplicate command: {command.name!r}")
+        self.commands.append(command)
+        return command
+
+    def add_attachment(self, attachment: Attachment) -> Attachment:
+        if any(a.attachment_id == attachment.attachment_id for a in self.attachments):
+            raise ValueError(f"Duplicate attachment ID: {attachment.attachment_id!r}")
+        self.attachments.append(attachment)
+        return attachment
+
+    def add_packet(self, packet: Packet) -> Packet:
+        if any(p.packet_id == packet.packet_id for p in self.packets):
+            raise ValueError(f"Duplicate packet ID: {packet.packet_id!r}")
+        self.packets.append(packet)
+        return packet
+
+    def add_screen(self, screen: Screen) -> Screen:
+        if any(s.screen_id == screen.screen_id for s in self.screens):
+            raise ValueError(f"Duplicate screen ID: {screen.screen_id!r}")
+        self.screens.append(screen)
+        return screen
+
     def add_advancement(self, advancement: Advancement) -> Advancement:
         if any(a.advancement_id == advancement.advancement_id for a in self.advancements):
             raise ValueError(f"Duplicate advancement ID: {advancement.advancement_id!r}")
@@ -141,7 +181,19 @@ class ModProject:
         """Main mod class name (PascalCase from mod ID), with Mod at the end if another class needs that name."""
         from mcstudio.codegen.java import USED_CLASSES, to_pascal_case
         name = to_pascal_case(self.mod_id)
-        return f"{name}Mod" if name in USED_CLASSES | {e.java_class_name for e in self.entities} else name
+        return f"{name}Mod" if name in USED_CLASSES | {c for c, _ in self.own_classes()} else name
+
+    def own_classes(self) -> list[tuple[str, str]]:
+        """The Java classes named after one of the mod's things, each with what it is for."""
+        classes = [(e.java_class_name, f"entity {e.entity_id!r}") for e in self.entities]
+        for block in self.blocks:
+            if block.block_entity:
+                classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
+        classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.attachments]
+        classes += [(p.java_class_name, f"packet {p.packet_id!r}") for p in self.packets]
+        for screen in self.screens:
+            classes += [(c, f"screen {screen.screen_id!r}") for c in (screen.menu_class_name, screen.screen_class_name)]
+        return classes
 
     # --- Serialization ---
 
@@ -163,6 +215,11 @@ class ModProject:
             "loot_tables": [lt.to_dict() for lt in self.loot_tables],
             "advancements": [a.to_dict() for a in self.advancements],
             "event_handlers": [h.to_dict() for h in self.event_handlers],
+            "sounds": [s.to_dict() for s in self.sounds],
+            "commands": [c.to_dict() for c in self.commands],
+            "attachments": [a.to_dict() for a in self.attachments],
+            "packets": [p.to_dict() for p in self.packets],
+            "screens": [s.to_dict() for s in self.screens],
             "config": self.config.to_dict() if self.config else None,
         }
 
@@ -204,6 +261,16 @@ class ModProject:
             project.add_advancement(Advancement.from_dict(ad))
         for hd in data.get("event_handlers", []):
             project.add_event_handler(EventHandler.from_dict(hd))
+        for sd in data.get("sounds", []):
+            project.add_sound(Sound.from_dict(sd))
+        for cd in data.get("commands", []):
+            project.add_command(Command.from_dict(cd))
+        for ad in data.get("attachments", []):
+            project.add_attachment(Attachment.from_dict(ad))
+        for pd in data.get("packets", []):
+            project.add_packet(Packet.from_dict(pd))
+        for sd in data.get("screens", []):
+            project.add_screen(Screen.from_dict(sd))
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)

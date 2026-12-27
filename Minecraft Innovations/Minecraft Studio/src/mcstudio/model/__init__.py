@@ -1,5 +1,7 @@
+from .packet import Packet, PacketDirection
 from .project import ModProject
-from .block import Block, BlockMaterial, BlockDrop
+from .block import Block, BlockEntity, BlockMaterial, BlockDrop
+from .data import DataField, DataType
 from .item import Item, FoodProperties, ToolProperties, ToolTier, CreativeTab
 from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
@@ -7,13 +9,22 @@ from .recipe import (
 )
 from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
+from .attachment import Attachment, AttachmentTarget
+from .command import ArgumentType, Command, CommandNode
+from .screen import Screen, Widget, WidgetType
+from .sound import Sound, SoundVariant
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
 __all__ = [
     "ModProject",
-    "Block", "BlockMaterial", "BlockDrop",
+    "Block", "BlockEntity", "DataField", "DataType", "BlockMaterial", "BlockDrop",
     "Item", "FoodProperties", "ToolProperties", "ToolTier", "CreativeTab",
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
+    "Attachment", "AttachmentTarget",
+    "Packet", "PacketDirection",
+    "Screen", "Widget", "WidgetType",
+    "Command", "CommandNode", "ArgumentType",
+    "Sound", "SoundVariant",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
     "SmokingRecipe", "StonecuttingRecipe", "SmithingRecipe",

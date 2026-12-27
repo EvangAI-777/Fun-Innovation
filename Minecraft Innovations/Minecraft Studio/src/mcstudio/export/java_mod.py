@@ -7,16 +7,25 @@ from abc import abstractmethod
 from dataclasses import replace
 from pathlib import Path
 
+from mcstudio.codegen.attachments import generate_attachments_class, generate_data_class
+from mcstudio.codegen.block_entity import generate_block_class, generate_block_entity_class
+from mcstudio.codegen.commands import generate_commands_class
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.network import (
+    generate_client_network_class, generate_network_class, generate_packet_class,
+)
+from mcstudio.codegen.screens import block_of, generate_menu_class, generate_screen_class, screen_of, text_packet
 from mcstudio.codegen.worldgen import generate_worldgen_files
+from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
+from mcstudio.model.packet import Packet
 from mcstudio.model.project import ModProject
 
-from .base import Exporter, full_item_id
+from .base import Exporter, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -31,6 +40,8 @@ class JavaModExporter(Exporter):
     """Base for the four mod loaders. ``versions`` lists the Minecraft versions a loader is pinned for."""
 
     versions: dict[str, dict]
+    get = ""  # what turns a registry field into the registered thing
+    requires: dict[str, str] = {}  # mods the export needs next to its loader, with their oldest version
 
     def export(self, project: ModProject, output_dir: Path) -> Path:
         loader = self.loader_name()
@@ -39,14 +50,7 @@ class JavaModExporter(Exporter):
                 f"The {loader} exporter doesn't support Minecraft {project.mc_version}. "
                 f"Supported: {', '.join(self.versions)}"
             )
-        self.project = project
-        self.mc = McVersion(project.mc_version)
-        self.pins = self.versions[project.mc_version]
-        self.cls = project.java_class_name
-        self.pkg = project.java_package
-        self.mod_id = f"{self.cls}.MOD_ID"
-        self.root = output_dir / f"{project.mod_id}-{loader}"
-        self.resources = self.root / "src" / "main" / "resources"
+        self._prepare(project, output_dir / f"{project.mod_id}-{loader}")
 
         self._write_file(self.root / "build.gradle", self._build_gradle())
         self._write_file(self.root / "settings.gradle", self._settings_gradle())
@@ -64,8 +68,12 @@ class JavaModExporter(Exporter):
         self._write_mod_class()
         if project.blocks:
             self._write_blocks()
+        if self._entity_blocks():
+            self._write_block_entities()
         if project.items:
             self._write_items()
+        if project.sounds:
+            self._write_sound_registry()
         if project.entities:
             self._write_entities()
         if self._has_client_class():
@@ -77,12 +85,39 @@ class JavaModExporter(Exporter):
                 f"{self.cls}Events",
                 generate_event_handler_class(project.event_handlers, self.pkg, self.cls, loader, self.mc),
             )
+        if project.attachments:
+            for attachment in project.attachments:
+                self._write_java(attachment.java_class_name, generate_data_class(attachment, self.pkg, loader))
+            self._write_java(
+                f"{self.cls}Attachments",
+                generate_attachments_class(project.attachments, self.pkg, self.cls, loader, self.mc),
+            )
+        for screen in project.screens:
+            block = block_of(project, screen)
+            self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get))
+            self._write_java(
+                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc), "client",
+            )
+        if project.screens:
+            self._write_screen_registry()
+        if self.packets:
+            for packet in self.packets:
+                self._write_java(
+                    packet.java_class_name, generate_packet_class(packet, self.pkg, self.cls, loader, self.mc),
+                )
+            arguments = (self.packets, self.pkg, self.cls, loader, self.mc)
+            self._write_java(f"{self.cls}Network", generate_network_class(*arguments))
+            self._write_java(f"{self.cls}ClientNetwork", generate_client_network_class(*arguments), "client")
+        if project.commands:
+            self._write_java(
+                f"{self.cls}Commands", generate_commands_class(project.commands, self.pkg, self.cls, loader),
+            )
         if project.config:
             self._write_java(
                 f"{self.cls}Config",
                 generate_config_class(project.config, self.pkg, self.cls, project.mod_id, loader),
             )
-            if loader in ("fabric", "quilt"):
+            if loader in ("fabric", "quilt", "architectury"):
                 self._write_file(
                     self.resources / f"{project.mod_id}.config.json", generate_config_json(project.config),
                 )
@@ -93,6 +128,17 @@ class JavaModExporter(Exporter):
             self._write_json(self.resources / "data" / project.mod_id / path, data)
         self._write_biome_changes()
         return self.root
+
+    def _prepare(self, project: ModProject, root: Path) -> None:
+        self.project = project
+        self.mc = McVersion(project.mc_version)
+        self.pins = self.versions[project.mc_version]
+        self.cls = project.java_class_name
+        self.pkg = project.java_package
+        self.mod_id = f"{self.cls}.MOD_ID"
+        self.root = root
+        self.module = root  # the folder that has the src folder
+        self.resources = root / "src" / "main" / "resources"
 
     # --- What each loader does its own way ---
 
@@ -113,7 +159,16 @@ class JavaModExporter(Exporter):
     def _write_blocks(self) -> None: ...
 
     @abstractmethod
+    def _write_block_entity_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_items(self) -> None: ...
+
+    @abstractmethod
+    def _write_sound_registry(self) -> None: ...
+
+    @abstractmethod
+    def _write_screen_registry(self) -> None: ...
 
     @abstractmethod
     def _write_entity_registry(self) -> None: ...
@@ -131,10 +186,16 @@ class JavaModExporter(Exporter):
     # --- Shared pieces ---
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities)
+        return bool(self.project.entities or self.project.screens)
+
+    @property
+    def packets(self) -> list[Packet]:
+        """The mod's own packets, and the one its text fields send."""
+        text = text_packet(self.project)
+        return [*self.project.packets, text] if text else self.project.packets
 
     def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
-        folder = self.root / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
+        folder = self.module / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
         self._write_file(folder / f"{name}.java", code)
 
     def _writer(self, *imports: str, sub_package: str = "") -> JavaWriter:
@@ -144,6 +205,27 @@ class JavaModExporter(Exporter):
         w.line()
         return w
 
+    def _transparent_blocks(self) -> list[str]:
+        return [b.java_constant for b in self.project.blocks if b.transparent]
+
+    def _entity_blocks(self) -> list[Block]:
+        return [b for b in self.project.blocks if b.block_entity]
+
+    def _write_block_entities(self) -> None:
+        mod_id, loader = self.project.mod_id, self.loader_name()
+        for block in self._entity_blocks():
+            screen = screen_of(self.project, block)
+            self._write_java(
+                block.java_class_name, generate_block_class(block, self.pkg, self.cls, self.mc, self.get, loader, screen),
+            )
+            self._write_java(
+                block.entity_class_name,
+                generate_block_entity_class(
+                    block, self.pkg, self.cls, mod_id, self.mc, self.get, loader, screen,
+                ),
+            )
+        self._write_block_entity_registry()
+
     def _write_entities(self) -> None:
         for entity in self.project.entities:
             name = entity.java_class_name
@@ -151,7 +233,10 @@ class JavaModExporter(Exporter):
                 replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
                 if "item" in g.params else g
                 for g in entity.goals
-            ])
+            ], **{
+                name: full_sound_id(self.project, sound)
+                for name in ("ambient_sound", "hurt_sound", "death_sound") if (sound := getattr(entity, name))
+            })
             self._write_java(name, generate_entity_class(entity, self.pkg, self.mc))
             self._write_java(f"{name}Renderer", generate_entity_renderer(entity, self.pkg, self.cls, self.mc), "client")
         self._write_entity_registry()
@@ -204,7 +289,14 @@ modId="minecraft"
 versionRange="[{project.mc_version}]"
 ordering="NONE"
 side="BOTH"
-"""
+""" + "".join(f"""
+[[dependencies.{project.mod_id}]]
+modId="{mod}"
+{required}
+versionRange="[{version},)"
+ordering="AFTER"
+side="BOTH"
+""" for mod, version in self.requires.items())
 
     def _start_mod_class(self, w: JavaWriter, header: str) -> None:
         w.add_import("com.mojang.logging.LogUtils", "org.slf4j.Logger")

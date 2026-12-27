@@ -5,6 +5,8 @@ from __future__ import annotations
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
+from mcstudio.codegen.network import split
+from mcstudio.codegen.screens import block_of, write_openers
 from mcstudio.model.entity import EntityType
 
 from .base import _register
@@ -75,11 +77,8 @@ tasks.withType(JavaCompile).configureEach {{
 rootProject.name = '{self.project.mod_id}'
 """
 
-    def _transparent_blocks(self) -> list[str]:
-        return [b.java_constant for b in self.project.blocks if b.transparent]
-
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self._transparent_blocks())
+        return bool(self.project.entities or self._transparent_blocks() or self.project.screens or split(self.packets)[1])
 
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
@@ -88,8 +87,11 @@ rootProject.name = '{self.project.mod_id}'
         return points
 
     def _write_metadata(self) -> None:
+        self._write_json(self.resources / "fabric.mod.json", self._metadata())
+
+    def _metadata(self) -> dict:
         project = self.project
-        self._write_json(self.resources / "fabric.mod.json", {
+        return {
             "schemaVersion": 1,
             "id": project.mod_id,
             "version": project.version,
@@ -105,8 +107,9 @@ rootProject.name = '{self.project.mod_id}'
                 "minecraft": f"~{project.mc_version}",
                 "java": f">={self.mc.java}",
                 "fabric-api": "*",
+                **{mod: f">={version}" for mod, version in self.requires.items()},
             },
-        })
+        }
 
     # --- Java ---
 
@@ -126,10 +129,16 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"{self.cls}Config.load();")
         for present, part in (
             (project.blocks, "Blocks"),
+            (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
+            (project.sounds, "Sounds"),
+            (project.attachments, "Attachments"),
+            (self.packets, "Network"),
+            (project.screens, "Screens"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
             (project.event_handlers, "Events"),
+            (project.commands, "Commands"),
         ):
             if present:
                 w.line(f"{self.cls}{part}.register();")
@@ -158,7 +167,7 @@ rootProject.name = '{self.project.mod_id}'
         w.open_block(f"public class {self.cls}Blocks")
         for block in self.project.blocks:
             name = block.java_constant
-            value = f"new Block({self.mc.block_properties(block, self.mod_id)})"
+            value = self.mc.new_block(block, self.mod_id)
             w.field("public static final", "Block", name, self._register_expr("BLOCK", block.block_id, value))
             if block.has_block_item:
                 props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
@@ -167,6 +176,24 @@ rootProject.name = '{self.project.mod_id}'
         self._empty_register(w)
         w.close_block()
         self._write_java(f"{self.cls}Blocks", w.build())
+
+    def _write_block_entity_registry(self) -> None:
+        w = self._writer(
+            *self._REGISTRY_IMPORTS,
+            "net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder",
+            "net.minecraft.world.level.block.entity.BlockEntityType",
+        )
+        w.open_block(f"public class {self.cls}BlockEntities")
+        for block in self._entity_blocks():
+            name, entity = block.java_constant, block.entity_class_name
+            value = f"FabricBlockEntityTypeBuilder.create({entity}::new, {self.cls}Blocks.{name}).build()"
+            w.field(
+                "public static final", f"BlockEntityType<{entity}>", name,
+                self._register_expr("BLOCK_ENTITY_TYPE", block.block_id, value),
+            )
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}BlockEntities", w.build())
 
     def _write_items(self) -> None:
         items = self.project.items
@@ -187,6 +214,44 @@ rootProject.name = '{self.project.mod_id}'
         w.close_block()
         w.close_block()
         self._write_java(f"{self.cls}Items", w.build())
+
+    def _write_sound_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.sounds.SoundEvent")
+        w.open_block(f"public class {self.cls}Sounds")
+        for sound in self.project.sounds:
+            value = self.mc.sound_event(sound, self.mod_id)
+            w.field(
+                "public static final", "SoundEvent", sound.java_constant,
+                self._register_expr("SOUND_EVENT", sound.sound_id, value),
+            )
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Sounds", w.build())
+
+    def _write_screen_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.inventory.MenuType")
+        w.open_block(f"public class {self.cls}Screens")
+        for screen in self.project.screens:
+            menu = screen.menu_class_name
+            if not block_of(self.project, screen):
+                w.add_import("net.minecraft.world.flag.FeatureFlags")
+                value = f"new MenuType<>({menu}::new, FeatureFlags.VANILLA_SET)"
+            else:
+                w.add_import("net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType")
+                if self.mc.at_least("1.20.5"):
+                    w.add_import("net.minecraft.core.BlockPos")
+                    arguments = f"(id, inventory, pos) -> new {menu}(id, inventory, pos), BlockPos.STREAM_CODEC"
+                else:
+                    arguments = f"(id, inventory, buffer) -> new {menu}(id, inventory, buffer.readBlockPos())"
+                value = f"new ExtendedScreenHandlerType<>({arguments})"
+            w.field(
+                "public static final", f"MenuType<{menu}>", screen.java_constant,
+                self._register_expr("MENU", screen.screen_id, value),
+            )
+        write_openers(w, self.project)
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Screens", w.build())
 
     def _write_entity_registry(self) -> None:
         w = self._writer(
@@ -226,18 +291,21 @@ rootProject.name = '{self.project.mod_id}'
         placement, rule_import, rule = spawn_placement(entity)
         type_expr, type_import = self.mc.spawn_placement_type(placement)
         w.add_import(
-            "net.fabricmc.fabric.api.biome.v1.BiomeModifications",
-            "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
-            "net.minecraft.world.entity.SpawnPlacements",
-            "net.minecraft.world.level.levelgen.Heightmap",
+            "net.minecraft.world.entity.SpawnPlacements", "net.minecraft.world.level.levelgen.Heightmap",
             type_import, rule_import,
         )
-        name, rules = entity.java_constant, entity.spawn_rules
+        name = entity.java_constant
         w.line(
             f"SpawnPlacements.register({name}, {type_expr}, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, "
             f"{rule_import.rsplit('.', 1)[-1]}::{rule});"
         )
-        selectors = []
+        self._write_biome_spawn(w, entity, name)
+
+    def _write_biome_spawn(self, w, entity: EntityType, name: str) -> None:
+        w.add_import(
+            "net.fabricmc.fabric.api.biome.v1.BiomeModifications", "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
+        )
+        selectors, rules = [], entity.spawn_rules
         biomes = self._spawn_biomes(entity)
         if not biomes:
             selectors.append("BiomeSelectors.foundInOverworld()")
@@ -278,6 +346,11 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
             w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
+        for screen in self.project.screens:
+            w.add_import("net.minecraft.client.gui.screens.MenuScreens", f"{self.pkg}.{self.cls}Screens")
+            w.line(f"MenuScreens.register({self.cls}Screens.{screen.java_constant}, {screen.screen_class_name}::new);")
+        if split(self.packets)[1]:
+            w.line(f"{self.cls}ClientNetwork.register();")
         w.close_block()
         w.close_block()
         self._write_java(f"{self.cls}Client", w.build(), "client")

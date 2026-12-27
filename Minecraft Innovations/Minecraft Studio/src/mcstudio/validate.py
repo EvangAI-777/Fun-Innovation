@@ -17,15 +17,23 @@ from pathlib import Path
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
+from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
+from mcstudio.codegen import attachments, network, screens
+from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
 from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.model.attachment import AttachmentTarget
+from mcstudio.model.block import BlockEntity
+from mcstudio.model.command import ArgumentType, CommandNode
+from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+from mcstudio.model.screen import Screen, Widget, WidgetType
 
 ERROR, WARNING = "error", "warning"
 
@@ -112,6 +120,9 @@ def vanilla_names(kind: str, mc_version: str) -> frozenset[str]:
     if not older or not newer:
         return frozenset()
     return frozenset(n for versions, names in groups.items() if {*older, *newer} & {*versions} for n in names)
+
+
+_FILE_NAME = re.compile(r"[a-z0-9_.-]+(/[a-z0-9_.-]+)*")
 
 
 def _repeated(values: Iterable) -> list:
@@ -232,6 +243,7 @@ class _Validator:
             "biome": {b.biome_id for b in project.biomes},
             "item_tag": self._own_tags(project.items),
             "block_tag": self._own_tags(project.blocks),
+            "sound": {s.sound_id for s in project.sounds},
         }
 
     def _own_tags(self, things: list) -> set[str]:
@@ -244,7 +256,8 @@ class _Validator:
         self._java_names()
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._events, self._config,
+            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
+            self._config,
         ):
             check()
         return self.problems
@@ -345,6 +358,10 @@ class _Validator:
             "recipe": [r.recipe_id for r in project.recipes],
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
+            "sound": [s.sound_id for s in project.sounds],
+            "attachment": [a.attachment_id for a in project.attachments],
+            "packet": [p.packet_id for p in project.packets],
+            "screen": [s.screen_id for s in project.screens],
         }
         for kind, ids in groups.items():
             for repeat in _repeated(ids):
@@ -376,8 +393,10 @@ class _Validator:
             "item": [("ITEMS", "")] + [(i.java_constant, i.item_id) for i in project.items],
             "entity": [("ENTITY_TYPES", ""), ("SPAWN_EGGS", "")]
             + [(e.java_constant, e.entity_id) for e in project.entities]
-            + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)]
-            + [(e.java_class_name, e.entity_id) for e in project.entities],
+            + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)],
+            "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
+            "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
+            "screen": [("MENUS", "")] + [(s.java_constant, s.screen_id) for s in project.screens],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
         }
         for kind, names in classes.items():
@@ -389,6 +408,35 @@ class _Validator:
                     clashes.add((thing_id, other))
                     clash = f"{kind} {other!r}" if other else "a name the export uses itself"
                     self.error(f"{kind} {thing_id!r}", f"turns into the same Java name as {clash}. Rename one of them")
+        self._java_classes()
+
+    def _java_classes(self) -> None:
+        """Every class a mod gets shares one folder, whatever it is for."""
+        owners: dict[str, str] = {}
+        for name, thing in dict.fromkeys(self.project.own_classes()):
+            message = f"turns into the same Java name as {owners.setdefault(name, thing)}. Rename one of them"
+            # Two of the same kind that clash were reported already
+            if owners[name] != thing and Problem(ERROR, thing, message) not in self.problems:
+                self.error(thing, message)
+
+    def _data_fields(self, where: str, things: list[DataField], reserved: Iterable[str] = ()) -> None:
+        for repeat in _repeated(f.java_name for f in things):
+            self.error(where, f"has more than one field that Java would call {repeat!r}")
+        for field in things:
+            name = f"field {field.name!r}"
+            if field.java_name in _JAVA_KEYWORDS or field.java_name in reserved:
+                self.error(where, f"{name} has a name that Java or Minecraft already uses here. Pick another one")
+            fits, kind = {
+                DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
+                DataType.INTEGER: (_is_whole_number, "a whole number"),
+                DataType.LONG: (
+                    lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
+                DataType.DECIMAL: (_is_java_float, "a number"),
+                DataType.TEXT: (lambda v: isinstance(v, str), "text"),
+                DataType.BLOCK_POS: (lambda v: False, "left out, as a position always starts at 0 0 0"),
+            }[field.data_type]
+            if field.default is not None and not fits(field.default):
+                self.error(where, f"the default of {name} must be {kind}, got {field.default!r}")
 
     # --- Blocks, items and entities ---
 
@@ -404,6 +452,20 @@ class _Validator:
                 self._amount(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
             if block.drops and f"blocks/{block.block_id}" in tables:
                 self.warn(where, f"its drops are ignored, because loot table 'blocks/{block.block_id}' decides instead")
+            if block.block_entity:
+                self._block_entity(where, block.block_entity, screens.screen_of(self.project, block))
+
+    def _block_entity(self, where: str, entity: BlockEntity, screen: Screen | None) -> None:
+        self._data_fields(where, entity.fields, RESERVED_FIELDS)
+        if not (entity.fields or entity.inventory_size or entity.tick_lines):
+            self.warn(where, "its block entity does nothing. Give it fields, an inventory or tick_lines")
+        if entity.synced and not entity.fields:
+            self.warn(where, "its block entity is synced, but has no fields to send")
+        if entity.inventory_size and not vanilla_menu(entity.inventory_size) and not screen:
+            self.warn(
+                where, f"no Minecraft screen shows {entity.inventory_size} slots, so only hoppers and code can reach them. "
+                "Use 5 or a multiple of 9 up to 54, or give the block a screen",
+            )
 
     def _items(self) -> None:
         for item in self.project.items:
@@ -433,6 +495,11 @@ class _Validator:
                 own = {t.table_id for t in self.project.loot_tables}
                 if (path := table.rpartition(":")[2]) not in own:
                     self.error(where, f"loot table {table!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+            for name in ("ambient_sound", "hurt_sound", "death_sound"):
+                if sound := getattr(entity, name):
+                    self._reference(where, sound, "sound", what=name)
+            if entity.ambient_sound and not is_mob(entity):
+                self.warn(where, "a living_entity never makes its ambient_sound. Only mobs do")
             self._goals(where, entity)
             if entity.spawn_rules:
                 self._spawning(where, entity)
@@ -688,6 +755,31 @@ class _Validator:
                 if not names and not needed:
                     self.error(where, "has requirements but no criteria. Leave the requirements out")
 
+    def _sounds(self) -> None:
+        plays = {}
+        for sound in self.project.sounds:
+            where = f"sound {sound.sound_id!r}"
+            plays[sound.sound_id] = [
+                v.sound.removeprefix(f"{self.project.mod_id}:") for v in sound.variants if v.is_event
+            ]
+            for variant in sound.variants:
+                if variant.is_event:
+                    self._reference(where, variant.sound, "sound", what="variant")
+                elif not _FULL_ID.fullmatch(variant.sound) or leaves_folder(variant.sound):
+                    self.error(where, f"file {variant.sound!r} isn't a valid ID. Leave out the folder sounds and the .ogg")
+                elif _WINDOWS_NAME.search(variant.sound):
+                    self.error(where, f"Windows can't make a file called {variant.sound!r}. Pick another name")
+                elif variant.sound.endswith(".ogg"):
+                    self.warn(where, f"file {variant.sound!r} gets .ogg added by itself. Leave it out")
+        for sound_id in plays:
+            seen, todo = set(), list(plays[sound_id])
+            while todo:
+                if (current := todo.pop()) not in seen:
+                    seen.add(current)
+                    todo += plays.get(current, [])
+            if sound_id in seen:
+                self.error(f"sound {sound_id!r}", "plays itself, and Minecraft never gets to the end of that")
+
     # --- Events and config ---
 
     def _events(self) -> None:
@@ -696,6 +788,122 @@ class _Validator:
                 self.error(f"event handler {handler.handler_name!r}", "isn't a name Java allows for a method")
         for event, name in _repeated((h.event_type, h.handler_name) for h in self.project.event_handlers):
             self.error(f"event handler {name!r}", f"there is more than one with this name for {event.value}")
+
+    def _commands(self) -> None:
+        names = [name for c in self.project.commands for name in (c.name, *c.aliases)]
+        for repeat in _repeated(names):
+            self.error(f"command {repeat!r}", "more than one command or alias has this name")
+        for command in self.project.commands:
+            for name in (command.name, *command.aliases):
+                if name in vanilla_names("command", self.project.mc_version):
+                    self.warn(f"command {command.name!r}", f"Minecraft already has /{name}, and this gets mixed into it")
+            self._command_node(f"command '/{command.name}'", command, [])
+
+    def _command_node(self, where: str, node: CommandNode, arguments: list[CommandNode]) -> None:
+        if node.argument:
+            if not _JAVA_NAME.fullmatch(node.name) or node.name in _JAVA_KEYWORDS | RESERVED_NAMES:
+                self.error(where, f"argument {node.name!r} can't be used as a name in Java. Pick another one")
+            if any(a.name == node.name for a in arguments):
+                self.error(where, f"has two arguments called {node.name!r} after each other")
+            arguments = [*arguments, node]
+            self._argument_limits(where, node)
+        if not node.runs and not node.children:
+            self.warn(where, "does nothing. Give it a reply, body_lines or children")
+        for name in dict.fromkeys(placeholders(node.reply or "")):
+            if name not in {a.name for a in arguments}:
+                self.warn(where, f"the reply has {{{name}}}, but there is no argument with that name, so it stays as it is")
+        if node.argument == ArgumentType.TEXT and node.children:
+            self.error(where, f"nothing can come after {node.name!r}, because a text argument takes the rest of the line")
+        for repeat in _repeated(c.name for c in node.children):
+            self.error(where, f"has more than one {repeat!r} in the same place")
+        for child in node.children:
+            self._command_node(f"{where[:-1]} {f'<{child.name}>' if child.argument else child.name}'", child, arguments)
+
+    def _argument_limits(self, where: str, node: CommandNode) -> None:
+        limits = [v for v in (node.min_value, node.max_value) if v is not None]
+        fits = {ArgumentType.INTEGER: _is_whole_number, ArgumentType.DECIMAL: _is_java_float}.get(node.argument)
+        if not fits:
+            if limits:
+                self.warn(where, f"a {node.argument.value} argument has no minimum or maximum, so they are ignored")
+        elif not all(map(fits, limits)):
+            self.error(where, f"the minimum and maximum of {node.name!r} must each be a {'whole ' * (node.argument == ArgumentType.INTEGER)}number")
+        elif len(limits) == 2 and limits[0] > limits[1]:
+            self.error(where, f"the minimum of {node.name!r} is above its maximum")
+
+    def _attachments(self) -> None:
+        for attachment in self.project.attachments:
+            where = f"attachment {attachment.attachment_id!r}"
+            self._data_fields(where, attachment.fields, attachments.RESERVED_FIELDS)
+            if not attachment.fields:
+                self.warn(where, "has no fields, so it saves nothing")
+            if attachment.copy_on_death and attachment.target != AttachmentTarget.PLAYER:
+                self.warn(where, f"copy_on_death does nothing for a {attachment.target.value}. Only players come back")
+
+    def _packets(self) -> None:
+        for packet in self.project.packets:
+            where = f"packet {packet.packet_id!r}"
+            self._data_fields(where, packet.fields, network.RESERVED_FIELDS)
+            for field in packet.fields:
+                if field.default is not None:
+                    self.warn(where, f"the default of field {field.name!r} does nothing. Whoever sends a packet fills in every field")
+            if packet.packet_id == screens.TEXT_PACKET and screens.text_packet(self.project):
+                self.error(where, "has the ID that text fields on screens use. Pick another one")
+            if not packet.body_lines:
+                self.warn(where, "does nothing when it arrives. Give it body_lines")
+
+    def _screens(self) -> None:
+        opened = [b.block_id for s in self.project.screens if (b := screens.block_of(self.project, s))]
+        for repeat in _repeated(opened):
+            self.error(f"block {repeat!r}", "more than one screen belongs to it, and it can only open one")
+        for screen in self.project.screens:
+            where = f"screen {screen.screen_id!r}"
+            block = screens.block_of(self.project, screen)
+            if screen.block and not block:
+                self.error(where, f"{screen.block!r} isn't one of the mod's blocks with a block entity")
+                continue
+            if screen.show_player_inventory and (screen.width < 176 or screen.height < 96):
+                self.warn(where, "is too small for the player's inventory. That needs at least 176x96")
+            slots = screen.of_type(WidgetType.SLOT)
+            for repeat in _repeated(w.slot for w in slots):
+                self.warn(where, f"shows slot {repeat} more than once")
+            if len(screen.of_type(WidgetType.BUTTON)) > 128:
+                self.error(where, "has more than 128 buttons, and the game can't tell more apart")
+            for widget in screen.widgets:
+                self._widget(where, screen, widget, block.block_entity if block else BlockEntity())
+
+    def _widget(self, where: str, screen: Screen, widget: Widget, entity: BlockEntity) -> None:
+        kind = widget.widget_type
+        name = f"the {kind.value.replace('_', ' ')} at {widget.x}, {widget.y}"
+        fields = {f.name: f.data_type for f in entity.fields}
+        numbers = (DataType.INTEGER, DataType.LONG, DataType.DECIMAL)
+        if not (0 <= widget.x <= screen.width - widget.width and 0 <= widget.y <= screen.height - widget.height):
+            self.warn(where, f"{name} is partly outside the {screen.width}x{screen.height} screen")
+        if kind == WidgetType.SLOT and not 0 <= widget.slot < entity.inventory_size:
+            has = f"has {entity.inventory_size} slots, counted from 0" if entity.inventory_size else "has no inventory"
+            self.error(where, f"{name} shows slot {widget.slot}, but its block {has}")
+        if kind == WidgetType.BUTTON:
+            if not widget.body_lines:
+                self.warn(where, f"{name} does nothing. Give it body_lines")
+            if not widget.text:
+                self.warn(where, f"{name} has no text")
+        if kind == WidgetType.LABEL:
+            if not widget.text:
+                self.warn(where, f"{name} has no text")
+            for field in screens.placeholders(widget.text):
+                if field not in fields:
+                    self.warn(where, f"{name} has {{{field}}}, but its block has no field with that name, so it stays as it is")
+        if kind == WidgetType.PROGRESS_BAR:
+            if fields.get(widget.field_name) not in numbers:
+                self.error(where, f"{name} needs a field_name of its block that holds a number, got {widget.field_name!r}")
+            if isinstance(widget.max_value, str):
+                if fields.get(widget.max_value) not in numbers:
+                    self.error(where, f"{name} is full at {widget.max_value!r}, which isn't a field of its block that holds a number")
+            elif not _is_whole_number(widget.max_value) or widget.max_value < 1:
+                self.error(where, f"{name} needs a max_value of at least 1, got {widget.max_value!r}")
+        if kind == WidgetType.TEXT_FIELD and fields.get(widget.field_name) != DataType.TEXT:
+            self.error(where, f"{name} needs a field_name of its block that holds text, got {widget.field_name!r}")
+        if kind == WidgetType.IMAGE and not _FILE_NAME.fullmatch(widget.texture):
+            self.error(where, f"{name} needs a texture, the name of a file in textures/gui without .png, got {widget.texture!r}")
 
     def _config(self) -> None:
         if not self.project.config:

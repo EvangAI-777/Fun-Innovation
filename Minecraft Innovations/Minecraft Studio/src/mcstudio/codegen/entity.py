@@ -196,6 +196,7 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
         _write_animal_methods(w, entity, version)
     if base == EntityBase.LIVING_ENTITY:
         _write_living_methods(w)
+    _write_sounds(w, entity, base, version)
 
     w.close_block()
     return w.build()
@@ -266,6 +267,26 @@ def _write_living_methods(w: JavaWriter) -> None:
         w.open_block(f"public {signature}")
         if body:
             w.line(body)
+        w.close_block()
+
+
+def _write_sounds(w: JavaWriter, entity: EntityType, base: EntityBase, version: McVersion) -> None:
+    for sound, method in (
+        # Only a Mob makes noise on its own
+        (None if base == EntityBase.LIVING_ENTITY else entity.ambient_sound, "getAmbientSound()"),
+        (entity.hurt_sound, "getHurtSound(DamageSource source)"),
+        (entity.death_sound, "getDeathSound()"),
+    ):
+        if not sound:
+            continue
+        expr, imports = version.lookup("SOUND_EVENT", sound)
+        w.add_import(*imports, "net.minecraft.sounds.SoundEvent")
+        if "DamageSource" in method:
+            w.add_import("net.minecraft.world.damagesource.DamageSource")
+        w.line()
+        w.annotation("Override")
+        w.open_block(f"protected SoundEvent {method}")
+        w.line(f"return {expr};")
         w.close_block()
 
 

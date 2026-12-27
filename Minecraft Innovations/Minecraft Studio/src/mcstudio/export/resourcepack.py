@@ -25,5 +25,6 @@ class ResourcePackExporter(Exporter):
             }
         })
         self._write_assets(assets, project, version)
-        self._write_json(assets / "sounds.json", {})
+        if not project.sounds:
+            self._write_json(assets / "sounds.json", {})
         return root

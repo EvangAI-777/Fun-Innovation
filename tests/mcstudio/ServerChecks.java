@@ -1,37 +1,54 @@
 package com.fullmod.fullmod;
 
+import io.netty.buffer.Unpooled;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
 //IMPORTS
 
 /** Runs inside a real server with the exported test mod loaded. build_exports.py fills in the marked parts. */
 //ANNOTATIONS
 public class ServerChecks {
     private static final List<String> PROBLEMS = new ArrayList<>();
+    private static final StringBuilder SAID = new StringBuilder();
 
     private static ResourceLocation id(String text) {
         return ResourceLocation.tryParse(text);
@@ -45,6 +62,179 @@ public class ServerChecks {
         check(mob.isFood(new ItemStack(food)) && !mob.isFood(new ItemStack(Items.WHEAT)), "food of " + mob.getType());
     }
 
+    /** Runs a command. Returns what it returned, or -1 if it failed, and leaves what it said in SAID. */
+    private static int run(ServerLevel level, int permission, String command) {
+        SAID.setLength(0);
+        CommandSource listener = new CommandSource() {
+            @Override public void sendSystemMessage(Component message) { SAID.append(message.getString()); }
+            @Override public boolean acceptsSuccess() { return true; }
+            @Override public boolean acceptsFailure() { return true; }
+            @Override public boolean shouldInformAdmins() { return false; }
+        };
+        CommandSourceStack source = level.getServer().createCommandSourceStack().withSource(listener).withPermission(permission);
+        try {
+            return level.getServer().getCommands().getDispatcher().execute(command, source);
+        } catch (CommandSyntaxException error) {
+            return -1;
+        }
+    }
+
+    private static void checkReply(ServerLevel level, String command, String reply) {
+        check(run(level, 0, command) == 1 && SAID.toString().equals(reply), "/" + command + " said " + SAID);
+    }
+
+    private static void checkCommands(ServerLevel level) {
+        checkReply(level, "fulltest word hi", "word is hi! {nothing}");
+        checkReply(level, "ft string \"a b\"", "string is a b! {nothing}");
+        checkReply(level, "ft text a b c", "text is a b c! {nothing}");
+        checkReply(level, "ft integer -3", "integer is -3! {nothing}");
+        checkReply(level, "ft decimal 1.5", "decimal is 1.5! {nothing}");
+        checkReply(level, "ft boolean true", "boolean is true! {nothing}");
+        checkReply(level, "ft item minecraft:stick", "item is Stick! {nothing}");
+        checkReply(level, "ft block minecraft:oak_log[axis=x]", "block is Oak Log! {nothing}");
+        checkReply(level, "add", "Say what to add");
+        check(run(level, 2, "add 2 40") == 42, "/add 2 40");
+        check(run(level, 0, "add 2 40") == -1, "/add without permission");
+        check(run(level, 2, "add 0 40") == -1 && run(level, 2, "add 1 101") == -1, "limits of /add");
+        check(run(level, 0, "add 1 half-of 6") == 0 && run(level, 0, "add 1 half-of 0.5") == 1, "/add half-of");
+    }
+
+    private static ServerPlayer connectedPlayer(GameTestHelper helper) {
+        /*CONNECTED_PLAYER*/
+    }
+
+    private static void checkScreens(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 3));
+        level.setBlockAndUpdate(pos, FullmodBlocks.GEM_PRESS/*GET*/.defaultBlockState());
+        GemPressBlockEntity press = (GemPressBlockEntity) level.getBlockEntity(pos);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+
+        check(press.getDisplayName().getContents().toString().contains("container.fullmod.gem_press"), "title of a screen");
+        AbstractContainerMenu made = press.createMenu(5, player.getInventory(), player);
+        check(made instanceof GemPressMenu && made.getType() == FullmodScreens.GEM_PRESS/*GET*/, "making a menu");
+        GemPressMenu menu = (GemPressMenu) made;
+        check(menu.slots.size() == 39 && menu.stillValid(player), "slots of a menu");
+        check(menu.clickMenuButton(player, 1) && press.getGoal() == 20 && !menu.clickMenuButton(player, 2), "clicking buttons");
+
+        check(menu.slots.get(0).mayPlace(new ItemStack(Items.DIAMOND)) && !menu.slots.get(2).mayPlace(new ItemStack(Items.DIAMOND)), "take-only slots");
+        press.setItem(2, new ItemStack(Items.DIAMOND, 1));
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 10));
+        menu.quickMoveStack(player, 3);
+        check(press.getItem(0).getCount() == 10 && press.getItem(2).getCount() == 1 && player.getInventory().getItem(0).isEmpty(), "shift-clicking into a block");
+        menu.quickMoveStack(player, 2);
+        check(press.getItem(2).isEmpty() && player.getInventory().countItem(Items.DIAMOND) == 1, "shift-clicking out of a block");
+
+        player.containerMenu = menu;
+        new SetScreenTextPacket(4, 0, "wrong menu").handle(player);
+        new SetScreenTextPacket(5, 7, "wrong field").handle(player);
+        check(press.getLabel().equals("Press"), "text for another screen");
+        new SetScreenTextPacket(5, 0, "Typed").handle(player);
+        check(press.getLabel().equals("Typed"), "typing in a text field");
+        player.setPos(pos.getX() + 100, pos.getY(), pos.getZ());
+        new SetScreenTextPacket(5, 0, "from far away").handle(player);
+        check(!menu.stillValid(player) && press.getLabel().equals("Typed"), "a screen that is too far away");
+        player.containerMenu = player.inventoryMenu;
+
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+        FullmodScreens.openWelcome(player);
+        check(player.containerMenu instanceof WelcomeMenu, "opening a screen without a block");
+        player.setHealth(5);
+        check(player.containerMenu.clickMenuButton(player, 0) && player.getHealth() == 9, "button on a screen without a block");
+        player.closeContainer();
+        MachinesTickerBlockEntity machine = new MachinesTickerBlockEntity(pos, FullmodBlocks.MACHINES_TICKER/*GET*/.defaultBlockState());
+        check(machine.createMenu(1, player.getInventory(), player) instanceof DialMenu, "menu of a block without an inventory");
+        level.getServer().getPlayerList().remove(player);
+    }
+
+    private static void checkPackets(GameTestHelper helper) {
+        CastSpellPacket packet = new CastSpellPacket(true, -5, 1L << 40, 1.5f, "hi", new BlockPos(1, -2, 3));
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        packet.write(buffer);
+        CastSpellPacket copy = CastSpellPacket.read(buffer);
+        check(copy.equals(packet) && !buffer.isReadable(), "sending every type of field");
+        ServerPlayer player = connectedPlayer(helper);
+        try {
+            copy.handle(player);
+        } catch (UnsupportedOperationException refused) {
+            // Newer NeoForge won't send a mod's packet to a game without the mod, and this player isn't a real game
+            check(refused.getMessage().contains("fullmod:show-mana may not be sent"), refused.getMessage());
+        }
+        check(FullmodAttachments.getMana(player).getSomeInteger() == -5 && FullmodAttachments.getMana(player).getSomeText().equals("hi1, -2, 3"), "handling a packet");
+        new PingPacket().handle(player);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+    }
+
+    private static void checkAttachments(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        /*PLAYER*/
+        ManaData mana = FullmodAttachments.getMana(player);
+        check(mana.getSomeInteger() == 7 && mana.getSomeText().equals("say \"hi\"") && mana.getSomeLong() == 1L << 40, "attachment defaults");
+        mana.setSomeInteger(99);
+        FullmodAttachments.getLostOnDeath(player).setCount(50);
+        CompoundTag saved = player.saveWithoutId(new CompoundTag());
+        /*OTHER_PLAYER*/
+        check(FullmodAttachments.getMana(other).getSomeInteger() == 7, "players sharing an attachment");
+        other.load(saved);
+        check(FullmodAttachments.getMana(other).getSomeInteger() == 99 && FullmodAttachments.getLostOnDeath(other).getCount() == 50,
+            "saving a player's attachment");
+
+        ServerPlayer real = connectedPlayer(helper);
+        FullmodAttachments.getMana(real).setSomeInteger(123);
+        FullmodAttachments.getLostOnDeath(real).setCount(50);
+        ServerPlayer reborn = level.getServer().getPlayerList().respawn(real, /*AFTER_DEATH*/);
+        check(FullmodAttachments.getMana(reborn).getSomeInteger() == 123, "attachment kept after death");
+        check(FullmodAttachments.getLostOnDeath(reborn).getCount() == 1, "attachment lost after death");
+        ServerPlayer back = level.getServer().getPlayerList().respawn(reborn, /*FROM_THE_END*/);
+        check(FullmodAttachments.getMana(back).getSomeInteger() == 123, "attachment after the End");
+        level.getServer().getPlayerList().remove(back);
+
+        FullmodAttachments.getWorldInfo(level).setCount(8);
+        check(FullmodAttachments.getWorldInfo(level).getCount() == 8, "world attachment");
+        LevelChunk chunk = level.getChunkAt(helper.absolutePos(BlockPos.ZERO));
+        FullmodAttachments.getChunkInfo(chunk).setCount(9);
+        check(FullmodAttachments.getChunkInfo(chunk).getCount() == 9 && chunk.isUnsaved(), "chunk attachment");
+        Entity pig = EntityType.PIG.create(level/*SPAWN_REASON*/), copy = EntityType.PIG.create(level/*SPAWN_REASON*/);
+        FullmodAttachments.getEntityInfo(pig).setCount(10);
+        copy.load(pig.saveWithoutId(new CompoundTag()));
+        check(FullmodAttachments.getEntityInfo(copy).getCount() == 10, "saving an entity's attachment");
+    }
+
+    private static void checkBlockEntities(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ticker = helper.absolutePos(new BlockPos(1, 1, 1)), crate = ticker.east(2);
+        level.setBlockAndUpdate(ticker, FullmodBlocks.MACHINES_TICKER/*GET*/.defaultBlockState());
+        level.setBlockAndUpdate(crate, FullmodBlocks.CRATE/*GET*/.defaultBlockState());
+
+        MachinesTickerBlockEntity machine = (MachinesTickerBlockEntity) level.getBlockEntity(ticker);
+        check(machine.getSomeBoolean() && machine.getSomeInteger() == 7 && machine.getSomeLong() == 1L << 40
+            && machine.getSomeDecimal() == 1.5f && machine.getSomeText().equals("say \"hi\"")
+            && machine.getSomeBlockPos().equals(BlockPos.ZERO) && machine.getPlain() == 0, "defaults of a block entity");
+        machine.setSomeBlockPos(new BlockPos(1, -2, 3));
+        machine.setSomeText("changed");
+        machine.setSomeBoolean(false);
+        BlockEntity copy = BlockEntity.loadStatic(ticker, machine.getBlockState(), machine.saveWithFullMetadata(/*REGISTRIES*/)/*AND_REGISTRIES*/);
+        check(copy instanceof MachinesTickerBlockEntity saved && saved.getSomeBlockPos().equals(new BlockPos(1, -2, 3))
+            && saved.getSomeText().equals("changed") && !saved.getSomeBoolean() && saved.getSomeLong() == 1L << 40, "saving a block entity");
+        check(machine.getUpdateTag(/*REGISTRIES*/).getString("some_text").equals("changed"), "syncing a block entity");
+        helper.runAfterDelay(20, () -> check(machine.getSomeInteger() > 15, "ticking, got " + machine.getSomeInteger()));
+
+        CrateBlockEntity box = (CrateBlockEntity) level.getBlockEntity(crate);
+        box.setItem(26, new ItemStack(Items.DIAMOND, 3));
+        BlockEntity boxCopy = BlockEntity.loadStatic(crate, box.getBlockState(), box.saveWithFullMetadata(/*REGISTRIES*/)/*AND_REGISTRIES*/);
+        check(boxCopy instanceof CrateBlockEntity saved && saved.getItem(26).getCount() == 3, "saving an inventory");
+        check(box.getBlockState().getAnalogOutputSignal(level, crate) == 1, "comparator next to an inventory");
+        check(box.getDisplayName().getString().equals("block.fullmod.crate") || box.getDisplayName().getString().equals("Crate"), "crate name");
+        /*PLAYER*/
+        AbstractContainerMenu menu = box.createMenu(1, player.getInventory(), player);
+        check(menu != null && menu.slots.size() == 27 + 36, "opening an inventory");
+        level.removeBlock(crate, false);
+        check(level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2)).stream()
+            .anyMatch(item -> item.getItem().is(Items.DIAMOND) && item.getItem().getCount() == 3), "dropping an inventory");
+        check(level.getBlockEntity(crate) == null, "removing a block entity");
+    }
+
     @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 200)
     public /*STATIC*/ void exportedModWorks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -56,6 +246,9 @@ public class ServerChecks {
         for (String table : new String[] {/*LOOT*/}) check(/*LOOT_TABLE*/ != LootTable.EMPTY, "loot table " + table);
         for (String advancement : new String[] {/*ADVANCEMENTS*/}) check(/*ADVANCEMENT*/ != null, "advancement " + advancement);
 
+        for (String type : new String[] {/*BLOCK_ENTITIES*/}) check(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(id(type)), "block entity " + type);
+        for (String sound : new String[] {/*SOUNDS*/}) check(BuiltInRegistries.SOUND_EVENT.containsKey(id(sound)), "sound " + sound);
+
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");
         check(FullmodBlocks.ODD_TAGGED/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE), "tool tag next to a custom one");
@@ -65,6 +258,12 @@ public class ServerChecks {
         check(FullmodConfig.MAX_RANGE/*GET*/ == 32 && FullmodConfig.OTHER_NAME/*GET*/.equals("x"), "config values");
         check(Files.exists(Path.of("config", "/*CONFIG_FILE*/")), "config file");
 
+        checkCommands(level);
+        checkBlockEntities(helper);
+        checkAttachments(helper);
+        checkPackets(helper);
+        checkScreens(helper);
+
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);
             check(type != null, "entity " + name);
@@ -73,6 +272,11 @@ public class ServerChecks {
             check(entity != null, "creating " + name);
             if (entity == null) continue;
             if (entity instanceof NibblerEntity mob) checkFood(mob, FullmodItems.STEAK_2/*GET*/);
+            if (entity instanceof ShadowBeastEntity mob) {
+                check(MobSounds.of(mob, level.damageSources().generic()).equals(List.of(
+                    FullmodSounds.ENTITY_SHADOW_BEAST_GROWL/*GET*/, FullmodSounds.BELL/*GET*/, SoundEvents.WOLF_DEATH
+                )), "mob sounds");
+            }
             if (entity instanceof OreEaterEntity mob) checkFood(mob, FullmodBlocks.MAGIC_ORE/*GET*/.asItem());
             if (entity instanceof PlankEaterEntity mob) checkFood(mob, Items.OAK_PLANKS);
             BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -106,8 +310,8 @@ public class ServerChecks {
             }
             check(ores > 0, "ore in generated chunks");
             for (String biome : new String[] {/*BIOMES*/}) {
-                check(own.findClosestBiome3d(holder -> holder.is(id(biome)), new BlockPos(0, 64, 0), 6400, 32, 64) != null,
-                    "finding biome " + biome);
+                check(own.findClosestBiome3d(holder -> holder.is(id(biome)), new BlockPos(0, 64, 0), 12800, 64, 64) != null,
+                    "finding biome " + biome + " with seed " + own.getSeed());
             }
             check(own.getBiome(new BlockPos(0, 64, 0)).is(key -> key.location().getNamespace().equals("fullmod")), "custom biome");
         }

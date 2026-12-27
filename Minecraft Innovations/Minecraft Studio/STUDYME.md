@@ -73,7 +73,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4 |
-| Multiloader | Architectury project |
+| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge) |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](../MCME.md) for the theme overview.
 
@@ -102,7 +102,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | Layer | Name | What It Delivers | Status |
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
-| **2** | **Abstraction Layer** | Event model + codegen, config model + codegen, Quilt exporter, resource pack exporter, advancement model + export | **v0.4.0 -- in progress** |
+| **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
 | **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
@@ -129,9 +129,9 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 15 AI goal types, entity attributes, spawn rules with biome targeting and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
 
-### Layer 2: Abstraction Layer -- v0.4.0
+### Layer 2: Abstraction Layer -- v0.4.0 (complete)
 
-Building on Layer 1's foundation with cross-cutting mod features: events, configs, advancements, and two new exporters.
+Building on Layer 1's foundation with cross-cutting mod features: events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and three new exporters.
 
 **New model types** (`mcstudio.model`):
 
@@ -140,6 +140,13 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 | `advancement` | Custom advancements -- display (icon, title, description, frame), criteria with trigger types (inventory_changed, placed_block, player_killed_entity, etc.), requirements (AND/OR logic), parent chains |
 | `event` | Event handler model -- 14 event types (player join/leave/respawn, block break/place, entity spawn/death, server lifecycle, world tick/load), priority levels, custom body lines |
 | `config` | Typed mod configuration -- ConfigEntry (bool/int/float/string with defaults, comments, min/max ranges), ConfigSection, ModConfig. Per-loader codegen |
+| `sound` | Sound events -- one or more files with volume, pitch, weight and streaming, subtitles, hearing range. Mobs can use them by name |
+| `command` | Commands as a tree of words and typed arguments, with permission levels, aliases, replies that fill in the arguments, and custom body lines |
+| `block` (block entities) | Blocks that remember things -- saved fields, inventories with a vanilla or custom screen, comparator output, code that runs every tick, values that players' games can see |
+| `attachment` | Extra saved data on players, entities, chunks and worlds, kept or lost on death |
+| `packet` | Messages between the server and players' games, with typed fields and code for when they arrive |
+| `screen` | Container screens -- slots, buttons, labels that show live values, progress bars, text fields and images. Opened by a block or by code |
+| `data` | The typed fields that block entities, attachments and packets share |
 
 **New code generation** (`mcstudio.codegen`):
 
@@ -147,6 +154,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 |--------|-------------|
 | `events` | Per-loader event handler Java class generation. Fabric/Quilt: callback-based registration (ServerPlayConnectionEvents, PlayerBlockBreakEvents, etc.) with priorities as event phases. Forge: @SubscribeEvent on MinecraftForge.EVENT_BUS. NeoForge: @SubscribeEvent on NeoForge.EVENT_BUS |
 | `config` | Per-loader config class generation. Forge: ForgeConfigSpec.Builder, NeoForge: ModConfigSpec.Builder, both with defineInRange, comments, sections. Fabric/Quilt: JSON config class that reads the file in the config folder at startup, keeps numbers in range and writes a default file if there is none |
+| `commands`, `block_entity`, `attachments`, `network`, `screens` | The Java for the models above, each in the loader's own way: Fabric attachments, NeoForge attachments or Forge capabilities, payload types, plain channels or Architectury's network manager |
 | `compat` | What differs between Minecraft 1.20.x and 1.21.x: registry keys, food and tool classes, data pack folders and formats |
 
 **New exporters** (`mcstudio.export`):
@@ -154,21 +162,23 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 | Module | What it does |
 |--------|-------------|
 | `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Registry code reuses Fabric patterns through Fabric API, which runs on Quilt Loader. (Quilt's own library, QSL, stopped at Minecraft 1.21.1) |
-| `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, empty sounds.json |
+| `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have the two things Architectury has no working way to share: data attachments, and the features and mobs that go into biomes. (It does have an API for biomes, but our server checks showed that it does nothing on NeoForge.) Architectury has no event priorities, so handlers run in priority order within your own mod |
+| `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
 
-**Export engine additions** (all 6 exporters):
+**Export engine additions** (all exporters):
 - Advancement JSON export under `data/<mod_id>/advancement/`
 - Event handler class generation with mod class registration calls
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-672 passing tests across 6 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
+969 passing tests across 13 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 13 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated. It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
 python tests/mcstudio/build_exports.py --run                 # everything
 python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
+python tests/mcstudio/build_exports.py --look                 # play it
 ```
 
 ### Layer 3: Validation engine (done, first piece of v0.5.0)
@@ -202,7 +212,7 @@ The fix: Minecraft Studio's water lakes never start on that last row or column. 
 
 ### What the testing phase proves
 
-The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
+The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs, sounds, commands, attachments, packets, screens) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
 
 Every piece of this puzzle has been built in isolation by the Minecraft modding community -- Blockbench for visual tooling, Architectury for cross-loader abstraction, IntelliJ's Minecraft Development plugin for IDE integration. Nobody has assembled them into one coherent application. The testing phase proves the abstraction works. Visual editors, the embedded viewport, and the full IDE shell build on top.
 
@@ -210,7 +220,7 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 
 Minecraft Studio ships as `mcstudio.exe` — a full desktop IDE drawing heavily from **Roblox Studio's panel-based UX**. Dockable Explorer panel with registry-organized project tree, Properties inspector, tabbed visual editors, and eventually a 3D viewport — the same familiar layout that lets millions of Roblox creators build games in an hour. The UI concept is already documented in this file's Components section and the ASCII wireframe above.
 
-Each layer of the export engine (model, codegen, export) is developed and tested as a modular Python component. Once tested in CI, the modules are compiled into the desktop application via PyInstaller or Nuitka, built by GitHub Actions CI and uploaded as a GitHub Release artifact. Current roadmap features (remaining Layer 2 items, Layer 3 editor APIs) are building the modules that ship inside this application.
+Each layer of the export engine (model, codegen, export) is developed and tested as a modular Python component. Once tested in CI, the modules are compiled into the desktop application via PyInstaller or Nuitka, built by GitHub Actions CI and uploaded as a GitHub Release artifact. Current roadmap features (Layer 3 editor APIs) are building the modules that ship inside this application.
 
 ### Primary Distribution: x64 Windows Binaries
 

@@ -4,18 +4,24 @@ from mcstudio.model.advancement import (
     CONSUME_ITEM, INVENTORY_CHANGED, KILLED_ENTITY, TICK,
     Advancement, AdvancementCriterion, AdvancementDisplay, AdvancementFrame,
 )
-from mcstudio.model.block import Block, BlockDrop, BlockMaterial
+from mcstudio.model.attachment import Attachment, AttachmentTarget
+from mcstudio.model.block import Block, BlockDrop, BlockEntity, BlockMaterial
+from mcstudio.model.command import ArgumentType, Command, CommandNode
 from mcstudio.model.config import ConfigEntry, ConfigSection, ModConfig
+from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import (
     AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, MobCategory, SpawnRules,
 )
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
 from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
     BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
+from mcstudio.model.screen import Screen, Widget, WidgetType
+from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 FEATURE_BLOCKS = {
@@ -33,12 +39,19 @@ FEATURE_BLOCKS = {
 }
 
 
+EVERY_DATA_TYPE = {
+    DataType.BOOLEAN: True, DataType.INTEGER: 7, DataType.LONG: 2**40, DataType.DECIMAL: 1.5,
+    DataType.TEXT: 'say "hi"', DataType.BLOCK_POS: None,
+}
+
+
 def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     p = ModProject(
         mod_id="fullmod", name='Full "$Mod"', description="It's a mod\nwith $everything", version="1.2.3",
         authors=["Ann O'Nym", "Bob"], mc_version=mc_version, creative_tab_label="Full Mod",
     )
     _blocks_and_items(p)
+    _sounds(p)
     _entities(p)
     _worldgen(p)
     _data(p)
@@ -52,6 +65,10 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
         EventHandler(EventType.WORLD_TICK, "tick", EventPriority.LOW, []),
         EventHandler(EventType.PLAYER_JOIN, "joinFirst", EventPriority.HIGHEST, []),
     ]
+    _commands(p)
+    _attachments(p)
+    _packets(p)
+    _screens(p)
     p.config = ModConfig([
         ConfigSection("general", "Main settings", [
             ConfigEntry("enabled", "bool", True, "Turns the mod on"),
@@ -85,6 +102,14 @@ def _blocks_and_items(p: ModProject) -> None:
     p.add_block(Block("odd_tagged", requires_tool=True, tags=["fullmod:mineable/special"]))
     p.add_block(Block("ghost", BlockMaterial.PLANT, no_collision=True, has_block_item=False))
 
+    p.add_block(Block("machines/ticker", block_entity=BlockEntity(
+        [DataField(f"some_{t.value}", t, d) for t, d in EVERY_DATA_TYPE.items()] + [DataField("plain")],
+        tick_lines=["entity.setSomeInteger(entity.getSomeInteger() + 1);"], synced=True,
+    )))
+    p.add_block(Block("crate", BlockMaterial.WOOD, block_entity=BlockEntity([DataField("uses")], inventory_size=27)))
+    p.add_block(Block("tiny_crate", block_entity=BlockEntity(inventory_size=5, tick_lines=["entity.isEmpty();"])))
+    p.add_block(Block("odd_crate", block_entity=BlockEntity(inventory_size=7)))
+
     p.add_item(Item("magic_gem", max_stack_size=16, tags=["beacon_payment_items"]))
     p.add_item(Item("star", fireproof=True, glint=True))
     p.add_item(Item("steak-2", food=FoodProperties(8, 0.8, is_meat=True, can_always_eat=True, eat_seconds=0.5)))
@@ -94,6 +119,88 @@ def _blocks_and_items(p: ModProject) -> None:
         p.add_item(Item(f"{tier.value}_magic_sword", tool=ToolProperties(tier, 3.0, -2.4, 99)))
     for kind in ("pickaxe", "axe", "shovel", "hoe"):
         p.add_item(Item(f"magic_{kind}", tool=ToolProperties(durability=77), glint=kind == "axe"))
+
+
+def _commands(p: ModProject) -> None:
+    every_type = [
+        CommandNode(t.value, children=[CommandNode("value", t, reply=f"{t.value} is {{value}}! {{nothing}}")])
+        for t in ArgumentType
+    ]
+    p.add_command(Command("fulltest", aliases=["ft"], children=every_type))
+    p.add_command(Command("add", reply="Say what to add", children=[
+        CommandNode("a", ArgumentType.INTEGER, min_value=1, children=[
+            CommandNode("b", ArgumentType.INTEGER, max_value=100, permission=2, body_lines=[
+                'LOGGER.info("Adding for {}", source.getTextName());', "return a + b;",
+            ]),
+            CommandNode("half-of", children=[
+                CommandNode("c", ArgumentType.DECIMAL, 0.5, 9, reply="", body_lines=["if (c > 5) return 0;"]),
+            ]),
+        ]),
+    ]))
+
+
+def _attachments(p: ModProject) -> None:
+    fields = [DataField(f"some_{t.value}", t, d) for t, d in EVERY_DATA_TYPE.items()]
+    p.add_attachment(Attachment("mana", fields=fields, copy_on_death=True))
+    p.add_attachment(Attachment("lost-on/death", fields=[DataField("count", default=1)]))
+    for target in list(AttachmentTarget)[1:]:
+        p.add_attachment(Attachment(f"{target.value}_info", target, [DataField("count", default=5)]))
+
+
+def _packets(p: ModProject) -> None:
+    fields = [DataField(f"some_{t.value}", t) for t in EVERY_DATA_TYPE]
+    p.add_packet(Packet("cast_spell", PacketDirection.TO_SERVER, fields, [
+        "FullmodAttachments.getMana(player).setSomeInteger(someInteger);",
+        "FullmodAttachments.getMana(player).setSomeText(someText + someBlockPos.toShortString());",
+        "FullmodNetwork.sendTo(player, new ShowManaPacket(someBoolean, someInteger, someLong, someDecimal, someText, someBlockPos));",
+    ]))
+    p.add_packet(Packet("show-mana", PacketDirection.TO_CLIENT, fields, [
+        'player.displayClientMessage(net.minecraft.network.chat.Component.literal(someText + someInteger), true);',
+        "client.getSoundManager();",
+    ]))
+    p.add_packet(Packet("ping", PacketDirection.TO_SERVER, body_lines=["player.heal(1);"]))
+
+
+def _screens(p: ModProject) -> None:
+    p.add_block(Block("gem-press", block_entity=BlockEntity(
+        [DataField("progress"), DataField("goal", default=80), DataField("speed", DataType.DECIMAL, 1.5),
+         DataField("label", DataType.TEXT, "Press"), DataField("target", DataType.BLOCK_POS)],
+        inventory_size=3, tick_lines=["entity.setProgress((entity.getProgress() + 1) % (entity.getGoal() + 1));"],
+    )))
+    p.add_screen(Screen("gem_press", "Gem Press", "gem-press", widgets=[
+        Widget(WidgetType.SLOT, 116, 34, slot=2, take_only=True),
+        Widget(WidgetType.SLOT, 44, 20, slot=0),
+        Widget(WidgetType.SLOT, 44, 48, slot=1),
+        Widget(WidgetType.PROGRESS_BAR, 74, 38, color=0x2E9E4F, field_name="progress", max_value="goal", width=30, height=8),
+        Widget(WidgetType.PROGRESS_BAR, 8, 20, color=0xE07020, field_name="progress", upward=True, width=8, height=46),
+        Widget(WidgetType.LABEL, 74, 50, text="{progress}/{goal}"),
+        Widget(WidgetType.LABEL, 74, 26, text="x{speed}", color=0x8040A0),
+        Widget(WidgetType.LABEL, 90, 6, text="{target}"),
+        Widget(WidgetType.BUTTON, 138, 18, 32, 14, "Reset", body_lines=["entity.setProgress(0);", "player.closeContainer();"]),
+        Widget(WidgetType.BUTTON, 138, 34, 32, 14, "Fast", body_lines=["entity.setGoal(20);"]),
+        Widget(WidgetType.TEXT_FIELD, 74, 62, field_name="label"),
+        Widget(WidgetType.IMAGE, 22, 34, texture="gem_icon"),
+    ]))
+    p.add_screen(Screen("dial", block="fullmod:machines/ticker", height=120, show_player_inventory=False, widgets=[
+        Widget(WidgetType.LABEL, 8, 24, text="Count {some_integer}, {some_boolean}"),
+        Widget(WidgetType.LABEL, 8, 52, text="{some_long}, {some_text}"),
+        Widget(WidgetType.PROGRESS_BAR, 8, 40, field_name="some_integer", max_value=2000, width=160),
+    ]))
+    p.add_screen(Screen("welcome", "Hello!", width=200, height=80, show_player_inventory=False, widgets=[
+        Widget(WidgetType.LABEL, 8, 24, text='A screen with no "block"'),
+        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"]),
+    ]))
+
+
+def _sounds(p: ModProject) -> None:
+    p.add_sound(Sound("magic_hum"))
+    p.add_sound(Sound("entity.shadow-beast/growl", "Shadow beast growls", [
+        SoundVariant("beast/growl_1", volume=0.8, pitch=0.7, weight=3, attenuation_distance=32),
+        SoundVariant("fullmod:beast/growl_2", stream=True),
+        SoundVariant("minecraft:entity.wolf.growl", is_event=True),
+        SoundVariant("magic_hum", is_event=True),
+    ]))
+    p.add_sound(Sound("bell", fixed_range=48.0, variants=[SoundVariant("minecraft:block.bell.use", is_event=True)]))
 
 
 def _entities(p: ModProject) -> None:
@@ -107,6 +214,7 @@ def _entities(p: ModProject) -> None:
             EntityAttribute("movement_speed", 0.25), EntityAttribute("follow_range", 40.0),
             EntityAttribute("spawn_reinforcements", 0.1),
         ],
+        ambient_sound="entity.shadow-beast/growl", hurt_sound="fullmod:bell", death_sound="minecraft:entity.wolf.death",
         spawn_rules=SpawnRules(
             MobCategory.MONSTER, 20, 1, 2, ["minecraft:plains", "fullmod:crystal_caves", "#minecraft:is_forest"],
         ),

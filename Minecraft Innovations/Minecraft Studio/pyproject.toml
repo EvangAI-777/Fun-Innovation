@@ -16,4 +16,4 @@ mcstudio = "mcstudio.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mcstudio = ["*.json"]
+mcstudio = ["*.json", "*.ogg"]

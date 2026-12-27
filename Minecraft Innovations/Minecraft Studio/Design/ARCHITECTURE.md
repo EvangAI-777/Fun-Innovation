@@ -205,6 +205,7 @@ Each exporter generates a complete, buildable project:
 | NeoForge (`src/export/neoforge/`) | ModDevGradle | `@Mod`, NeoForge registry, NeoForge events |
 | Fabric (`src/export/fabric/`) | Fabric Loom | `ModInitializer`, `Registry.register`, Fabric callbacks |
 | Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`, Fabric API on Quilt Loader |
+| Architectury (`src/export/architectury/`) | Architectury Loom | Common module on the Architectury API, `@ExpectPlatform`, a small module per loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
 | Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides |
 
@@ -280,6 +281,12 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Project Model -- Advancements | `mcstudio.model.advancement` -- display, criteria, requirements | Done |
 | Project Model -- Events | `mcstudio.model.event` -- 14 event types, per-loader codegen | Done |
 | Project Model -- Configs | `mcstudio.model.config` -- typed entries with ranges, per-loader codegen | Done |
+| Project Model -- Sounds | `mcstudio.model.sound` -- variants, streaming, subtitles | Done |
+| Project Model -- Commands | `mcstudio.model.command` -- argument trees, permissions, aliases | Done |
+| Project Model -- Block entities | `mcstudio.model.block` -- saved fields, inventories, ticking, sync to players | Done |
+| Project Model -- Data attachments | `mcstudio.model.attachment` -- on players, entities, chunks and worlds | Done |
+| Project Model -- Networking | `mcstudio.model.packet` -- typed packets in both directions | Done |
+| Project Model -- Screens | `mcstudio.model.screen` -- slots, buttons, labels, progress bars, text fields, images | Done |
 | Project Model -- Serialization | JSON save/load with full round-trip | Done |
 | Export Engine -- Fabric | Complete Fabric Loom project generation | Done |
 | Export Engine -- Forge | Complete Forge Gradle project generation | Done |
@@ -287,7 +294,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Export Engine -- Data Pack | Vanilla data pack generation | Done |
 | Export Engine -- Quilt | Quilt Loom project generation | Done |
 | Export Engine -- Resource Pack | Standalone resource pack generation | Done |
-| Export Engine -- Multiloader | Architectury project generation | Not started |
+| Export Engine -- Multiloader | Architectury project generation | Done |
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
 | Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
 | Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
@@ -299,11 +306,11 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Testing Environment | -- | Not started (Layer 8) |
 | IDE Shell | -- | Not started (Layer 4) |
 
-**What is left in Layer 2:** see the task table in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
+Layer 2 is complete. The task table is in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
-**What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt) plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
+**What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-672 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+969 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 

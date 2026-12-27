@@ -133,6 +133,10 @@ class EntityType:
     loot_table_id: str | None = None
     fireproof: bool = False
     can_swim: bool = True
+    # The mod's own sounds or vanilla ones, such as "minecraft:entity.wolf.growl". None = Minecraft's default
+    ambient_sound: str | None = None
+    hurt_sound: str | None = None
+    death_sound: str | None = None
 
     def __post_init__(self) -> None:
         if not _ENTITY_ID_RE.match(self.entity_id):
@@ -170,6 +174,9 @@ class EntityType:
             d["spawn_rules"] = self.spawn_rules.to_dict()
         if self.loot_table_id:
             d["loot_table_id"] = self.loot_table_id
+        for name in ("ambient_sound", "hurt_sound", "death_sound"):
+            if sound := getattr(self, name):
+                d[name] = sound
         return d
 
     @classmethod
@@ -186,6 +193,9 @@ class EntityType:
             loot_table_id=data.get("loot_table_id"),
             fireproof=data.get("fireproof", False),
             can_swim=data.get("can_swim", True),
+            ambient_sound=data.get("ambient_sound"),
+            hurt_sound=data.get("hurt_sound"),
+            death_sound=data.get("death_sound"),
         )
 
     def __repr__(self) -> str:

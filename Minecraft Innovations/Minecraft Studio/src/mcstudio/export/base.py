@@ -10,9 +10,14 @@ from pathlib import Path
 
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
 from mcstudio.codegen.entity import is_mob
+from mcstudio.codegen.screens import title_key
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
+from mcstudio.model.screen import WidgetType
+from mcstudio.model.sound import Sound, SoundVariant
+
+PLACEHOLDER_SOUND = Path(__file__).parents[1] / "placeholder.ogg"
 
 # The tool that mines a material, for blocks that need the right tool but name none in their tags
 _MINING_TOOLS = {
@@ -36,6 +41,15 @@ def full_item_id(project: ModProject, item_id: str) -> str:
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
 
 
+def full_sound_id(project: ModProject, sound_id: str) -> str:
+    """Give one of the project's own sounds its namespace. Other IDs stay as they are."""
+    return f"{project.mod_id}:{sound_id}" if any(s.sound_id == sound_id for s in project.sounds) else sound_id
+
+
+def subtitle_key(project: ModProject, sound: Sound) -> str:
+    return f"subtitles.{project.mod_id}.{sound.sound_id.replace('/', '.')}"
+
+
 def leaves_folder(thing_id: str) -> bool:
     """Whether a file named after this ID could land outside its own folder."""
     return any(part in ("", ".", "..") for part in re.split(r"[:/\\]", thing_id))
@@ -49,6 +63,10 @@ def _check_paths(project: ModProject) -> None:
         *(e.entity_id for e in project.entities), *(b.biome_id for b in project.biomes),
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
+        *(a.attachment_id for a in project.attachments),
+        *(p.packet_id for p in project.packets), *(s.screen_id for s in project.screens),
+        *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
+        *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
     ]
     if unsafe := [i for i in ids if leaves_folder(i)]:
@@ -67,6 +85,10 @@ class Exporter(ABC):
     def _write_file(self, path: Path, content: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
+
+    def _write_bytes(self, path: Path, content: bytes) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
 
     def _write_json(self, path: Path, data: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +115,11 @@ class Exporter(ABC):
         for adv in project.advancements:
             lang[f"advancement.{mid}.{adv.advancement_id}.title"] = adv.display.title
             lang[f"advancement.{mid}.{adv.advancement_id}.description"] = adv.display.description
+        for sound in project.sounds:
+            if sound.subtitle:
+                lang[subtitle_key(project, sound)] = sound.subtitle
+        for screen in project.screens:
+            lang[title_key(mid, screen)] = screen.title
         if lang:
             tab_label = project.creative_tab_label or project.name
             lang[f"itemGroup.{mid}"] = tab_label
@@ -215,9 +242,38 @@ class Exporter(ABC):
             })
 
         generate_project_textures(project, assets_dir)
+        self._write_sounds(assets_dir, project)
         lang = self._generate_lang(project)
         if lang:
             self._write_json(assets_dir / "lang" / "en_us.json", lang)
+
+    def _write_sounds(self, assets_dir: Path, project: ModProject) -> None:
+        """Write sounds.json, and a short beep for every sound file the mod names."""
+        if not project.sounds:
+            return
+        events = {}
+        for sound in project.sounds:
+            entries = []
+            for variant in sound.played:
+                namespace, _, path = variant.sound.rpartition(":")
+                if variant.is_event:
+                    name = full_sound_id(project, variant.sound)
+                else:
+                    name = f"{namespace or project.mod_id}:{path}"
+                    if namespace in ("", project.mod_id):
+                        self._write_bytes(assets_dir / "sounds" / f"{path}.ogg", PLACEHOLDER_SOUND.read_bytes())
+                entry = {"name": name}
+                if variant.is_event:
+                    entry["type"] = "event"
+                defaults = SoundVariant("")
+                for setting in ("volume", "pitch", "weight", "stream", "attenuation_distance"):
+                    if (value := getattr(variant, setting)) != getattr(defaults, setting):
+                        entry[setting] = value
+                entries.append(entry)
+            events[sound.sound_id] = {"sounds": entries}
+            if sound.subtitle:
+                events[sound.sound_id]["subtitle"] = subtitle_key(project, sound)
+        self._write_json(assets_dir / "sounds.json", events)
 
     def _block_model(self, block: Block, mod_id: str) -> dict:
         return {

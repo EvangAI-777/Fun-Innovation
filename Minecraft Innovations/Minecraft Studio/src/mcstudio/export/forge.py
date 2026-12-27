@@ -163,3 +163,16 @@ rootProject.name = '{self.project.mod_id}'
 
     def _spawn_placement_event(self) -> str:
         return "net.minecraftforge.event.entity.SpawnPlacementRegisterEvent"
+
+    def _menu_type(self) -> str:
+        return "net.minecraftforge.common.extensions.IForgeMenuType.create"
+
+    def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
+        w.add_import("net.minecraft.client.gui.screens.MenuScreens", "net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent")
+        w.open_block("private static void registerScreens(FMLClientSetupEvent event)")
+        w.comment("Mods start at the same time as each other, and this list isn't made for that")
+        w.open_block("event.enqueueWork(() ->")
+        for call in calls:
+            w.line(f"MenuScreens.{call}")
+        w.close_block(");")
+        w.close_block()
