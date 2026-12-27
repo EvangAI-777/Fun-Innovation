@@ -7,6 +7,7 @@ from abc import abstractmethod
 from dataclasses import replace
 from pathlib import Path
 
+from mcstudio.codegen.commands import generate_commands_class
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
@@ -16,7 +17,7 @@ from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.entity import EntityType
 from mcstudio.model.project import ModProject
 
-from .base import Exporter, full_item_id
+from .base import Exporter, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -66,6 +67,8 @@ class JavaModExporter(Exporter):
             self._write_blocks()
         if project.items:
             self._write_items()
+        if project.sounds:
+            self._write_sound_registry()
         if project.entities:
             self._write_entities()
         if self._has_client_class():
@@ -76,6 +79,10 @@ class JavaModExporter(Exporter):
             self._write_java(
                 f"{self.cls}Events",
                 generate_event_handler_class(project.event_handlers, self.pkg, self.cls, loader, self.mc),
+            )
+        if project.commands:
+            self._write_java(
+                f"{self.cls}Commands", generate_commands_class(project.commands, self.pkg, self.cls, loader),
             )
         if project.config:
             self._write_java(
@@ -116,6 +123,9 @@ class JavaModExporter(Exporter):
     def _write_items(self) -> None: ...
 
     @abstractmethod
+    def _write_sound_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_entity_registry(self) -> None: ...
 
     @abstractmethod
@@ -151,7 +161,10 @@ class JavaModExporter(Exporter):
                 replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
                 if "item" in g.params else g
                 for g in entity.goals
-            ])
+            ], **{
+                name: full_sound_id(self.project, sound)
+                for name in ("ambient_sound", "hurt_sound", "death_sound") if (sound := getattr(entity, name))
+            })
             self._write_java(name, generate_entity_class(entity, self.pkg, self.mc))
             self._write_java(f"{name}Renderer", generate_entity_renderer(entity, self.pkg, self.cls, self.mc), "client")
         self._write_entity_registry()

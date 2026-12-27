@@ -17,11 +17,13 @@ from pathlib import Path
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
+from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
 from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootTable
 from mcstudio.model.project import ModProject
@@ -232,6 +234,7 @@ class _Validator:
             "biome": {b.biome_id for b in project.biomes},
             "item_tag": self._own_tags(project.items),
             "block_tag": self._own_tags(project.blocks),
+            "sound": {s.sound_id for s in project.sounds},
         }
 
     def _own_tags(self, things: list) -> set[str]:
@@ -244,7 +247,7 @@ class _Validator:
         self._java_names()
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._events, self._config,
+            self._advancements, self._sounds, self._events, self._commands, self._config,
         ):
             check()
         return self.problems
@@ -345,6 +348,7 @@ class _Validator:
             "recipe": [r.recipe_id for r in project.recipes],
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
+            "sound": [s.sound_id for s in project.sounds],
         }
         for kind, ids in groups.items():
             for repeat in _repeated(ids):
@@ -378,6 +382,7 @@ class _Validator:
             + [(e.java_constant, e.entity_id) for e in project.entities]
             + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)]
             + [(e.java_class_name, e.entity_id) for e in project.entities],
+            "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
         }
         for kind, names in classes.items():
@@ -433,6 +438,11 @@ class _Validator:
                 own = {t.table_id for t in self.project.loot_tables}
                 if (path := table.rpartition(":")[2]) not in own:
                     self.error(where, f"loot table {table!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+            for name in ("ambient_sound", "hurt_sound", "death_sound"):
+                if sound := getattr(entity, name):
+                    self._reference(where, sound, "sound", what=name)
+            if entity.ambient_sound and not is_mob(entity):
+                self.warn(where, "a living_entity never makes its ambient_sound. Only mobs do")
             self._goals(where, entity)
             if entity.spawn_rules:
                 self._spawning(where, entity)
@@ -688,6 +698,31 @@ class _Validator:
                 if not names and not needed:
                     self.error(where, "has requirements but no criteria. Leave the requirements out")
 
+    def _sounds(self) -> None:
+        plays = {}
+        for sound in self.project.sounds:
+            where = f"sound {sound.sound_id!r}"
+            plays[sound.sound_id] = [
+                v.sound.removeprefix(f"{self.project.mod_id}:") for v in sound.variants if v.is_event
+            ]
+            for variant in sound.variants:
+                if variant.is_event:
+                    self._reference(where, variant.sound, "sound", what="variant")
+                elif not _FULL_ID.fullmatch(variant.sound) or leaves_folder(variant.sound):
+                    self.error(where, f"file {variant.sound!r} isn't a valid ID. Leave out the folder sounds and the .ogg")
+                elif _WINDOWS_NAME.search(variant.sound):
+                    self.error(where, f"Windows can't make a file called {variant.sound!r}. Pick another name")
+                elif variant.sound.endswith(".ogg"):
+                    self.warn(where, f"file {variant.sound!r} gets .ogg added by itself. Leave it out")
+        for sound_id in plays:
+            seen, todo = set(), list(plays[sound_id])
+            while todo:
+                if (current := todo.pop()) not in seen:
+                    seen.add(current)
+                    todo += plays.get(current, [])
+            if sound_id in seen:
+                self.error(f"sound {sound_id!r}", "plays itself, and Minecraft never gets to the end of that")
+
     # --- Events and config ---
 
     def _events(self) -> None:
@@ -696,6 +731,47 @@ class _Validator:
                 self.error(f"event handler {handler.handler_name!r}", "isn't a name Java allows for a method")
         for event, name in _repeated((h.event_type, h.handler_name) for h in self.project.event_handlers):
             self.error(f"event handler {name!r}", f"there is more than one with this name for {event.value}")
+
+    def _commands(self) -> None:
+        names = [name for c in self.project.commands for name in (c.name, *c.aliases)]
+        for repeat in _repeated(names):
+            self.error(f"command {repeat!r}", "more than one command or alias has this name")
+        for command in self.project.commands:
+            for name in (command.name, *command.aliases):
+                if name in vanilla_names("command", self.project.mc_version):
+                    self.warn(f"command {command.name!r}", f"Minecraft already has /{name}, and this gets mixed into it")
+            self._command_node(f"command '/{command.name}'", command, [])
+
+    def _command_node(self, where: str, node: CommandNode, arguments: list[CommandNode]) -> None:
+        if node.argument:
+            if not _JAVA_NAME.fullmatch(node.name) or node.name in _JAVA_KEYWORDS | RESERVED_NAMES:
+                self.error(where, f"argument {node.name!r} can't be used as a name in Java. Pick another one")
+            if any(a.name == node.name for a in arguments):
+                self.error(where, f"has two arguments called {node.name!r} after each other")
+            arguments = [*arguments, node]
+            self._argument_limits(where, node)
+        if not node.runs and not node.children:
+            self.warn(where, "does nothing. Give it a reply, body_lines or children")
+        for name in dict.fromkeys(placeholders(node.reply or "")):
+            if name not in {a.name for a in arguments}:
+                self.warn(where, f"the reply has {{{name}}}, but there is no argument with that name, so it stays as it is")
+        if node.argument == ArgumentType.TEXT and node.children:
+            self.error(where, f"nothing can come after {node.name!r}, because a text argument takes the rest of the line")
+        for repeat in _repeated(c.name for c in node.children):
+            self.error(where, f"has more than one {repeat!r} in the same place")
+        for child in node.children:
+            self._command_node(f"{where[:-1]} {f'<{child.name}>' if child.argument else child.name}'", child, arguments)
+
+    def _argument_limits(self, where: str, node: CommandNode) -> None:
+        limits = [v for v in (node.min_value, node.max_value) if v is not None]
+        fits = {ArgumentType.INTEGER: _is_whole_number, ArgumentType.DECIMAL: _is_java_float}.get(node.argument)
+        if not fits:
+            if limits:
+                self.warn(where, f"a {node.argument.value} argument has no minimum or maximum, so they are ignored")
+        elif not all(map(fits, limits)):
+            self.error(where, f"the minimum and maximum of {node.name!r} must each be a {'whole ' * (node.argument == ArgumentType.INTEGER)}number")
+        elif len(limits) == 2 and limits[0] > limits[1]:
+            self.error(where, f"the minimum of {node.name!r} is above its maximum")
 
     def _config(self) -> None:
         if not self.project.config:

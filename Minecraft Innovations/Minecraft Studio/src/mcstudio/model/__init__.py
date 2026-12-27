@@ -7,6 +7,8 @@ from .recipe import (
 )
 from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
+from .command import ArgumentType, Command, CommandNode
+from .sound import Sound, SoundVariant
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
 __all__ = [
@@ -14,6 +16,8 @@ __all__ = [
     "Block", "BlockMaterial", "BlockDrop",
     "Item", "FoodProperties", "ToolProperties", "ToolTier", "CreativeTab",
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
+    "Command", "CommandNode", "ArgumentType",
+    "Sound", "SoundVariant",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
     "SmokingRecipe", "StonecuttingRecipe", "SmithingRecipe",

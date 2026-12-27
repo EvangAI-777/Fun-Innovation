@@ -6,6 +6,7 @@ from mcstudio.codegen.java import to_java_string
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.entity import EntityType
 from mcstudio.model.item import FoodProperties, Item
+from mcstudio.model.sound import Sound
 
 SPAWN_EGG_COLORS = (0x333333, 0x999999)
 
@@ -103,10 +104,20 @@ class McVersion:
         if namespace in ("", "minecraft"):
             return f"Items.{path.upper()}", ["net.minecraft.world.item.Items"]
         # Items has constants for vanilla items only
-        lookup = "getValue" if self.modern else "get"
-        return f"BuiltInRegistries.ITEM.{lookup}({self.full_location(item_id)})", [
+        return self.lookup("ITEM", item_id)
+
+    def lookup(self, registry: str, resource_id: str) -> tuple[str, list[str]]:
+        """Java that finds something registered under a full ID, and its imports."""
+        get = "getValue" if self.modern else "get"
+        return f"BuiltInRegistries.{registry}.{get}({self.full_location(resource_id)})", [
             "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
         ]
+
+    def sound_event(self, sound: Sound, namespace: str) -> str:
+        location = self.location(namespace, sound.sound_id)
+        if sound.fixed_range is None:
+            return f"SoundEvent.createVariableRangeEvent({location})"
+        return f"SoundEvent.createFixedRangeEvent({location}, {sound.fixed_range}f)"
 
     def key_expr(self, registry: str, namespace: str, path: str) -> str:
         return f"ResourceKey.create(Registries.{registry}, {self.location(namespace, path)})"

@@ -5,15 +5,21 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -32,6 +38,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
 //ANNOTATIONS
 public class ServerChecks {
     private static final List<String> PROBLEMS = new ArrayList<>();
+    private static final StringBuilder SAID = new StringBuilder();
 
     private static ResourceLocation id(String text) {
         return ResourceLocation.tryParse(text);
@@ -45,6 +52,43 @@ public class ServerChecks {
         check(mob.isFood(new ItemStack(food)) && !mob.isFood(new ItemStack(Items.WHEAT)), "food of " + mob.getType());
     }
 
+    /** Runs a command. Returns what it returned, or -1 if it failed, and leaves what it said in SAID. */
+    private static int run(ServerLevel level, int permission, String command) {
+        SAID.setLength(0);
+        CommandSource listener = new CommandSource() {
+            @Override public void sendSystemMessage(Component message) { SAID.append(message.getString()); }
+            @Override public boolean acceptsSuccess() { return true; }
+            @Override public boolean acceptsFailure() { return true; }
+            @Override public boolean shouldInformAdmins() { return false; }
+        };
+        CommandSourceStack source = level.getServer().createCommandSourceStack().withSource(listener).withPermission(permission);
+        try {
+            return level.getServer().getCommands().getDispatcher().execute(command, source);
+        } catch (CommandSyntaxException error) {
+            return -1;
+        }
+    }
+
+    private static void checkReply(ServerLevel level, String command, String reply) {
+        check(run(level, 0, command) == 1 && SAID.toString().equals(reply), "/" + command + " said " + SAID);
+    }
+
+    private static void checkCommands(ServerLevel level) {
+        checkReply(level, "fulltest word hi", "word is hi! {nothing}");
+        checkReply(level, "ft string \"a b\"", "string is a b! {nothing}");
+        checkReply(level, "ft text a b c", "text is a b c! {nothing}");
+        checkReply(level, "ft integer -3", "integer is -3! {nothing}");
+        checkReply(level, "ft decimal 1.5", "decimal is 1.5! {nothing}");
+        checkReply(level, "ft boolean true", "boolean is true! {nothing}");
+        checkReply(level, "ft item minecraft:stick", "item is Stick! {nothing}");
+        checkReply(level, "ft block minecraft:oak_log[axis=x]", "block is Oak Log! {nothing}");
+        checkReply(level, "add", "Say what to add");
+        check(run(level, 2, "add 2 40") == 42, "/add 2 40");
+        check(run(level, 0, "add 2 40") == -1, "/add without permission");
+        check(run(level, 2, "add 0 40") == -1 && run(level, 2, "add 1 101") == -1, "limits of /add");
+        check(run(level, 0, "add 1 half-of 6") == 0 && run(level, 0, "add 1 half-of 0.5") == 1, "/add half-of");
+    }
+
     @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 200)
     public /*STATIC*/ void exportedModWorks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -56,6 +100,8 @@ public class ServerChecks {
         for (String table : new String[] {/*LOOT*/}) check(/*LOOT_TABLE*/ != LootTable.EMPTY, "loot table " + table);
         for (String advancement : new String[] {/*ADVANCEMENTS*/}) check(/*ADVANCEMENT*/ != null, "advancement " + advancement);
 
+        for (String sound : new String[] {/*SOUNDS*/}) check(BuiltInRegistries.SOUND_EVENT.containsKey(id(sound)), "sound " + sound);
+
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");
         check(FullmodBlocks.ODD_TAGGED/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE), "tool tag next to a custom one");
@@ -65,6 +111,8 @@ public class ServerChecks {
         check(FullmodConfig.MAX_RANGE/*GET*/ == 32 && FullmodConfig.OTHER_NAME/*GET*/.equals("x"), "config values");
         check(Files.exists(Path.of("config", "/*CONFIG_FILE*/")), "config file");
 
+        checkCommands(level);
+
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);
             check(type != null, "entity " + name);
@@ -73,6 +121,11 @@ public class ServerChecks {
             check(entity != null, "creating " + name);
             if (entity == null) continue;
             if (entity instanceof NibblerEntity mob) checkFood(mob, FullmodItems.STEAK_2/*GET*/);
+            if (entity instanceof ShadowBeastEntity mob) {
+                check(mob.getAmbientSound() == FullmodSounds.ENTITY_SHADOW_BEAST_GROWL/*GET*/
+                    && mob.getHurtSound(level.damageSources().generic()) == FullmodSounds.BELL/*GET*/
+                    && mob.getDeathSound() == SoundEvents.WOLF_DEATH, "mob sounds");
+            }
             if (entity instanceof OreEaterEntity mob) checkFood(mob, FullmodBlocks.MAGIC_ORE/*GET*/.asItem());
             if (entity instanceof PlankEaterEntity mob) checkFood(mob, Items.OAK_PLANKS);
             BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));

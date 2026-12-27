@@ -63,6 +63,7 @@ class DeferredExporter(JavaModExporter):
         for present, part in (
             (project.blocks, "Blocks"),
             (project.items, "Items"),
+            (project.sounds, "Sounds"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
         ):
@@ -71,10 +72,13 @@ class DeferredExporter(JavaModExporter):
         if project.entities:
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
-        if project.event_handlers:
-            bus_class, bus_import = self.event_bus
+        bus_class, bus_import = self.event_bus
+        if project.event_handlers or project.commands:
             w.add_import(bus_import)
+        if project.event_handlers:
             w.line(f"{bus_class}.EVENT_BUS.register({self.cls}Events.class);")
+        if project.commands:
+            w.line(f"{bus_class}.EVENT_BUS.addListener({self.cls}Commands::register);")
         if project.config:
             w.line(register_config)
         w.line(f"LOGGER.info({to_java_string(f'Initializing {project.name}')});")
@@ -145,6 +149,25 @@ class DeferredExporter(JavaModExporter):
             )
         w.close_block()
         self._close_registry(w, "Items", ["ITEMS.register(modEventBus);", f"modEventBus.addListener({self.cls}Items::addToTabs);"])
+
+    def _write_sound_registry(self) -> None:
+        w = self._writer(
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.resources.ResourceLocation",
+            "net.minecraft.sounds.SoundEvent",
+        )
+        self._open_registry(w, "Sounds")
+        w.field(
+            "public static final", "DeferredRegister<SoundEvent>", "SOUNDS",
+            f"DeferredRegister.create(Registries.SOUND_EVENT, {self.mod_id})",
+        )
+        w.line()
+        for sound in self.project.sounds:
+            w.field(
+                "public static final", self._holder("SoundEvent", "SoundEvent"), sound.java_constant,
+                f'SOUNDS.register("{sound.sound_id}", () -> {self.mc.sound_event(sound, self.mod_id)})',
+            )
+        self._close_registry(w, "Sounds", ["SOUNDS.register(modEventBus);"])
 
     def _write_entity_registry(self) -> None:
         egg_class, egg_import = self._spawn_egg()

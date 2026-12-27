@@ -127,9 +127,11 @@ rootProject.name = '{self.project.mod_id}'
         for present, part in (
             (project.blocks, "Blocks"),
             (project.items, "Items"),
+            (project.sounds, "Sounds"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
             (project.event_handlers, "Events"),
+            (project.commands, "Commands"),
         ):
             if present:
                 w.line(f"{self.cls}{part}.register();")
@@ -187,6 +189,19 @@ rootProject.name = '{self.project.mod_id}'
         w.close_block()
         w.close_block()
         self._write_java(f"{self.cls}Items", w.build())
+
+    def _write_sound_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.sounds.SoundEvent")
+        w.open_block(f"public class {self.cls}Sounds")
+        for sound in self.project.sounds:
+            value = self.mc.sound_event(sound, self.mod_id)
+            w.field(
+                "public static final", "SoundEvent", sound.java_constant,
+                self._register_expr("SOUND_EVENT", sound.sound_id, value),
+            )
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Sounds", w.build())
 
     def _write_entity_registry(self) -> None:
         w = self._writer(

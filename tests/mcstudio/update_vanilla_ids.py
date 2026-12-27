@@ -19,6 +19,7 @@ TARGET = Path(__file__).parents[2] / "Minecraft Innovations/Minecraft Studio/src
 
 REGISTRIES = {
     "item": "item", "block": "block", "entity": "entity_type", "attribute": "attribute", "trigger": "trigger_type",
+    "sound": "sound_event",
 }
 # Folders under data/minecraft. Before 1.21 the tag folders had an s
 FOLDERS = {
@@ -53,7 +54,10 @@ def read_names(generated: Path) -> dict[str, set[str]]:
     for kind, registry in REGISTRIES.items():
         entries = registries.get(f"minecraft:{registry}", {}).get("entries", {})
         # Attributes used to be called generic.armor or zombie.spawn_reinforcements
-        names[kind] = {e.removeprefix("minecraft:").split(".")[-1] for e in entries}
+        names[kind] = {e.removeprefix("minecraft:") for e in entries}
+        if kind == "attribute":
+            names[kind] = {n.split(".")[-1] for n in names[kind]}
+    names["command"] = set(json.loads((generated / "reports" / "commands.json").read_text())["children"])
     for kind, folders in FOLDERS.items():
         names[kind] = {
             path.relative_to(root).with_suffix("").as_posix()
@@ -71,7 +75,7 @@ def main() -> None:
 
     # Most names are in every version, so group them by the versions that have them
     result: dict = {}
-    for kind in [*REGISTRIES, *FOLDERS]:
+    for kind in [*REGISTRIES, "command", *FOLDERS]:
         groups: dict[str, list[str]] = {}
         for name in sorted(set().union(*(found[v][kind] for v in VERSIONS))):
             groups.setdefault(" ".join(v for v in VERSIONS if name in found[v][kind]), []).append(name)

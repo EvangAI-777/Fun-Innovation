@@ -90,6 +90,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "ADVANCEMENTS": ids(a.advancement_id for a in project.advancements),
         "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
+        "SOUNDS": ids(s.sound_id for s in project.sounds),
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",

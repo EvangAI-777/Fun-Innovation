@@ -5,6 +5,7 @@ from mcstudio.model.advancement import (
     Advancement, AdvancementCriterion, AdvancementDisplay, AdvancementFrame,
 )
 from mcstudio.model.block import Block, BlockDrop, BlockMaterial
+from mcstudio.model.command import ArgumentType, Command, CommandNode
 from mcstudio.model.config import ConfigEntry, ConfigSection, ModConfig
 from mcstudio.model.entity import (
     AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, MobCategory, SpawnRules,
@@ -16,6 +17,7 @@ from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
     BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
+from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 FEATURE_BLOCKS = {
@@ -39,6 +41,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
         authors=["Ann O'Nym", "Bob"], mc_version=mc_version, creative_tab_label="Full Mod",
     )
     _blocks_and_items(p)
+    _sounds(p)
     _entities(p)
     _worldgen(p)
     _data(p)
@@ -52,6 +55,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
         EventHandler(EventType.WORLD_TICK, "tick", EventPriority.LOW, []),
         EventHandler(EventType.PLAYER_JOIN, "joinFirst", EventPriority.HIGHEST, []),
     ]
+    _commands(p)
     p.config = ModConfig([
         ConfigSection("general", "Main settings", [
             ConfigEntry("enabled", "bool", True, "Turns the mod on"),
@@ -96,6 +100,35 @@ def _blocks_and_items(p: ModProject) -> None:
         p.add_item(Item(f"magic_{kind}", tool=ToolProperties(durability=77), glint=kind == "axe"))
 
 
+def _commands(p: ModProject) -> None:
+    every_type = [
+        CommandNode(t.value, children=[CommandNode("value", t, reply=f"{t.value} is {{value}}! {{nothing}}")])
+        for t in ArgumentType
+    ]
+    p.add_command(Command("fulltest", aliases=["ft"], children=every_type))
+    p.add_command(Command("add", reply="Say what to add", children=[
+        CommandNode("a", ArgumentType.INTEGER, min_value=1, children=[
+            CommandNode("b", ArgumentType.INTEGER, max_value=100, permission=2, body_lines=[
+                'LOGGER.info("Adding for {}", source.getTextName());', "return a + b;",
+            ]),
+            CommandNode("half-of", children=[
+                CommandNode("c", ArgumentType.DECIMAL, 0.5, 9, reply="", body_lines=["if (c > 5) return 0;"]),
+            ]),
+        ]),
+    ]))
+
+
+def _sounds(p: ModProject) -> None:
+    p.add_sound(Sound("magic_hum"))
+    p.add_sound(Sound("entity.shadow-beast/growl", "Shadow beast growls", [
+        SoundVariant("beast/growl_1", volume=0.8, pitch=0.7, weight=3, attenuation_distance=32),
+        SoundVariant("fullmod:beast/growl_2", stream=True),
+        SoundVariant("minecraft:entity.wolf.growl", is_event=True),
+        SoundVariant("magic_hum", is_event=True),
+    ]))
+    p.add_sound(Sound("bell", fixed_range=48.0, variants=[SoundVariant("minecraft:block.bell.use", is_event=True)]))
+
+
 def _entities(p: ModProject) -> None:
     for base in EntityBase:
         goals = [AIGoal(goal, i) for i, goal in enumerate(AIGoalType)]
@@ -107,6 +140,7 @@ def _entities(p: ModProject) -> None:
             EntityAttribute("movement_speed", 0.25), EntityAttribute("follow_range", 40.0),
             EntityAttribute("spawn_reinforcements", 0.1),
         ],
+        ambient_sound="entity.shadow-beast/growl", hurt_sound="fullmod:bell", death_sound="minecraft:entity.wolf.death",
         spawn_rules=SpawnRules(
             MobCategory.MONSTER, 20, 1, 2, ["minecraft:plains", "fullmod:crystal_caves", "#minecraft:is_forest"],
         ),
