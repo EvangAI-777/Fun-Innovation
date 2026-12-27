@@ -84,6 +84,7 @@ Both run on the same clock. The same things happen at the same moment, seen from
 | The sweet baker | Gentle, bakes with the big whisk in plain view | Hunts the player with it. A hidden knife in a red sheath comes out later |
 | The sous chef | Calls the film wrap on the racks "body bags" | Same voice, same lack of reaction |
 | The supervisor | Is told a dark joke that nobody acknowledges | The tone of the room changes |
+| The one with the rocker knife | Walks through with a big two-handled pizza knife, saying "Sharp." | Undecided. Maybe a beheading |
 | The director | Denies what he says, and smiles | The face the building wears by day |
 
 **Everyone runs the day.** Characters live the whole day independent of the player: working, cleaning, picking things up. "The player would be one more interaction they would have." They follow pathways grounded in the same world as the player, instead of an AI routing around everything.
@@ -102,6 +103,10 @@ Each boss is a rank, not a person, so the structure of the kitchen is the struct
 
 Encounters depend on your position and your job that day. That is the randomization.
 
+You meet a rank the way you would on any shift: they walk into your face, or they call for you.
+
+**The tall boss.** Walks up fast, calls your name, looks at you, expects something, and leaves just as fast. Sometimes he is carrying long knives, pointed outward, and you go around him.
+
 ## Places and Objects
 
 | Place or object | In the game |
@@ -111,6 +116,11 @@ Encounters depend on your position and your job that day. That is the randomizat
 | Magnetic knife strip | Blades that can come down on whoever is under them |
 | The big whisk | A baking tool first, a weapon later |
 | Wrapped speed racks | Human-sized, wrapped in film, standing in rows |
+| Tomato slicer | Rows of stacked blades that even the sous chef is scared to clean |
+| Deli slicer | People reach in, about an inch from the blade, and nobody reacts |
+| Syrup room | Boxes on shelves, tapped with tubes like an IV |
+| Ice cream station | Frozen so hard it bends the spoon, with a line that never ends |
+| The pulley | Cables hanging in a maze of ducts at the basement stairs |
 | Walk-in freezer | A closed gate with a chain, and a story attached |
 | Boiler basement | The one place with no dialogue at all |
 | Trash compactor | Danger shown as a diagram. The thud is the same whether it is a door or a person |
