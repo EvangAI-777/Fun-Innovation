@@ -14,7 +14,7 @@ from mcstudio.model.entity import (
 )
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
-from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
@@ -276,6 +276,30 @@ def _data(p: ModProject) -> None:
         "magic_gem", conditions=[LootCondition.MATCH_TOOL],
         condition_params={"match_tool": {"items": "#minecraft:axes"}},
     )])]))
+
+    # ServerChecks rolls this one: three planks of some kind, a gem and a charged stick, and nothing else
+    def sure(name: str, *rest, **more) -> LootPool:
+        return LootPool(entries=[LootEntry(name, *rest, **more)])
+
+    def in_biomes(*biomes: str) -> dict:
+        charge = {"function_params": {"set_nbt": {"nbt": "{Charge:5}"}}, "functions": [LootFunction.SET_NBT]}
+        return charge | {"conditions": [LootCondition.BIOME], "condition_params": {"biome": {"biomes": list(biomes)}}}
+
+    p.add_loot_table(LootTable("chests/gem", "chest", [sure("magic_gem")]))
+    p.add_loot_table(LootTable("chests/surprise", "chest", [
+        sure("minecraft:planks", 1, 3, 3, entry_type=LootEntryType.TAG),
+        sure("chests/gem", entry_type=LootEntryType.TABLE),
+        sure("", entry_type=LootEntryType.EMPTY),
+        sure("minecraft:stick", **in_biomes("dry_flats", "minecraft:plains")),
+        sure("minecraft:bone", **in_biomes("crystal_caves")),
+    ]))
+    p.add_loot_table(LootTable("chests/maps", "chest", [LootPool(entries=[
+        LootEntry("minecraft:map", functions=[LootFunction.EXPLORATION_MAP], function_params={"exploration_map": {"zoom": 1}}),
+        LootEntry("minecraft:book", functions=[LootFunction.ENCHANT_RANDOMLY],
+                  function_params={"enchant_randomly": {"enchantments": ["minecraft:mending"]}}),
+        LootEntry("minecraft:gold_ingot", functions=[LootFunction.LOOTING_ENCHANT],
+                  function_params={"looting_enchant": {"min": 1, "max": 3}}),
+    ])]))
 
     def show(icon: str, frame: AdvancementFrame) -> AdvancementDisplay:
         return AdvancementDisplay(icon, "Title", "Text", frame)

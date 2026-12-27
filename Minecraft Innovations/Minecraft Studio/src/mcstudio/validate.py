@@ -30,7 +30,7 @@ from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
-from mcstudio.model.loot import LootCondition, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
 from mcstudio.model.screen import Screen, Widget, WidgetType
@@ -690,11 +690,75 @@ class _Validator:
                     self.warn(where, f"pool {number} is empty, so it gives nothing")
                 self._conditions(where, table, f"pool {number}", pool)
                 for entry in pool.entries:
-                    self._reference(where, entry.item_id, "item", own_only=True)
-                    self._amount(where, f"the count of {entry.item_id!r}", entry.count_min, entry.count_max)
+                    empty = entry.entry_type == LootEntryType.EMPTY
+                    what = "an empty entry" if empty else repr(entry.item_id)
+                    self._loot_entry(where, table, entry)
+                    if not empty:
+                        self._amount(where, f"the count of {what}", entry.count_min, entry.count_max)
                     if entry.weight < 1:
-                        self.warn(where, f"{entry.item_id!r} has weight {entry.weight}, so it is never picked")
-                    self._conditions(where, table, repr(entry.item_id), entry)
+                        self.warn(where, f"{what} has weight {entry.weight}, so it is never picked")
+                    self._conditions(where, table, what, entry)
+                    self._functions(where, what, entry)
+
+    def _loot_entry(self, where: str, table: LootTable, entry: LootEntry) -> None:
+        name = entry.item_id.removeprefix("#")
+        full = name if ":" in name else f"{self.project.mod_id}:{name}"
+        match entry.entry_type:
+            case LootEntryType.ITEM:
+                self._reference(where, entry.item_id, "item", own_only=True)
+            case LootEntryType.TAG:
+                self._reference(where, f"#{full}", "item", what="tag", tag=True)
+            case LootEntryType.TABLE:
+                namespace, _, path = full.rpartition(":")
+                own = {t.table_id for t in self.project.loot_tables}
+                own |= {f"blocks/{b.block_id}" for b in self.project.blocks if b.drops}
+                if not _FULL_ID.fullmatch(name):
+                    self.error(where, f"loot table {entry.item_id!r} isn't a valid ID")
+                elif namespace == self.project.mod_id and path not in own:
+                    self.error(where, f"loot table {entry.item_id!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+                elif path in self._loops_back(table) and namespace == self.project.mod_id:
+                    self.error(where, f"uses loot table {entry.item_id!r}, which leads back to this one and never ends")
+
+    def _loops_back(self, table: LootTable) -> set[str]:
+        """The tables from which you get back to this one, itself included."""
+        prefix = f"{self.project.mod_id}:"
+        uses = {
+            t.table_id: {
+                e.item_id.removeprefix(prefix) for p in t.pools for e in p.entries if e.entry_type == LootEntryType.TABLE
+            } for t in self.project.loot_tables
+        }
+        found = {table.table_id}
+        while more := {t for t, used in uses.items() if used & found} - found:
+            found |= more
+        return found
+
+    def _functions(self, where: str, what: str, entry: LootEntry) -> None:
+        used = {f.value for f in entry.functions}
+        for name in entry.function_params:
+            if name not in used:
+                self.warn(where, f"{what} has settings for {name!r}, but doesn't have that function")
+        for function in dict.fromkeys(entry.functions):
+            settings = entry.function_params.get(function.value) or {}
+            if function == LootFunction.SET_NBT:
+                nbt = settings.get("nbt", "{}")
+                if not isinstance(nbt, str) or not nbt.strip().startswith("{") or not nbt.strip().endswith("}"):
+                    self.error(where, f"the nbt of {what} must be text like {{Charge:5}}, got {nbt!r}")
+            elif function == LootFunction.EXPLORATION_MAP:
+                if entry.entry_type == LootEntryType.ITEM and entry.item_id != "minecraft:map":
+                    self.warn(where, f"{what} has exploration_map, but only minecraft:map can become a map")
+                zoom = settings.get("zoom", 2)
+                if not _is_whole_number(zoom) or not 0 <= zoom <= 4:
+                    self.error(where, f"the zoom of the map must be 0 to 4, got {zoom!r}")
+            elif function == LootFunction.LOOTING_ENCHANT:
+                low, high = settings.get("min", 0), settings.get("max", 1)
+                if not _is_number(low) or not _is_number(high):
+                    self.error(where, f"looting_enchant of {what} needs numbers for min and max, got {low!r} and {high!r}")
+                elif low > high:
+                    self.warn(where, f"looting_enchant of {what} has a min of {low} above its max of {high}")
+            elif function == LootFunction.ENCHANT_RANDOMLY:
+                enchantments = settings.get("enchantments", [])
+                if not isinstance(enchantments, (list, tuple)) or not all(isinstance(e, str) for e in enchantments):
+                    self.error(where, f"the enchantments of {what} must be a list of IDs, got {enchantments!r}")
 
     def _conditions(self, where: str, table: LootTable, what: str, part) -> None:
         params, used = part.condition_params or {}, {c.value for c in part.conditions}
@@ -713,6 +777,23 @@ class _Validator:
                     self.error(where, f"the chance of {what} must be a number, got {chance!r}")
                 elif not 0 < chance <= 1:
                     self.warn(where, f"the chance of {what} is {chance}, but it goes from 0 (never) to 1 (always)")
+            elif condition == LootCondition.RANDOM_CHANCE_WITH_LOOTING:
+                for name, default in (("chance", 0.025), ("looting_multiplier", 0.01)):
+                    if not _is_number(value := settings.get(name, default)):
+                        self.error(where, f"the {name} of {what} must be a number, got {value!r}")
+                if table.table_type not in _LOOT_WITH_KILLER:
+                    self.warn(where, f"{what} looks at the killer's looting, but a {table.table_type} table has no kill")
+            elif condition == LootCondition.BIOME:
+                biomes = settings.get("biomes", [])
+                if not isinstance(biomes, (list, tuple)):
+                    self.error(where, f"the biomes of {what} must be a list of IDs, got {biomes!r}")
+                    continue
+                if not biomes:
+                    self.warn(where, f"{what} has a biome condition without biomes, so it works everywhere")
+                for biome in biomes:
+                    # A tag stands alone, and older versions can't check one at all
+                    tag = len(biomes) == 1 and self.mc.at_least("1.20.5")
+                    self._reference(where, biome, "biome", what="biome", tag=tag)
             elif condition == LootCondition.MATCH_TOOL:
                 items = settings.get("items", [])
                 if not isinstance(items, (str, list, tuple)):

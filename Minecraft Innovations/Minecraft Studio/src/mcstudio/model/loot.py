@@ -14,6 +14,8 @@ class LootCondition(Enum):
     MATCH_TOOL = "match_tool"
     SILK_TOUCH = "silk_touch"
     WITHOUT_SILK_TOUCH = "without_silk_touch"
+    BIOME = "biome"
+    RANDOM_CHANCE_WITH_LOOTING = "random_chance_with_looting"
 
 
 class LootFunction(Enum):
@@ -25,11 +27,24 @@ class LootFunction(Enum):
     COPY_NAME = "copy_name"
     FURNACE_SMELT = "furnace_smelt"
     LOOTING_ENCHANT = "looting_enchant"
+    SET_NBT = "set_nbt"
+    EXPLORATION_MAP = "exploration_map"
+
+
+class LootEntryType(Enum):
+    """What an entry can give."""
+    ITEM = "item"
+    TAG = "tag"  # any one item with the tag
+    TABLE = "table"  # whatever another loot table gives
+    EMPTY = "empty"  # nothing, so the other entries are not picked every time
 
 
 @dataclass
 class LootEntry:
     """A single entry in a loot pool.
+
+    ``item_id`` names the item, tag or loot table, whichever ``entry_type`` says. For ``empty`` it means nothing.
+    ``function_params`` works like ``condition_params``, for example ``{"set_nbt": {"nbt": "{Charge:5}"}}``.
 
     ``condition_params`` maps condition enum values to parameter dicts.
     For example: ``{"random_chance": {"chance": 0.3}}`` or
@@ -42,6 +57,8 @@ class LootEntry:
     conditions: list[LootCondition] = field(default_factory=list)
     functions: list[LootFunction] = field(default_factory=list)
     condition_params: dict[str, dict] = field(default_factory=dict)
+    entry_type: LootEntryType = LootEntryType.ITEM
+    function_params: dict[str, dict] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         d: dict = {
@@ -52,6 +69,10 @@ class LootEntry:
             "conditions": [c.value for c in self.conditions],
             "functions": [f.value for f in self.functions],
         }
+        if self.entry_type != LootEntryType.ITEM:
+            d["entry_type"] = self.entry_type.value
+        if self.function_params:
+            d["function_params"] = self.function_params
         if self.condition_params:
             d["condition_params"] = self.condition_params
         return d
@@ -59,13 +80,15 @@ class LootEntry:
     @classmethod
     def from_dict(cls, data: dict) -> LootEntry:
         return cls(
-            item_id=data["item_id"],
+            item_id=data.get("item_id", "") if data.get("entry_type") == "empty" else data["item_id"],
             weight=data.get("weight", 1),
             count_min=data.get("count_min", 1),
             count_max=data.get("count_max", 1),
             conditions=[LootCondition(c) for c in data.get("conditions", [])],
             functions=[LootFunction(f) for f in data.get("functions", [])],
             condition_params=data.get("condition_params", {}),
+            entry_type=LootEntryType(data.get("entry_type", "item")),
+            function_params=data.get("function_params", {}),
         )
 
 

@@ -170,6 +170,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
                       + ("r.id().location()" if mc.modern else old_recipe) + ".equals(id(recipe)))",
         "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
                       if mc.modern else "server.getLootData().getLootTable(id(table))",
+        "LOOT_NBT": "loot.get(2)." + ("get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)" if mc.modern else "getTag()"),
         "ADVANCEMENT": f"server.getAdvancements().{'getAdvancement' if version == '1.20.1' else 'get'}(id(advancement))",
         "PLAINS": biome("minecraft:plains"),
         "OWN_BIOME": biome("fullmod:crystal_caves"),

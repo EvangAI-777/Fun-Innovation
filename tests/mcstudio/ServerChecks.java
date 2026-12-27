@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -40,7 +41,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 //IMPORTS
 
@@ -101,6 +105,20 @@ public class ServerChecks {
 
     private static ServerPlayer connectedPlayer(GameTestHelper helper) {
         /*CONNECTED_PLAYER*/
+    }
+
+    private static void checkLoot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        String table = "fullmod:chests/surprise";
+        LootParams params = new LootParams.Builder(level)
+            .withParameter(LootContextParams.ORIGIN, helper.absolutePos(BlockPos.ZERO).getCenter()).create(LootContextParamSets.CHEST);
+        List<ItemStack> loot = /*LOOT_TABLE*/.getRandomItems(params);
+        check(loot.size() == 3, "loot of " + loot);
+        if (loot.size() != 3) return;
+        check(loot.get(0).is(ItemTags.PLANKS) && loot.get(0).getCount() == 3, "loot from a tag, got " + loot.get(0));
+        check(loot.get(1).is(FullmodItems.MAGIC_GEM/*GET*/), "loot from another table, got " + loot.get(1));
+        check(loot.get(2).is(Items.STICK) && String.valueOf(/*LOOT_NBT*/).contains("Charge:5"), "loot with NBT, got " + loot.get(2));
     }
 
     private static void checkScreens(GameTestHelper helper) {
@@ -263,6 +281,7 @@ public class ServerChecks {
         checkAttachments(helper);
         checkPackets(helper);
         checkScreens(helper);
+        checkLoot(helper);
 
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);

@@ -7,7 +7,7 @@ from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
     SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe,
 )
-from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
+from .loot import LootTable, LootPool, LootEntry, LootEntryType, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
 from .attachment import Attachment, AttachmentTarget
 from .command import ArgumentType, Command, CommandNode
@@ -28,5 +28,5 @@ __all__ = [
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
     "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe",
-    "LootTable", "LootPool", "LootEntry", "LootCondition", "LootFunction",
+    "LootTable", "LootPool", "LootEntry", "LootEntryType", "LootCondition", "LootFunction",
 ]

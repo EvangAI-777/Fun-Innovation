@@ -12,7 +12,7 @@ from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
 from mcstudio.model.block import Block, BlockMaterial
-from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
 from mcstudio.model.sound import Sound, SoundVariant
@@ -48,6 +48,16 @@ def full_sound_id(project: ModProject, sound_id: str) -> str:
 
 def subtitle_key(project: ModProject, sound: Sound) -> str:
     return f"subtitles.{project.mod_id}.{sound.sound_id.replace('/', '.')}"
+
+
+def _full_name(name: str, mod_id: str) -> str:
+    name = name.removeprefix("#")
+    return name if ":" in name else f"{mod_id}:{name}"
+
+
+def _tag_table(tag: str) -> str:
+    """The loot table that gives one random item with a tag."""
+    return f"any_of/{tag.replace(':', '/')}"
 
 
 def leaves_folder(thing_id: str) -> bool:
@@ -157,6 +167,12 @@ class Exporter(ABC):
         for table in self._loot_tables(project):
             path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
             self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version))
+            for entry in (e for pool in table.pools for e in pool.entries if e.entry_type == LootEntryType.TAG):
+                tag = _full_name(entry.item_id, project.mod_id)
+                path = mod_dir / version.data_dir("loot_tables") / f"{_tag_table(tag)}.json"
+                self._write_json(path, {"type": "minecraft:generic", "pools": [
+                    {"rolls": 1, "entries": [{"type": "minecraft:tag", "name": tag, "expand": True}]},
+                ]})
         for entity in project.entities:
             # Minecraft looks for a mob's drops under its own ID, so that is where the chosen table is linked from
             own_table = f"entities/{entity.entity_id}"
@@ -178,16 +194,25 @@ class Exporter(ABC):
             self._write_json(data_dir / f"{tag_path}.json", {"replace": False, "values": values})
 
     def _name_tools(self, table: LootTable, project: ModProject) -> LootTable:
-        """The table with full IDs for the tools its match_tool conditions ask for."""
+        """The table with full IDs for the tools and biomes its conditions ask for."""
+        own_biomes = {b.biome_id for b in project.biomes}
+
+        def full_biome(biome: str) -> str:
+            tag, name = "#" * biome.startswith("#"), biome.removeprefix("#")
+            if ":" not in name:
+                name = f"{project.mod_id if name in own_biomes and not tag else 'minecraft'}:{name}"
+            return tag + name
 
         def named(part):
-            params = part.condition_params or {}
-            tool = params.get("match_tool") or {}
-            if "items" not in tool:
-                return part
-            items = [tool["items"]] if isinstance(tool["items"], str) else tool["items"]
-            tool = {**tool, "items": [full_item_id(project, i) for i in items]}
-            return replace(part, condition_params={**params, "match_tool": tool})
+            params = dict(part.condition_params or {})
+            for condition, key, full in (
+                ("match_tool", "items", lambda i: full_item_id(project, i)), ("biome", "biomes", full_biome),
+            ):
+                settings = params.get(condition) or {}
+                if key in settings:
+                    names = [settings[key]] if isinstance(settings[key], str) else settings[key]
+                    params[condition] = {**settings, key: [full(n) for n in names]}
+            return replace(part, condition_params=params)
 
         return replace(table, pools=[
             named(replace(pool, entries=[named(entry) for entry in pool.entries])) for pool in table.pools
@@ -360,18 +385,51 @@ class Exporter(ABC):
                 else:
                     predicate = {"items": items} if items else {}
                 return {"condition": "minecraft:match_tool", "predicate": predicate}
+            case LootCondition.BIOME:
+                biomes = (params or {}).get("biomes", [])
+                if version.at_least("1.20.5"):
+                    predicate = {"biomes": biomes[0] if len(biomes) == 1 else biomes} if biomes else {}
+                    return {"condition": "minecraft:location_check", "predicate": predicate}
+                # Older versions check a single biome at a time
+                checks = [{"condition": "minecraft:location_check", "predicate": {"biome": b}} for b in biomes]
+                if len(checks) > 1:
+                    return {"condition": "minecraft:any_of", "terms": checks}
+                return checks[0] if checks else {"condition": "minecraft:location_check", "predicate": {}}
+            case LootCondition.RANDOM_CHANCE_WITH_LOOTING:
+                chance = (params or {}).get("chance", 0.025)
+                more = (params or {}).get("looting_multiplier", 0.01)
+                if version.at_least("1.21"):
+                    return {
+                        "condition": "minecraft:random_chance_with_enchanted_bonus", "enchantment": "minecraft:looting",
+                        "unenchanted_chance": chance,
+                        "enchanted_chance": {"type": "minecraft:linear", "base": chance + more, "per_level_above_first": more},
+                    }
+                return {"condition": "minecraft:random_chance_with_looting", "chance": chance, "looting_multiplier": more}
         return {"condition": f"minecraft:{condition.value}"}
 
-    def _function_to_json(self, function: LootFunction, version: McVersion) -> dict:
+    def _function_to_json(self, function: LootFunction, version: McVersion, params: dict | None = None) -> dict:
         """Convert a loot function to Minecraft JSON, with vanilla's usual settings."""
         name = f"minecraft:{function.value}"
+        params = params or {}
         match function:
+            case LootFunction.ENCHANT_RANDOMLY if params.get("enchantments"):
+                return {"function": name, "options" if version.at_least("1.21") else "enchantments": params["enchantments"]}
+            case LootFunction.SET_NBT:
+                if version.at_least("1.20.5"):
+                    name = "minecraft:set_custom_data"
+                return {"function": name, "tag": params.get("nbt", "{}")}
+            case LootFunction.EXPLORATION_MAP:
+                return {
+                    "function": name, "destination": params.get("destination", "minecraft:on_treasure_maps"),
+                    "decoration": params.get("decoration", "red_x"), "zoom": params.get("zoom", 2),
+                    "skip_existing_chunks": params.get("skip_existing_chunks", True),
+                }
             case LootFunction.APPLY_BONUS:
                 return {"function": name, "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"}
             case LootFunction.COPY_NAME:
                 return {"function": name, "source": "block_entity"}
             case LootFunction.LOOTING_ENCHANT:
-                count = {"type": "minecraft:uniform", "min": 0, "max": 1}
+                count = {"type": "minecraft:uniform", "min": params.get("min", 0), "max": params.get("max", 1)}
                 if version.at_least("1.21"):
                     return {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting", "count": count}
                 return {"function": name, "count": count}
@@ -388,13 +446,26 @@ class Exporter(ABC):
         for pool in loot_table.pools:
             entries = []
             for entry in pool.entries:
-                e: dict = {
-                    "type": "minecraft:item",
-                    "name": f"{mod_id}:{entry.item_id}" if ":" not in entry.item_id else entry.item_id,
-                }
+                name = _full_name(entry.item_id, mod_id)
+                table_key = "value" if version.at_least("1.20.5") else "name"
+                e: dict
+                match entry.entry_type:
+                    case LootEntryType.TAG:
+                        # Minecraft gives every item in a tag the full weight, and skips the entry's functions.
+                        # A table of its own for the tag makes both work.
+                        e = {"type": "minecraft:loot_table", table_key: f"{mod_id}:{_tag_table(name)}"}
+                    case LootEntryType.TABLE:
+                        e = {"type": "minecraft:loot_table", table_key: name}
+                    case LootEntryType.EMPTY:
+                        e = {"type": "minecraft:empty"}
+                    case _:
+                        e = {"type": "minecraft:item", "name": name}
                 if entry.weight != 1:
                     e["weight"] = entry.weight
-                functions = [self._function_to_json(f, version) for f in entry.functions if f != LootFunction.SET_COUNT]
+                functions = [
+                    self._function_to_json(f, version, entry.function_params.get(f.value))
+                    for f in entry.functions if f != LootFunction.SET_COUNT
+                ]
                 if entry.count_min != 1 or entry.count_max != 1:
                     functions.insert(0, {
                         "function": "minecraft:set_count",
