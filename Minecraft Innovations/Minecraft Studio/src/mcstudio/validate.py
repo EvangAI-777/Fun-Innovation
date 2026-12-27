@@ -7,8 +7,8 @@ the thing or quietly replaces it. A warning loads fine, but probably isn't what 
 from __future__ import annotations
 
 import json
-import math
 import re
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, fields, is_dataclass
 from difflib import get_close_matches
@@ -25,12 +25,14 @@ from mcstudio.export.base import EXPORTERS, leaves_folder
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootTable
 from mcstudio.model.project import ModProject
-from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
 
 ERROR, WARNING = "error", "warning"
 
 _PATH = re.compile(r"[a-z0-9_./-]+")
 _FULL_ID = re.compile(r"([a-z0-9_.-]+:)?[a-z0-9_./-]+")
+# Windows can't make files with these names, or folders that end in a dot
+_WINDOWS_NAME = re.compile(r"(^|[/:])(con|prn|aux|nul|com[1-9]|lpt[1-9])([./:]|$)|\./")
 _COLOR = re.compile(r"#?[0-9a-fA-F]{6}")
 _JAVA_NAME = re.compile(r"[A-Za-z_$][\w$]*", re.ASCII)
 _JAVA_KEYWORDS = set(
@@ -122,7 +124,11 @@ def _repeated(values: Iterable) -> list:
 
 
 def _is_number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= sys.float_info.max
+
+
+def _is_java_float(value) -> bool:
+    return _is_number(value) and abs(value) < 3.4e38
 
 
 def _is_whole_number(value) -> bool:
@@ -135,7 +141,7 @@ _PLAIN_TYPES = {
     str: (lambda v: isinstance(v, str), "text"),
     bool: (lambda v: isinstance(v, bool), "true or false"),
     int: (_is_whole_number, "a whole number"),
-    float: (_is_number, "a number"),
+    float: (_is_java_float, "a number"),
     list: (lambda v: isinstance(v, (list, tuple)), "a list"),
     dict: (lambda v: isinstance(v, dict), "a set of names and values"),
 }
@@ -154,22 +160,34 @@ def _wrong_types(project: ModProject) -> Iterator[Problem]:
             yield from (Problem(ERROR, "", message) for message in _misfits(value, hint, name))
             continue
         expected = get_args(hint)[0]
+        kinds = tuple(RECIPE_TYPES.values()) if expected is Recipe else expected
         for number, thing in enumerate(value, 1):
-            fits = is_dataclass(thing) and isinstance(thing, expected)
+            fits = is_dataclass(thing) and isinstance(thing, kinds)
             # The first field of everything with an ID is that ID
             label = getattr(thing, fields(thing)[0].name) if fits and name != "event_handlers" else number
             where = f"{name.removesuffix('s').replace('entitie', 'entity').replace('_', ' ')} {label!r}"
-            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if fits else expected, ""))
+            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if fits else kinds, ""))
+
+
+def _show(value) -> str:
+    try:
+        text = repr(value)
+    except ValueError:  # Python won't write out a number with thousands of digits
+        return "a huge number"
+    return text if len(text) <= 300 else f"{text[:60]}..."
 
 
 def _misfits(value, hint, path: str) -> Iterator[str]:
+    if isinstance(hint, tuple):
+        yield f"{path} must be one of {', '.join(t.__name__ for t in hint)}, got {_show(value)}"
+        return
     options = get_args(hint) if isinstance(hint, UnionType) else (hint,)
     if value is None and type(None) in options:
         return
     options = [o for o in options if o is not type(None)]
     if len(options) > 1:  # only config values can be one of several plain types
-        if not any(_PLAIN_TYPES[o][0](value) for o in options):
-            yield f"{path} must be {' or '.join(_PLAIN_TYPES[o][1] for o in options)}, got {value!r}"
+        if not _is_number(value) and not any(_PLAIN_TYPES[o][0](value) for o in options):
+            yield f"{path} must be {' or '.join(_PLAIN_TYPES[o][1] for o in options)}, got {_show(value)}"
         return
     kind = get_origin(options[0]) or options[0]
     if is_dataclass(kind) and isinstance(value, kind):
@@ -186,16 +204,16 @@ def _misfits(value, hint, path: str) -> Iterator[str]:
                 yield f"{path}: {error}" if path else str(error)
     elif kind not in _PLAIN_TYPES:
         if not isinstance(value, kind):
-            yield f"{path} must be a {kind.__name__}, got {value!r}"
+            yield f"{path} must be a {kind.__name__}, got {_show(value)}"
     elif not _PLAIN_TYPES[kind][0](value):
-        yield f"{path} must be {_PLAIN_TYPES[kind][1]}, got {value!r}"
+        yield f"{path} must be {_PLAIN_TYPES[kind][1]}, got {_show(value)}"
     elif kind is list:
         for number, thing in enumerate(value, 1):
             yield from _misfits(thing, get_args(options[0])[0], f"{path} {number}")
     elif kind is dict and get_args(options[0]):
         for key, thing in value.items():
             if not _PLAIN_TYPES[get_args(options[0])[0]][0](key):
-                yield f"{path} must have text for every name, got {key!r}"
+                yield f"{path} must have text for every name, got {_show(key)}"
             yield from _misfits(thing, get_args(options[0])[1], f"{path} {key!r}")
 
 
@@ -291,6 +309,8 @@ class _Validator:
                 self.error(where, f"tag {tag!r} shouldn't start with #. That is only for using a tag")
             elif not _FULL_ID.fullmatch(tag) or leaves_folder(tag):
                 self.error(where, f"tag {tag!r} isn't a valid ID")
+            elif _WINDOWS_NAME.search(tag):
+                self.error(where, f"Windows can't make a file for tag {tag!r}. Pick another name")
             elif tag.rpartition(":")[0] in ("", "minecraft"):
                 path, vanilla = tag.removeprefix("minecraft:"), vanilla_names(f"{kind}_tag", self.project.mc_version)
                 if vanilla and path not in vanilla:
@@ -302,6 +322,8 @@ class _Validator:
         project = self.project
         if project.mod_id in _JAVA_KEYWORDS | _TAKEN_MOD_IDS:
             self.error("", f"mod ID {project.mod_id!r} is a word Java or a mod loader already uses. Pick another one")
+        elif _WINDOWS_NAME.search(project.mod_id):
+            self.error("", f"Windows can't make a folder called {project.mod_id!r}. Pick another mod ID")
         if not project.version.strip():
             self.error("", "the version is empty")
         elif re.search(r"[/\\]", project.version):
@@ -341,6 +363,8 @@ class _Validator:
             self.error(where, "the ID can only have a-z, 0-9, underscore, dot, slash and hyphen")
         elif leaves_folder(thing_id):
             self.error(where, "every part of the ID between slashes needs a name, and it can't be . or ..")
+        elif _WINDOWS_NAME.search(thing_id):
+            self.error(where, "Windows can't make a file with this name. Pick another ID")
 
     def _java_names(self) -> None:
         """Two IDs can differ and still turn into the same Java name, such as ``a-b`` and ``a_b``."""

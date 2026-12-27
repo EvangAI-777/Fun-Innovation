@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 
-@runtime_checkable
 class Recipe(Protocol):
     """Protocol for all recipe types."""
     recipe_id: str
@@ -250,7 +249,7 @@ class SmithingRecipe:
         )
 
 
-_RECIPE_TYPE_MAP = {
+RECIPE_TYPES = {
     "crafting_shaped": ShapedRecipe,
     "crafting_shapeless": ShapelessRecipe,
     "smelting": SmeltingRecipe,
@@ -264,7 +263,7 @@ _RECIPE_TYPE_MAP = {
 def recipe_from_dict(data: dict) -> Recipe:
     """Deserialize a recipe from a dict based on its 'type' field."""
     rtype = data.get("type", "")
-    cls = _RECIPE_TYPE_MAP.get(rtype)
+    cls = RECIPE_TYPES.get(rtype)
     if cls is None:
         raise ValueError(f"Unknown recipe type: {rtype!r}")
     return cls.from_dict(data)

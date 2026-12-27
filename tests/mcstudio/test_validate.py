@@ -120,7 +120,11 @@ class TestTypes:
         (lambda p: setattr(p, "mc_version", None), "error: mc_version must be text, got None"),
         (lambda p: setattr(p, "blocks", None), "error: blocks must be a list, got None"),
         (lambda p: setattr(p, "blocks", [Item("gem")]), f"error: block 1: must be a Block, got {Item('gem')!r}"),
-        (lambda p: p.recipes.append("x"), "error: recipe 1: must be a Recipe, got 'x'"),
+        (lambda p: p.recipes.append("x"), "error: recipe 1: must be one of ShapedRecipe, ShapelessRecipe, "
+         "SmeltingRecipe, BlastingRecipe, SmokingRecipe, StonecuttingRecipe, SmithingRecipe, got 'x'"),
+        (lambda p: setattr(p.blocks[0], "hardness", 10**400), f"error: block 'ore': hardness must be a number, got 1{'0' * 59}..."),
+        (lambda p: setattr(p.blocks[0], "hardness", 10**9000), "error: block 'ore': hardness must be a number, got a huge number"),
+        (lambda p: setattr(p.blocks[0], "hardness", 1e39), "error: block 'ore': hardness must be a number, got 1e+39"),
         (lambda p: p.authors.append(5), "error: author 1: must be text, got 5"),
         (lambda p: setattr(p.items[0], "max_stack_size", 1.5), "error: item 'gem': max_stack_size must be a whole number, got 1.5"),
         (lambda p: setattr(p.blocks[0], "hardness", "hard"), "error: block 'ore': hardness must be a number, got 'hard'"),
@@ -188,6 +192,36 @@ class TestIds:
             with pytest.raises(ValueError, match="wrong folder"):
                 export_project(p, loader, tmp_path)
         assert not list(tmp_path.iterdir())
+
+    @pytest.mark.parametrize("bad", ["con", "aux/thing", "a/nul", "com1", "lpt9.x", "a./b"])
+    def test_names_windows_refuses(self, bad):
+        p = project()
+        p.add_recipe(ShapelessRecipe(bad, [DIRT], STICK))
+        p.items[0].tags.append(f"demo:{bad}")
+        assert len(found(p)) == 2 and all("Windows" in m for m in found(p))
+
+    @pytest.mark.parametrize("good", ["cone", "a/icon", "com", "com10", "auxiliary", "a.con"])
+    def test_names_windows_allows(self, good):
+        p = project()
+        p.add_recipe(ShapelessRecipe(good, [DIRT], STICK))
+        assert found(p) == []
+
+    def test_a_mod_called_con(self):
+        only(found(ModProject("con", "Con")), "a folder called 'con'")
+
+    def test_a_recipe_the_export_does_not_know(self):
+        class Homemade:
+            recipe_id = "r"
+
+            def recipe_type(self):
+                return "homemade"
+
+            def to_dict(self):
+                return {}
+
+        p = project()
+        p.recipes.append(Homemade())
+        only(found(p), "must be one of ShapedRecipe")
 
     def test_an_item_of_your_own_called_air(self):
         p = project()
