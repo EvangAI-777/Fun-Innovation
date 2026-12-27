@@ -275,6 +275,12 @@ Checking the Architectury export on Forge 1.20.4 took three tries. First the ser
 
 The check script now asks for the test server by name. It also never counts "the server started" as a pass: a run only passes once the checks themselves say so.
 
+### The day five Minecrafts were too many
+
+This one is on Claude, not on Minecraft. While the big check was working through all 16 exports two at a time, one server failed. To see whether that was bad luck, Claude started three more copies of it, without stopping the first two. That made five Minecraft jobs at once, each with a build tool and a game that want about 2 GB apiece, on a machine with 16 GB. The machine ran out of memory and shot one of them. The victim was the Architectury 1.21.3 build, which had done nothing wrong. Its log ends with "Gradle build daemon disappeared unexpectedly".
+
+The mod was fine. The lesson: when a test fails right after you start three more servers, count the servers first.
+
 ### What the testing phase proves
 
 The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs, sounds, commands, attachments, packets, screens) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
