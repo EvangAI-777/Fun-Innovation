@@ -141,7 +141,7 @@ Sunday to Saturday is the whole game, and what happens in it decides the ending.
 
 ## Saving
 
-Options, not decisions: browser storage, a sign-in, or a save file for offline play. Claude's note: a save can stay small, holding the day, finished tasks, clues, sliders and ending flags.
+Lights On saves in the browser. For the full game that is still one option among three: browser storage, a sign-in, or a save file for offline play. Claude's note: a save can stay small, holding the day, finished tasks, clues, sliders and ending flags.
 
 ## An Expanding Game
 
@@ -174,12 +174,13 @@ Played start to finish on a phone the day it was built, December 17, 2026.
 
 ## Next Build
 
-Claude's pick is the first other person in the game, built the same way as the player. Two fixes come first, because everyone copied from the player inherits them:
+The first other person is in: the tall boss, in Lights On, on the same body as the player. How he behaves there is Claude's reading of the notes above, for Charlie to change:
 
-1. Stop the leg passing through the apron on the stairs.
-2. Add a real sidestep.
+- He comes twice in a shift, the second time with the knives.
+- He says "Hey," then names the first thing on your list that isn't done. If everything is done, he looks at you and says nothing.
+- He has no rank yet.
 
-The first person could be the tall boss who walks up fast.
+Claude's pick for what comes next is a second person who is already working when you arrive, so that someone is living the day without you.
 
 ## Still Open
 

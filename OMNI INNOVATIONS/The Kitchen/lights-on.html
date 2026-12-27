@@ -17,6 +17,8 @@
   #veil p { font-size: 13px; line-height: 1.6; margin: 0 0 8px; color: #9a9488; max-width: 300px; }
   #enter { margin-top: 22px; border: 1px solid #6d675c; background: none; color: #e4dfd4; font: inherit;
     letter-spacing: .25em; font-size: 13px; padding: 12px 26px; cursor: pointer; }
+  #over { margin-top: 14px; border: 0; background: none; color: #8d877b; font: inherit; letter-spacing: .2em; font-size: 11px; padding: 8px 12px; cursor: pointer; }
+  #over[hidden] { display: none; }
   #status { margin-top: 18px; font-size: 12px; color: #6d675c; min-height: 16px; }
   #fall { position: fixed; top: 14px; right: 14px; z-index: 3; border: 1px solid rgba(200,195,185,.25); display: none;
     background: rgba(0,0,0,.25); color: rgba(220,215,205,.6); font: 11px Georgia, serif; letter-spacing: .2em;
@@ -25,6 +27,10 @@
     text-shadow: 0 0 3px #000, 0 1px 5px rgba(0,0,0,.9); pointer-events: none; opacity: 0; transition: opacity 1.2s; }
   #tasks.on { opacity: 1; }
   #tasks .done { text-decoration: line-through; color: rgba(240,236,226,.42); }
+  #tasks .sub { padding-left: 14px; font-size: 12px; }
+  #say { position: fixed; left: 0; right: 0; bottom: 15%; z-index: 3; text-align: center; font-size: 17px; color: rgba(240,236,226,.95);
+    text-shadow: 0 0 4px #000, 0 1px 6px #000; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  #say.on { opacity: 1; }
   #fade { position: fixed; inset: 0; z-index: 4; background: #000; opacity: 0; pointer-events: none; transition: opacity 2.2s;
     display: flex; align-items: center; justify-content: center; letter-spacing: .32em; font-size: 15px; color: #8d877b; }
   #fade.on { opacity: 1; }
@@ -38,6 +44,7 @@
 <canvas id="view"></canvas>
 <div id="stick"><i></i></div>
 <div id="tasks"></div>
+<div id="say" role="status"></div>
 <button id="fall">GET UP</button>
 <div id="fade">END OF SHIFT</div>
 <div id="veil">
@@ -46,7 +53,9 @@
   <p id="hintTouch">Left thumb walks. Right thumb looks. Tap a thing to put your hand on it.</p>
   <p id="hintKeys">W A S D walks. Mouse looks. Click to put your hand on a thing.</p>
   <p>Look down.</p>
+  <p id="kept" hidden>Your shift is where you left it.</p>
   <button id="enter">STAY</button>
+  <button id="over" hidden>START OVER</button>
   <div id="status">building the kitchen&hellip;</div>
 </div>
 <script src="vendor/three.min.js"></script>
@@ -289,7 +298,8 @@ const mConc = new THREE.MeshStandardMaterial({ map: concColor, roughness: .92, e
 const mDoor = new THREE.MeshStandardMaterial({ color: 0x4d5154, roughness: .6, metalness: .35, envMapIntensity: .7 });
 const mShirt = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: .9, envMapIntensity: .25 });
 const mPants = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: .92, envMapIntensity: .2 });
-const mShoe = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: .5, envMapIntensity: .6 });
+const mShoe = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x0b0c0d, roughness: .5, envMapIntensity: .6 });
+const mHand = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6b4835, roughness: .6, envMapIntensity: .3 });
 const mSkin = new THREE.MeshStandardMaterial({ color: 0x6b4835, roughness: .62, envMapIntensity: .3 });   // the player's skin tone: one constant
 const mApron = new THREE.MeshStandardMaterial({ color: 0xd6d3c8, roughness: .93, envMapIntensity: .2, side: THREE.DoubleSide });
 
@@ -313,6 +323,48 @@ function merge(parts) {
 }
 function add(geo, mat, cast = true, recv = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = recv; scene.add(m); return m; }
 
+/* ---------- sculpting: a shape is a distance function, and its skin is found on a grid (surface nets) ---------- */
+const sm = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };   // join two shapes with a soft fold
+const dBall = (x, y, z, a, b, c, r) => Math.hypot(x - a, y - b, z - c) - r;
+const dEgg = (x, y, z, a, b, c, p, q, r) => { const u = (x - a) / p, v = (y - b) / q, w = (z - c) / r, l = Math.hypot(u, v, w); return l < 1e-6 ? -Math.min(p, q, r) : l * (l - 1) / Math.hypot(u / p, v / q, w / r); };
+function dRod(x, y, z, a, b, ra, rb) {             // a rod from a to b, ra thick at one end and rb at the other
+  const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], u = Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey + (z - a[2]) * ez) / (ex * ex + ey * ey + ez * ez)));
+  return Math.hypot(x - a[0] - ex * u, y - a[1] - ey * u, z - a[2] - ez * u) - ra - (rb - ra) * u;
+}
+function sculpt(f, lo, hi, h, tint) {
+  const nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1;
+  const D = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), sx = 1, sy = nx, sz = nx * ny;
+  for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[n++] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const P = [], N = [], C = [], I = [], c = [0, sx, sy, sx + sy, sz, sz + sx, sz + sy, sz + sx + sy], col = [1, 1, 1];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const n = i + j * sy + k * sz; let x = 0, y = 0, z = 0, m = 0;
+    for (let a = 0; a < 8; a++) for (let b = 1; b < 8; b <<= 1) if (!(a & b)) {
+      const p = D[n + c[a]], q = D[n + c[a | b]]; if ((p < 0) === (q < 0)) continue;
+      const u = p / (p - q); x += (a & 1) + (b === 1 ? u : 0); y += (a >> 1 & 1) + (b === 2 ? u : 0); z += (a >> 2) + (b === 4 ? u : 0); m++;
+    }
+    if (!m) continue;
+    x = lo[0] + (i + x / m) * h; y = lo[1] + (j + y / m) * h; z = lo[2] + (k + z / m) * h;
+    const e = h * .5, gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1;
+    id[n] = P.length / 3; P.push(x, y, z); N.push(gx / l, gy / l, gz / l); if (tint) tint(x, y, z, col); C.push(col[0], col[1], col[2]);
+  }
+  const quad = (a, b, d, e, flip) => { if (flip) I.push(a, d, b, a, e, d); else I.push(a, b, d, a, d, e); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const n = i + j * sy + k * sz, s0 = D[n] < 0;
+    if (s0 !== D[n + sx] < 0) quad(id[n - sy - sz], id[n - sz], id[n], id[n - sy], !s0);
+    if (s0 !== D[n + sy] < 0) quad(id[n - sx - sz], id[n - sx], id[n], id[n - sz], !s0);
+    if (s0 !== D[n + sz] < 0) quad(id[n - sx - sy], id[n - sy], id[n], id[n - sx], !s0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  return g;
+}
+function mirrorX(g) {
+  const m = g.clone(), p = m.attributes.position, n = m.attributes.normal, i = m.index.array;
+  for (let k = 0; k < p.count; k++) { p.setX(k, -p.getX(k)); n.setX(k, -n.getX(k)); }
+  for (let k = 0; k < i.length; k += 3) { const t = i[k]; i[k] = i[k + 1]; i[k + 1] = t; }
+  return m;
+}
+
 /* ---------- the corridor shell, the doorway, and the stairs down to it ---------- */
 const HALF = 1.7, CEIL = 2.75, Z0 = 2.2, Z1 = -18, LEN = Z0 - Z1, ZC = (Z0 + Z1) / 2;
 const DW = .85, DH = 2.1, WT = .16, SW = .95, LAND = 1.5, STEPS = 12, RISE = .17, RUN = .28;
@@ -320,7 +372,8 @@ const ZS = Z0 + LAND, ZT = ZS + STEPS * RUN, TOP = STEPS * RISE, ZE = ZT + 1.45,
 // what the body can run into, what it can stand on, and what a hand can be put on. These are the level's own meshes.
 const solid = [], ground = [], touch = [];
 const hard = (m, snd) => { solid.push(m); touch.push(m); if (snd) m.userData.snd = snd; return m; };
-let tileFloor, exitDoor, exitBar;
+let tileFloor, exitDoor, exitBar, logSheet;
+const door = { g: new THREE.Group(), open: 0, to: 0 };
 function wallBox(w, h, d, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, y0 = y - h / 2;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 2.4 + x * .4, (y0 + uv.getY(i) * h) / CEIL);
@@ -382,7 +435,12 @@ function blockPlane(w, h, x, y, z, ry) {
   const sl = ZE - Z0 - WT, sz = (ZE + Z0 + WT) / 2;
   blockPlane(sl, SCEIL, -SW, SCEIL / 2, sz, Math.PI / 2);
   blockPlane(sl, SCEIL, SW, SCEIL / 2, sz, -Math.PI / 2);
-  blockPlane(SW * 2, SCEIL, 0, SCEIL / 2, ZE, Math.PI);
+  for (const s of [-1, 1]) blockPlane(SW - .475, SCEIL, s * (SW + .475) / 2, SCEIL / 2, ZE, Math.PI);
+  blockPlane(.95, SCEIL - TOP - 2.05, 0, (SCEIL + TOP + 2.05) / 2, ZE, Math.PI);
+  // the hall it opens onto, unlit
+  const hall = add(new THREE.BoxGeometry(SW * 2, 2.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .95, side: THREE.BackSide, envMapIntensity: .05 }), false, false); hall.position.set(0, TOP + 1.2, ZE + 1.12);
+  const hf = new THREE.PlaneGeometry(SW * 2, 2.2); hf.rotateX(-Math.PI / 2);
+  const hfm = add(hf, mConc, false, true); hfm.position.set(0, TOP + .001, ZE + 1.1); hfm.userData.snd = 'conc'; ground.push(hfm);
   blockPlane(SW * 2, SCEIL - DH, 0, (SCEIL + DH) / 2, Z0 + WT + .004, 0);
   for (const s of [-1, 1]) blockPlane(SW - DW, DH, s * (SW + DW) / 2, DH / 2, Z0 + WT + .004, 0);
   const sc = new THREE.PlaneGeometry(SW * 2, sl); sc.rotateX(Math.PI / 2);
@@ -398,6 +456,7 @@ function blockPlane(w, h, x, y, z, ry) {
   add(merge([bx(.07, 2.12, .08, -.51, TOP + 1.06, ZE - .04), bx(.07, 2.12, .08, .51, TOP + 1.06, ZE - .04), bx(1.09, .07, .08, 0, TOP + 2.12, ZE - .04)]), mDark, false, true);
   const bar = add(merge([bx(.8, .05, .04, 0, TOP + 1.0, ZE - .085), bx(.04, .07, .05, -.38, TOP + 1.0, ZE - .065), bx(.04, .07, .05, .38, TOP + 1.0, ZE - .065)]), mAlu, false, true);
   bar.userData.snd = 'steel'; touch.push(bar); exitBar = bar;
+  door.g.position.set(-.475, 0, ZE - .03); scene.add(door.g); door.g.attach(exitDoor); door.g.attach(bar);
   const ex = new THREE.Mesh(new THREE.PlaneGeometry(.34, .16), new THREE.MeshBasicMaterial({ toneMapped: false,
     map: canvasTex(256, 120, (g, w, h) => { g.fillStyle = '#1c0503'; g.fillRect(0, 0, w, h); g.fillStyle = '#e02a14'; g.font = 'bold 86px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXIT', w / 2, h / 2 + 6); }) }));
   ex.rotation.y = Math.PI; ex.position.set(0, TOP + 2.3, ZE - .03); scene.add(ex);
@@ -494,23 +553,42 @@ for (const side of ['L', 'R']) for (const z of rackZ[side]) {
 }
 
 /* ---------- blades on the wall: each one hangs by a magnet alone, and comes off if a hand touches it ---------- */
-const knives = [];
+const knives = [], STRIP = { x: HALF - .012, y: 1.52, z: -6.75 };
+function makeKnife(L, W) {
+  const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(W, 0); s.lineTo(W, -L * .55); s.quadraticCurveTo(W * .9, -L * .9, 0, -L); s.lineTo(0, 0);
+  const bg = new THREE.ExtrudeGeometry(s, { depth: .002, bevelEnabled: false });
+  const blade = new THREE.Mesh(merge([part(bg, 0, 0, W / 2, 0, Math.PI / 2, rr(-.03, .03))]), mBlade);
+  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(.012, .096, 4, 10), mHandle); handle.scale.set(.75, 1, 1.15); handle.position.set(-.001, .058, 0);
+  const g = new THREE.Group(); g.add(blade, handle); blade.castShadow = handle.castShadow = blade.receiveShadow = handle.receiveShadow = true;
+  return { g, L, blade, handle };
+}
 {
   const zc = -6.75, xw = HALF - .012;
   const strip = add(merge([bx(.02, .045, .62, xw - .004, 1.52, zc)]), mDark, false, true); strip.userData.snd = 'plastic'; touch.push(strip);
   seed = 77;
   for (let i = 0; i < 6; i++) {
     const L = rr(.17, .3), W = rr(.032, .05), z = zc - .25 + i * .1 + rr(-.01, .01);
-    const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(W, 0); s.lineTo(W, -L * .55); s.quadraticCurveTo(W * .9, -L * .9, 0, -L); s.lineTo(0, 0);
-    const bg = new THREE.ExtrudeGeometry(s, { depth: .002, bevelEnabled: false });
-    const blade = new THREE.Mesh(merge([part(bg, 0, 0, W / 2, 0, Math.PI / 2, rr(-.03, .03))]), mBlade);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(.018, .115, .028), mHandle); handle.position.set(-.001, .058, 0);
-    const g = new THREE.Group(); g.add(blade, handle); g.position.set(xw - .016, 1.535, z); scene.add(g);
-    const o = { g, L, state: 0, vy: 0, vr: 0, t: 0 }; knives.push(o);
-    for (const m of [blade, handle]) { m.castShadow = true; m.receiveShadow = true; m.userData.touch = () => dropKnife(o); touch.push(m); }
+    const o = { ...makeKnife(L, W), state: 0, vy: 0, vr: 0, t: 0, z }; o.g.position.set(xw - .016, 1.535, z); scene.add(o.g); knives.push(o);
+    for (const m of [o.blade, o.handle]) { m.userData.touch = () => dropKnife(o); touch.push(m); }
   }
 }
+// state: 0 on the strip, 1 falling, 2 tipping over, 3 on the floor, 4 in your hand
+function layKnife(o, x, z) { o.state = 3; o.g.rotation.set(0, 0, Math.PI / 2); o.g.position.set(x, .012, z); }
+layKnife(knives[2], 1.12, -6.55);                  // somebody left this one
+const nearStrip = p => p.x > STRIP.x - .14 && Math.abs(p.y - STRIP.y) < .26 && Math.abs(p.z - STRIP.z) < .45;
+const carried = () => { const a = you.arms.find(a => a.hold); return a ? a.hold : null; };
+function hangKnife() {                             // the magnet takes it back
+  const a = you.arms.find(a => a.hold), o = a.hold; a.hold = null; o.state = 0; o.g.rotation.set(0, 0, 0); o.g.position.set(STRIP.x - .016, 1.535, o.z);
+  knock('blade'); refreshShadows();
+}
+const kd = new THREE.Vector3(), ky = new THREE.Vector3(), kz = new THREE.Vector3();
+function gripKnife(a) {                            // it lies across the fingers and comes out on the thumb's side
+  const o = a.hold; kd.set(a.s, 0, 0).applyQuaternion(a.hand.quaternion); ky.copy(kd).negate(); kz.set(0, 1, 0).applyQuaternion(a.hand.quaternion);
+  m4.makeBasis(X.crossVectors(ky, kz), ky, kz); o.g.quaternion.setFromRotationMatrix(m4);
+  o.g.position.set(0, .088 * K, .027 * K).applyQuaternion(a.hand.quaternion).add(a.hand.position).addScaledVector(kd, .058);
+}
 function dropKnife(o) {
+  if (o.state === 3 && !carried()) { arms[reach.arm].hold = o; o.state = 4; knock('blade'); refreshShadows(); return; }
   if (o.state) { knock('blade'); return; }
   o.state = 1; o.vy = 0; o.vr = (Math.random() - .5) * 3; knock('blade');
 }
@@ -603,7 +681,7 @@ const chain = { mesh: null, links: [], t: 0 };
     g.fillText('Please do not adjust', w / 2, 228); g.fillText('the thermostat', w / 2, 252);
     g.font = 'italic 15px Arial, Helvetica, sans-serif'; g.fillText('(it confuses our penguins)', w / 2, 284);
   });
-  sign(.2, .29, .98, 1.4, zw + .006, 180, 260, (g, w, h) => {
+  logSheet = sign(.2, .29, 1.22, 1.42, zw + .006, 180, 260, (g, w, h) => {
     g.fillStyle = '#6a4a2c'; g.fillRect(0, 0, w, h); g.fillStyle = '#eeeade'; g.fillRect(12, 26, w - 24, h - 38);
     g.fillStyle = '#8a8d90'; g.fillRect(w / 2 - 34, 6, 68, 26);
     g.fillStyle = '#222'; g.font = 'bold 13px Arial, Helvetica, sans-serif'; g.fillText('TEMPERATURE LOG', 24, 52);
@@ -614,6 +692,38 @@ const chain = { mesh: null, links: [], t: 0 };
     for (let i = 0; i < 7; i++) for (const x of [26, 66, 108]) { g.beginPath(); let px = x, py = 64 + i * 15; g.moveTo(px, py); for (let k = 0; k < 5; k++) { px += rr(3, 7); g.lineTo(px, py + rr(-5, 2)); } g.stroke(); }
   });
 }
+
+function logRow(i, sd) {                            // one line in the log: time, temperature, initials
+  const g = logSheet.material.map.image.getContext('2d'); g.strokeStyle = 'rgba(20,20,60,.8)'; g.lineWidth = 1; seed = sd;
+  for (const x of [26, 66, 108]) { g.beginPath(); let px = x, py = 64 + i * 15; g.moveTo(px, py); for (let k = 0; k < 5; k++) { px += rr(3, 7); g.lineTo(px, py + rr(-5, 2)); } g.stroke(); }
+  logSheet.material.map.needsUpdate = true;
+}
+function writeLog() {
+  if (game.logged || game.state === 'arrive' || game.state === 'clockin') { knock('plastic'); return; }
+  game.logged = true; logRow(7, 88); for (let i = 0; i < 7; i++) later(() => burst(rnd2(3800, 5200), 4, .07, .05), i * 75);
+}
+const fillLog = () => { if (game.logged) for (let i = 8; i < 12; i++) logRow(i, 88); };   // same hand, every line to the bottom
+logSheet.userData.touch = writeLog; touch.push(logSheet);
+
+/* ---------- film that has come loose on three of the racks ---------- */
+const flaps = [];
+{
+  const mFlap = mFilm.clone(); mFlap.opacity = .9; mFlap.color = new THREE.Color(0xeaf2f5);
+  for (const [side, z] of [[-1, -4.7], [1, -9.1], [-1, -13.4]]) {
+    const m = add(new THREE.PlaneGeometry(.36, .62, 6, 12), mFlap, false, true); m.position.set(side * (RX - RD / 2 - .055), 1.55, z); m.rotation.y = -side * Math.PI / 2; m.renderOrder = 3;
+    const o = { m, open: 1, done: false, ph: z }; flaps.push(o); m.userData.touch = () => pressFlap(o); touch.push(m); shapeFlap(o, 0); m.geometry.computeBoundingSphere(); m.geometry.boundingSphere.radius += .1;
+  }
+}
+function shapeFlap(o, t) {
+  const p = o.m.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = i % 7 / 6 - .5, v = Math.floor(i / 7) / 12, w = o.open * (.72 + u * .5);
+    p.setXYZ(i, u * .36, -.62 * v + w * .2 * v * v, w * (.27 + Math.sin(t * 1.3 + o.ph + v * 3) * .012) * v ** 1.5);
+  }
+  p.needsUpdate = true; o.m.geometry.computeVertexNormals();
+}
+function pressFlap(o) { o.done = true; crinkle(); }
+function flapsTick(dt) { for (const o of flaps) if (!o.done || o.open > .001) { if (o.done) o.open *= Math.exp(-dt * 7); shapeFlap(o, T); } }
 
 /* ---------- the time clock by the door ---------- */
 const tclock = { msg: 'PLEASE PUNCH', msgT: 0, last: '', led: null, g: null, tex: null };
@@ -695,8 +805,10 @@ window.addEventListener('resize', resize); resize();
 /* ---------- the body: built like anyone's would be, standing in the level's own geometry ---------- */
 const EYE = 1.66, HIP = .93, ANK = .085, THIGH = .44, SHIN = .42, LEG = .855, R = .22;
 const V = () => new THREE.Vector3();
-const me = { x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, drop: 0, stairs: 0, fall: 0, fallT: 0, down: false };
-const input = { f: 0, s: 0, keys: {} };
+// The rules below work on whoever is being moved right now: these names point at that person's body, and be() switches them
+const person = o => ({ ...{ x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, dip: 0, drop: 0, stairs: 0, side: 0, next: -1, going: false, held: false, fall: 0, fallT: 0, down: false, bend: 0, bendTo: 0, pace: 1, zMax: ZE - .2 }, ...o });
+let me = person(), input = { f: 0, s: 0, keys: {} }, K = 1, who = null, bus = null;   // K is how tall they are next to the player
+const be = p => { ({ me, input, feet, torso, legs, arms, K, apronGeo, bus } = p); who = p; };
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), tO = V();
 let groundHit = null;
 function groundAt(x, z, y) {                       // the height of the real floor under a point, from the floor's own mesh
@@ -706,13 +818,27 @@ function groundAt(x, z, y) {                       // the height of the real flo
 }
 const DIRS = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.sin(i * Math.PI / 4), 0, Math.cos(i * Math.PI / 4)));
 function collide() {                               // the torso, hips and shins against the surfaces that are actually there
+  const walls = who === boss ? solid.filter(m => m !== exitDoor) : boss.on ? solid.concat(boss.hit) : solid;
   for (const hgt of [.45, .95, 1.4]) for (const d of DIRS) {
     ray.set(tO.set(me.x, me.y + hgt, me.z), d); ray.near = 0; ray.far = R;
-    const h = ray.intersectObjects(solid, false);
+    const h = ray.intersectObjects(walls, false);
     if (h.length) { const push = R - h[0].distance; me.x -= d.x * push; me.z -= d.z * push; }
   }
 }
+const stride = () => (.614 - Math.max(.334 * me.stairs, .3 * me.side)) * (1 + (me.pace - 1) * .7 * (1 - me.stairs));   // on the stairs, one step is one tread
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// the hips turn over the feet, and only as far as planted feet let them: past that, a foot has to step first
+function between(yaw) {                            // how far apart the feet are, side to side, for hips facing this way
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), at = f => f.swing && !f.fresh ? [f.p, f.to] : [f.p]; let g = 9;
+  for (const a of at(feet[0])) for (const b of at(feet[1])) g = Math.min(g, (b.x - a.x) * rx + (b.z - a.z) * rz);
+  return g;
+}
+function turnBody(turn) {
+  me.held = false;
+  for (let k = 0; k < 4; k++, turn /= 2) if (between(me.byaw + turn) >= Math.min(.1, between(me.byaw))) { me.byaw += turn; me.held = k > 0; return; }
+  me.held = true;
+}
 
 function move(dt) {
   let f = input.f, s = input.s;
@@ -722,23 +848,30 @@ function move(dt) {
   if (me.fall > 0 || game.state === 'end') { f = 0; s = 0; }
   const slope = Math.max(Math.abs(groundAt(me.x, me.z + .3, me.y) - groundAt(me.x, me.z - .3, me.y)), Math.abs(groundAt(me.x + .3, me.z, me.y) - groundAt(me.x - .3, me.z, me.y)));
   me.stairs += ((slope > .1 ? 1 : 0) - me.stairs) * (1 - Math.exp(-dt * 8));
-  const sp = 1.45 - .8 * me.stairs, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  // sideways is a sidestep: shorter and slower, one foot out and the other closing up to it
+  me.side += ((l > .1 ? Math.abs(s) / (Math.hypot(f, s) || 1) : 0) - me.side) * (1 - Math.exp(-dt * 10));
+  const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  let sp = me.pace * (1.45 - .8 * me.stairs) * (1 - .4 * me.side) * (1 - .5 * Math.min(1, Math.abs(wrap(me.yaw - me.byaw))));
+  // nobody outruns their own legs: wait for a foot that is still far from its hip
+  let far = 0; for (const q of feet) if (!q.swing) far = Math.max(far, flat(q, q.p));
+  sp *= 1 - THREE.MathUtils.clamp((far - .62) / .2, 0, 1);
   const tx = (-sy * f + cy * s) * sp, tz = (-cy * f - sy * s) * sp;
   const a = 1 - Math.exp(-dt * 9); me.vx += (tx - me.vx) * a; me.vz += (tz - me.vz) * a;
   const ox = me.x, oz = me.z;
   me.x += me.vx * dt; me.z += me.vz * dt; collide();
-  me.x = THREE.MathUtils.clamp(me.x, -HALF + .1, HALF - .1); me.z = THREE.MathUtils.clamp(me.z, Z1 + .2, ZE - .2);
+  me.x = THREE.MathUtils.clamp(me.x, -HALF + .1, HALF - .1); me.z = THREE.MathUtils.clamp(me.z, Z1 + .2, me.zMax);
   if (dt > 0) { const rvx = (me.x - ox) / dt, rvz = (me.z - oz) / dt; if (Math.hypot(rvx, rvz) < Math.hypot(me.vx, me.vz) - .05) { me.vx = rvx; me.vz = rvz; } }
-  me.byaw += wrap(me.yaw - me.byaw) * (1 - Math.exp(-dt * 7));
-  const v = Math.hypot(me.vx, me.vz), stepLen = .614 - .3 * me.stairs;
+  turnBody(wrap(me.yaw - me.byaw) * (1 - Math.exp(-dt * 7)));
+  const v = Math.hypot(me.vx, me.vz), stepLen = stride();
   me.bob += v * dt * Math.PI / stepLen;
   me.bobAmt += ((v > .15 ? Math.min(1, v / 1.2) : 0) - me.bobAmt) * (1 - Math.exp(-dt * 8));
 }
 
 /* the feet: each one is planted on the floor mesh where it lands, and stays there until it steps again */
-const feet = [-1, 1].map(s => ({ s, p: V(), from: V(), to: V(), raw: V(), t: 1, swing: false, lift: 0, yaw: 0, fresh: false, on: null }));
-const lead = V(), rawT = V(), ZERO = V();
-function footHome(f, out, ld) { out.set(me.x + Math.cos(me.byaw) * f.s * .1 + ld.x, 0, me.z - Math.sin(me.byaw) * f.s * .1 + ld.z); }
+const newFeet = () => [-1, 1].map(s => ({ s, p: V(), from: V(), to: V(), raw: V(), t: 1, swing: false, lift: 0, off: V(), t0: 0, yaw: 0, fresh: false, on: null }));
+let feet = newFeet(), torso, legs, arms, apronGeo;
+const was = V(), lead = V(), rawT = V(), ZERO = V();
+function footHome(f, out, ld) { out.set(me.x + Math.cos(me.byaw) * f.s * .1 * K + ld.x, 0, me.z - Math.sin(me.byaw) * f.s * .1 * K + ld.z); }
 function seat(f, dx, dz) {                         // find a spot where heel, ball and toe all sit on one flat piece of floor
   const p = f.to;
   for (const o of [0, .07, -.07, .13, -.13]) {
@@ -747,27 +880,58 @@ function seat(f, dx, dz) {                         // find a spot where heel, ba
   }
   p.y = groundAt(p.x, p.z, me.y); f.on = groundHit;
 }
+function apart(f) {                                 // a foot never lands across the other one: it stops beside it
+  const o = feet[f === feet[0] ? 1 : 0], q = o.swing ? o.to : o.p, rx = Math.cos(me.byaw), rz = -Math.sin(me.byaw);
+  const gap = ((rawT.x - q.x) * rx + (rawT.z - q.z) * rz) * f.s;
+  if (gap < .13) { rawT.x += rx * f.s * (.13 - gap); rawT.z += rz * f.s * (.13 - gap); }
+  // nor more than one stair above or below it
+  const v = Math.hypot(me.vx, me.vz) || 1;
+  for (let k = 0; k < 4 && Math.abs(groundAt(rawT.x, rawT.z, me.y) - q.y) > RISE * 1.5; k++) { rawT.x -= me.vx / v * .1; rawT.z -= me.vz / v * .1; }
+}
+// how far this foot is from the hip that carries it: across the floor, and in all
+const flat = (f, p) => Math.hypot(p.x - me.x - Math.cos(me.byaw) * f.s * .095 * K, p.z - me.z + Math.sin(me.byaw) * f.s * .095 * K);
+const span = (f, p) => Math.hypot(flat(f, p), me.y + HIP * K - me.drop - p.y - ANK * K);
 function startStep(f) { f.swing = true; f.t = 0; f.from.copy(f.p); f.fresh = true; }
 function gait(dt) {
-  const v = Math.hypot(me.vx, me.vz), walking = v > .12, stepLen = .614 - .3 * me.stairs, dur = walking ? stepLen / Math.max(v, .45) : .32;
+  const v = Math.hypot(me.vx, me.vz), walking = v > .12, stepLen = stride(), dur = walking ? stepLen / Math.max(v, .45) : .32;
   const fx = -Math.sin(me.byaw), fz = -Math.cos(me.byaw);
+  if (walking && !me.going) {                      // setting off: step at once, with the foot on the side you are heading
+    let h = Math.floor(me.bob / Math.PI) + 1; const r = me.vx * Math.cos(me.byaw) - me.vz * Math.sin(me.byaw);
+    if (Math.abs(r) > v * .5 && feet[h & 1].s * r < 0) h++;
+    me.bob = h * Math.PI + .001; me.half = h - 1;
+  }
+  me.going = walking;
   const half = Math.floor(me.bob / Math.PI);
-  if (half !== me.half) { me.half = half; if (walking) { const f = feet[half & 1], o = feet[1 - (half & 1)]; if (o.swing) o.t = Math.max(o.t, .8); if (!f.swing) startStep(f); } }
+  if (half !== me.half) { me.half = half; if (walking) me.next = half & 1; }
+  if (!walking) me.next = -1;
+  // one foot at a time: the next step waits for the other foot to come down, and that foot hurries
+  if (me.next >= 0 && !feet[0].swing && !feet[1].swing) { startStep(feet[me.next]); me.next = -1; }
   if (!feet[0].swing && !feet[1].swing) {
     let worst = null, wd = walking ? .52 : .15;
     for (const f of feet) { footHome(f, rawT, ZERO); const d = Math.hypot(rawT.x - f.p.x, rawT.z - f.p.z) + (walking ? 0 : Math.abs(wrap(me.byaw - f.yaw)) * .25); if (d > wd) { wd = d; worst = f; } }
+    // a leg about to run out of reach steps now, rather than letting its shoe drag
+    let far = LEG * K + .1; for (const f of feet) { const d = span(f, f.p); if (d > far) { far = d; worst = f; } }
+    if (me.held && !worst) {                       // the feet are what is stopping the turn: move the one furthest out of place
+      wd = -1; for (const f of feet) { footHome(f, rawT, ZERO); const d = Math.hypot(rawT.x - f.p.x, rawT.z - f.p.z); if (d > wd) { wd = d; worst = f; } }
+    }
     if (worst) startStep(worst);
   }
   for (const f of feet) if (f.swing) {
-    const rem = (1 - f.t) * dur, kk = Math.min(1, v / .5), ux = v > .01 ? me.vx / v : 0, uz = v > .01 ? me.vz / v : 0;
+    const o = feet[f === feet[0] ? 1 : 0], late = me.next >= 0 || (!o.swing && span(o, o.p) > LEG * K + .1) ? 1.8 : 1;   // the other leg is due, or at full stretch: get down sooner
+    const rem = (1 - f.t) * dur / late, kk = Math.min(1, v / .5), ux = v > .01 ? me.vx / v : 0, uz = v > .01 ? me.vz / v : 0;
     lead.set(me.vx * rem + ux * stepLen * .5 * kk, 0, me.vz * rem + uz * stepLen * .5 * kk);
-    footHome(f, rawT, lead);
-    if (f.fresh || Math.hypot(rawT.x - f.raw.x, rawT.z - f.raw.z) > .09) {
+    footHome(f, rawT, lead); apart(f);
+    let moved = false;
+    if (f.fresh || (f.t < .85 && Math.hypot(rawT.x - f.raw.x, rawT.z - f.raw.z) > .09)) {
+      if (f.fresh) f.off.set(0, 0, 0); else moved = true;
       f.fresh = false; f.raw.copy(rawT); f.to.copy(rawT); seat(f, fx, fz); f.lift = .05 + Math.abs(f.to.y - f.from.y) * .45;
     }
-    f.t = Math.min(1, f.t + dt / dur);
+    f.t = Math.min(1, f.t + dt / dur * late);
+    if (moved) { was.copy(f.p); f.t0 = Math.min(f.t, .9); }
     const e = f.t * f.t * (3 - 2 * f.t), dy = f.to.y - f.from.y, ey = dy > 0 ? 1 - (1 - f.t) ** 2.4 : f.t ** 2.4;   // rise early going up, come down late going down
     f.p.set(f.from.x + (f.to.x - f.from.x) * e, f.from.y + dy * ey + Math.sin(f.t * Math.PI) * f.lift, f.from.z + (f.to.z - f.from.z) * e);
+    if (moved) f.off.subVectors(was, f.p);           // a new landing spot bends the path from here on; the foot does not jump to it
+    f.p.addScaledVector(f.off, Math.max(0, 1 - f.t) / (1 - f.t0));
     f.yaw += wrap(me.byaw - f.yaw) * Math.min(1, dt / dur * 3);
     if (f.t >= 1) { f.swing = false; f.p.copy(f.to); landed(f, walking); }
   }
@@ -777,22 +941,31 @@ function heights(dt) {                             // the hips ride between the 
   me.y += ((h(feet[0]) + h(feet[1])) / 2 - me.y) * (1 - Math.exp(-dt * 12));
   me.drop = Math.abs(Math.cos(me.bob)) * .034 * me.bobAmt * (1 - .5 * me.stairs);
   let need = 0;
-  for (const f of feet) if (!f.swing) {
-    const hx = me.x + Math.cos(me.byaw) * f.s * .095, hz = me.z - Math.sin(me.byaw) * f.s * .095;
-    need = Math.max(need, Math.hypot(f.p.x - hx, me.y + HIP - me.drop - f.p.y - ANK, f.p.z - hz) - LEG - .07);
+  for (const f of feet) {
+    const w = f.swing ? Math.max(0, f.t * 2 - 1) : 1;   // a foot coming down starts to count before it lands
+    const up = me.y + HIP * K - me.drop - f.p.y - ANK * K, out = Math.min(LEG * K - .055, flat(f, f.p));
+    need = Math.max(need, (up - .07 - Math.sqrt(LEG * LEG * K * K - out * out)) * w);
   }
-  me.sink += (Math.max(0, need) - me.sink) * (1 - Math.exp(-dt * 14));
+  me.sink += (need - me.sink) * (1 - Math.exp(-dt * 14)); me.sink = Math.max(me.sink, need);   // down as soon as a leg needs it, up slowly
 }
 
 function pose(t, dt) {
   const b = me.bobAmt, ph = me.bob;
-  let y = me.y + EYE - me.sink - me.drop + Math.sin(t * .9) * .003;
+  me.dip += (me.sink - me.dip) * (1 - Math.exp(-dt * 10));   // the eyes ride down with the hips, a little softer
+  me.bend += (me.bendTo - me.bend) * (1 - Math.exp(-dt * 6));
+  let y = me.y + EYE - me.dip - me.drop - me.bend * .46 - .7 * (1 - Math.cos(me.bend * 1.1)) + Math.sin(t * .9) * .003;
   // the eyes sit on a neck: looking down swings them forward and a little lower, out over the chest
   const th = THREE.MathUtils.clamp(-me.pitch, -.5, 1.35), fo = .1 * Math.cos(th) + .16 * Math.sin(th);
   const sway = Math.sin(ph) * .022 * b;
   let roll = Math.sin(ph) * .0075 * b, pitch = me.pitch + Math.abs(Math.sin(ph)) * .006 * b, yaw = me.yaw;
   let x = me.x + Math.cos(me.yaw) * sway - Math.sin(me.yaw) * fo, z = me.z - Math.sin(me.yaw) * sway - Math.cos(me.yaw) * fo;
   y += .16 * Math.cos(th) - .1 * Math.sin(th) - .16;
+  if (me.bend > .02) {                             // bending down carries the head out over the feet, as far as the wall allows
+    const sy = Math.sin(me.byaw), cy = Math.cos(me.byaw); let o = .7 * Math.sin(me.bend * 1.1);
+    ray.set(tO.set(x, y, z), _d.set(-sy, 0, -cy)); ray.near = 0; ray.far = o + .15;
+    const h = ray.intersectObjects(solid, false); if (h.length) o = Math.max(0, h[0].distance - .15);
+    x -= sy * o; z -= cy * o;
+  }
   if (me.fall > 0) {
     me.fallT += dt; const T = me.fallT;
     // knees go, the body drops and tips over, the head meets the floor and bounces once
@@ -807,22 +980,46 @@ function pose(t, dt) {
   } else if (game.state !== 'end') postMat.uniforms.dim.value += (1 - postMat.uniforms.dim.value) * .08;
   camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, roll);
 }
-function startFall() { me.fall = 1; me.fallT = 0; me.down = false; fallBtn.style.display = 'block'; }
+function startFall() { const a = you.arms.find(a => a.hold); if (a) { const o = a.hold; a.hold = null; layKnife(o, THREE.MathUtils.clamp(a.hand.position.x, -.8, 1.2), Math.min(a.hand.position.z, Z0 - .3)); clatter(1); }
+  me.fall = 1; me.fallT = 0; me.down = false; fallBtn.style.display = 'block'; }
 
 /* the parts of the body. Every person in the game is meant to be made from this same set. */
 function bp(geo, mat, parent = scene) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; parent.add(m); return m; }
-const limb = (rt, rb, mat) => bp(new THREE.CylinderGeometry(rt, rb, 1, 12, 1, true), mat);
-const torso = new THREE.Group(); torso.rotation.order = 'YXZ'; scene.add(torso);   // its origin is the pelvis
-{
+const limb = (rt, rb, mat, into) => bp(new THREE.CylinderGeometry(rt, rb, 1, 14, 1, true), mat, into);
+function makeTorso(into, mShirt, mPants, face) {   // its origin is the pelvis
+  const torso = new THREE.Group(); torso.rotation.order = 'YXZ'; into.add(torso);
   const chest = bp(new THREE.CapsuleGeometry(.15, .3, 6, 16), mShirt, torso); chest.scale.set(1.25, 1, .8); chest.position.y = 1.17 - HIP;
   const pel = bp(new THREE.SphereGeometry(.16, 14, 10), mPants, torso); pel.scale.set(1.15, .8, .85);
-  for (const s of [-1, 1]) bp(new THREE.SphereGeometry(.07, 10, 8), mShirt, torso).position.set(s * .2, 1.4 - HIP, 0);
+  for (const s of [-1, 1]) { const b = bp(new THREE.SphereGeometry(.07, 10, 8), mShirt, torso); b.position.set(s * .2, 1.4 - HIP, 0); b.visible = !face; }
+  if (face) torso.add(face);
   const head = bp(new THREE.SphereGeometry(.105, 12, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), torso);   // no head in the way of the view; it still casts its shadow
-  head.position.set(0, 1.61 - HIP, -.02); head.receiveShadow = false;
+  head.position.set(0, 1.61 - HIP, -.02); head.visible = !face;
   const yoke = bp(new THREE.CapsuleGeometry(.072, .3, 4, 12), mShirt, torso); yoke.rotation.z = Math.PI / 2; yoke.position.set(0, 1.4 - HIP, .005);
+  if (face) {                                      // someone you see from the front gets a shirt with shoulders, a collar and buttons
+    chest.visible = yoke.visible = false;
+    const w = mShirt.clone(); w.vertexColors = true;
+    bp(sculpt((x0, y, z) => {
+      const x = Math.abs(x0), q = z / .74;
+      let d = dRod(x / 1.1, y, q, [0, .04, 0], [0, .34, 0], .146, .152) * .8;
+      d = sm(d, dRod(x, y, z, [.04, .455, .004], [.182, .465, .004], .066, .058), .07);
+      d = sm(d, dRod(x, y, z, [0, .53, .012], [.15, .495, .008], .046, .03), .05);
+      d = sm(d, dRod(x, y, z, [.19, .46, 0], [.235, .36, 0], .058, .056), .03);
+      if (z < 0 && y < .53) d -= .0022 * Math.max(0, 1 - Math.max(0, x - .013) / .004);      // the placket
+      d += (fbm(x0 * 9 + 3, y * 7, 2) - .4) * .007;                                          // creases
+      return Math.max(d, -.012 - y);
+    }, [-.31, -.03, -.17], [.31, .62, .17], .0085, (x, y, z, c) => {
+      const v = z < 0 && Math.abs(x) < .009 && y > .06 && Math.abs(((y - .02) / .082) % 1 - .5) < .07 ? .35 : y < .016 ? .12 : 1; c[0] = c[1] = c[2] = v;   // buttons, belt
+    }), w, torso);
+    const cg = new THREE.CylinderGeometry(.064, .074, .042, 28, 1, true, Math.PI + .16, Math.PI * 2 - .32), cp = cg.attributes.position;   // open at the throat
+    for (let i = 0; i < cp.count; i++) cp.setY(i, cp.getY(i) + cp.getZ(i) * .3);
+    const cm = mShirt.clone(); cm.side = THREE.DoubleSide; cg.computeVertexNormals(); bp(cg, cm, torso).position.set(0, .572, .012);
+  }
+  torso.userData.hit = [chest, pel]; return torso;
 }
+torso = makeTorso(scene, mShirt, mPants);
 // the apron: a sheet that lies on the chest and hangs in front of the legs, and is pushed out by the thighs when they come forward
-const AU = 15, AV = 13, apronGeo = new THREE.PlaneGeometry(1, 1, AU - 1, AV - 1), apronRest = new Float32Array(AU * AV * 3);
+const AU = 25, AV = 25, apronRest = new Float32Array(AU * AV * 3);
+apronGeo = new THREE.PlaneGeometry(1, 1, AU - 1, AV - 1);
 {
   const pos = apronGeo.attributes.position;
   for (let j = 0; j < AV; j++) for (let i = 0; i < AU; i++) {
@@ -836,16 +1033,165 @@ const AU = 15, AV = 13, apronGeo = new THREE.PlaneGeometry(1, 1, AU - 1, AV - 1)
   apronGeo.computeVertexNormals();
 }
 const apron = bp(apronGeo, mApron, torso);
-const shoeGeo = merge([bx(.1, .032, .285, 0, .016, -.045), bx(.094, .075, .16, 0, .068, .01), bx(.094, .052, .13, 0, .056, -.125), bx(.088, .03, .06, 0, .1, -.06, -.5)]);
-function handGeo(s) {                              // +y runs to the fingertips, +z is the palm's face
-  const p = [bx(.082, .095, .026, 0, .05, 0)], len = [.066, .078, .08, .07];
-  for (let i = 0; i < 4; i++) { const k = s > 0 ? i : 3 - i; p.push(bx(.0175, len[k], .02, -.0315 + i * .021, .095 + len[k] / 2, .005, .16)); }
-  p.push(bx(.022, .062, .022, s * .05, .05, .012, .2, 0, -s * .55));
-  return merge(p);
+// a kitchen shoe: toe toward -z, a rubber sole with a welt, a rounded upper, laces
+const shoeGeo = sculpt((x, y, z) => {
+  const foot = (z < -.05 ? .046 : .038 + .008 * Math.min(1, Math.max(0, (.06 - z) / .11))), u = Math.min(.055, Math.max(-.142, z)), ring = Math.hypot(x, z - u) - foot;
+  let d = sm(dRod(x, y, z, [0, .06, .05], [0, .094, .042], .041, .042), dRod(x, y, z, [0, .058, .035], [0, .04, -.09], .044, .037), .03);
+  d = sm(d, dEgg(x, y, z, 0, .032, -.128, .044, .031, .056), .025);
+  d = Math.max(d, .016 - y, y - .118);
+  for (let i = 0; i < 4; i++) { const lz = -.012 - i * .021, ly = .098 - i * .0068; d = sm(d, dRod(x, y, z, [-.021, ly - .004, lz + .003], [.021, ly - .004, lz - .003], .0032, .0032), .003); }
+  const q = Math.max(ring - .001, Math.abs(y - .011) - .008);
+  return Math.min(d, Math.max(ring, y - .021, .0015 - y) - .0015, q);
+}, [-.056, -.006, -.2], [.056, .126, .106], .004, (x, y, z, c) => { const v = y < .021 ? 2.1 : y > .112 ? .4 : 1; c[0] = c[1] = c[2] = v; });
+// a right hand: +y runs to the fingertips, +z is the palm's face, the thumb is at +x. curl closes the fingers.
+function handGeo(curl) {
+  const rods = [], tips = [], L = [.074, .082, .076, .06], q = [.0092, .0094, .0088, .0078];
+  for (let i = 0; i < 4; i++) {
+    const x = .0315 - i * .021, fan = (1.5 - i) * .045 * (1 - curl); let p = [x, .092 - Math.abs(i - 1.2) * .003, 0], a = .1 + curl * 1.25; const seg = [];
+    [.46, .3, .24].forEach((k, j) => { const l = L[i] * k, n = [p[0] + Math.sin(fan) * l, p[1] + Math.cos(a) * l, p[2] + Math.sin(a) * l]; seg.push([p, n, q[i] * (1 - j * .1), q[i] * (.92 - j * .1)]); p = n; a += .12 + curl * 1.2; });
+    rods.push(seg); tips.push([p, a]);
+  }
+  const t0 = [.022, .022, .008], t1 = [.046 - curl * .006, .052, .016 + curl * .014], t2 = [.056 - curl * .022, .082 - curl * .008, .02 + curl * .026], t3 = [.058 - curl * .042, .103 - curl * .012, .021 + curl * .03];
+  return sculpt((x, y, z) => {
+    let d = dRod(x, y, z / .72, [0, -.02, 0], [0, .02, 0], .027, .029) * .8;
+    const bx = Math.abs(x) - .031 - y * .05, by = Math.abs(y - .052) - .034, bz = Math.abs(z) - .0025;
+    d = sm(d, Math.hypot(Math.max(bx, 0), Math.max(by, 0), Math.max(bz, 0)) + Math.min(Math.max(bx, by, bz), 0) - .0105, .02);
+    d = sm(d, dEgg(x, y, z, .022, .04, .009, .016, .027, .011), .014);        // the ball of the thumb
+    d = sm(d, dEgg(x, y, z, -.026, .038, .008, .011, .028, .008), .012);      // the heel of the hand
+    d = sm(d, dRod(x, y, z, t0, t1, .0145, .0122), .014);
+    let g = Math.min(dRod(x, y, z, t1, t2, .0118, .0104), dRod(x, y, z, t2, t3, .0104, .0088));
+    d = sm(d, g, .006); g = 9;
+    for (const f of rods) { let e = 9; for (const r of f) e = Math.min(e, dRod(x, y, z, r[0], r[1], r[2], r[3])); g = Math.min(g, e); }
+    return sm(d, g, .007);
+  }, [-.062, -.045, -.022], [.076, .192, .1], .0031, (x, y, z, c) => {
+    c[0] = c[1] = c[2] = 1;
+    if (z > .006 + y * .02 && !curl) { c[0] = 1.45; c[1] = 1.4; c[2] = 1.35; }          // palms are paler
+    for (const [p, a] of tips) {
+      const k = Math.hypot(x - p[0], y - p[1] + Math.cos(a) * .004, z - p[2] + Math.sin(a) * .004), out = (z - p[2]) * Math.cos(a) - (y - p[1]) * Math.sin(a);
+      if (k < .0105 && out < -.0045) { c[0] = 1.9; c[1] = 1.75; c[2] = 1.7; }             // nails
+    }
+    for (const f of rods) { const j = f[0][1]; if (Math.hypot(x - j[0], y - j[1], z - j[2]) < .011 && z < j[2]) { c[0] = c[1] = c[2] = .8; } }   // creases over the knuckles
+  });
 }
-const legs = feet.map(() => ({ thigh: limb(.086, .063, mPants), shin: limb(.06, .046, mPants), knee: bp(new THREE.SphereGeometry(.064, 10, 8), mPants), shoe: bp(shoeGeo, mShoe) }));
-for (const L of legs) L.shoe.rotation.order = 'YXZ';
-const arms = [-1, 1].map(s => ({ s, upper: limb(.056, .046, mShirt), fore: limb(.044, .034, mSkin), elbow: bp(new THREE.SphereGeometry(.046, 10, 8), mShirt), hand: bp(handGeo(s), mSkin), wl: new THREE.Vector3(s * .25, -.075, 0), Y: V(), Z: V() }));
+const openR = handGeo(0), fistR = handGeo(1), HANDS = { 1: { open: openR, fist: fistR }, [-1]: { open: mirrorX(openR), fist: mirrorX(fistR) } };
+const makeLegs = (into, mPants) => [0, 1].map(() => ({ thigh: limb(.086, .063, mPants, into), shin: limb(.06, .046, mPants, into), knee: bp(new THREE.SphereGeometry(.064, 10, 8), mPants, into), shoe: bp(shoeGeo, mShoe, into) }));
+const makeArms = (into, mShirt, mSkin, mHand) => [-1, 1].map(s => ({ s, upper: limb(.056, .046, mShirt, into), fore: limb(.044, .032, mSkin, into), elbow: bp(new THREE.SphereGeometry(.046, 10, 8), mShirt, into), hand: bp(HANDS[s].open, mHand, into), wl: new THREE.Vector3(s * .25, -.075, 0), Y: V(), Z: V(), hold: null }));
+legs = makeLegs(scene, mPants); arms = makeArms(scene, mShirt, mSkin, mHand);
+const you = { me, input, feet, torso, legs, arms, K, apronGeo, bus: null }; who = you;
+
+/* the first other person: a head taller, in a hurry, and made by the same functions as you */
+function makeFace(tone) {
+  const hairline = (y, z) => y + .72 * z - .156;
+  const geo = sculpt((x0, y, z) => {
+    const x = Math.abs(x0);
+    let d = dEgg(x, y, z, 0, .15, .012, .076, .093, .094);
+    d = sm(d, dEgg(x, y, z, 0, .08, -.028, .054, .05, .056), .04);              // jaw
+    d = sm(d, dBall(x, y, z, 0, .051, -.066, .017), .025);                       // chin
+    d = sm(d, dBall(x, y, z, .044, .122, -.054, .021), .025);                    // cheekbones
+    d = sm(d, dRod(x, y, z, [.008, .163, -.079], [.042, .165, -.064], .01, .009), .014);   // brow
+    d = -sm(-d, dBall(x, y, z, .031, .1455, -.093, .0135), .014);                // eye sockets
+    d = sm(d, dRod(x, y, z, [0, .156, -.081], [0, .118, -.103], .0065, .0105), .012);      // nose
+    d = sm(d, dBall(x, y, z, .0115, .1135, -.091, .0072), .008);
+    const lid = Math.max(dBall(x, y, z, .031, .1455, -.0765, .0148), .0034 - Math.abs(y - .1448));   // eyelids
+    d = sm(d, lid, .004);
+    d = sm(d, dRod(x, y, z, [0, .0885, -.085], [.02, .086, -.077], .0052, .003), .006);    // lips
+    d = sm(d, dRod(x, y, z, [0, .0785, -.083], [.017, .081, -.076], .006, .003), .006);
+    d = -sm(-d, dRod(x, y, z, [0, .0838, -.0925], [.023, .0838, -.0835], .0016, .001), .004);
+    d = sm(d, dEgg(x, y, z, .078, .134, .012, .0085, .031, .019), .012);         // ears
+    d = sm(d, dRod(x, y, z, [0, -.06, .018], [0, .07, .012], .056, .05), .03);   // neck
+    const h = hairline(y, z); return h > 0 && !(x > .07 && y < .165) ? d - Math.min(.007, h * .3) : d;
+  }, [-.096, -.06, -.122], [.096, .262, .122], .0038, (x, y, z, c) => {
+    const ax = Math.abs(x); c[0] = c[1] = c[2] = 1;
+    if (hairline(y, z) > 0 && !(ax > .078 && y < .165)) { c[0] = .1; c[1] = .1; c[2] = .11; }
+    else if (z < -.055 && ax > .012 && ax < .05 && Math.abs(y - .1685 + ax * .03) < .0042) { c[0] = .16; c[1] = .13; c[2] = .12; }   // eyebrows
+    else if (z < -.07 && ax < .024 && Math.abs(y - .0838) < .0016) { c[0] = .25; c[1] = .14; c[2] = .12; }
+    else if (z < -.07 && ax < .023 && Math.abs(y - .083) < .0095) { c[0] = .95; c[1] = .72; c[2] = .7; }
+    else if (y < .112 && y > .035 && z < .02) { c[0] = c[1] = c[2] = .86; }        // a shave from this morning
+  });
+  const head = new THREE.Group(); head.rotation.order = 'YXZ'; head.position.set(0, 1.475 - HIP, 0);
+  bp(geo, new THREE.MeshStandardMaterial({ vertexColors: true, color: tone, roughness: .58, envMapIntensity: .3 }), head);
+  const eg = new THREE.SphereGeometry(.0128, 24, 20); eg.rotateX(-Math.PI / 2); const ec = [], ep = eg.attributes.position;
+  for (let i = 0; i < ep.count; i++) { const a = Math.acos(THREE.MathUtils.clamp(-ep.getZ(i) / .0128, -1, 1)); ec.push(...(a < .2 ? [.01, .01, .01] : a < .5 ? [.12, .07, .04] : [.78, .75, .7])); }
+  eg.setAttribute('color', new THREE.Float32BufferAttribute(ec, 3)); const em = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, envMapIntensity: .9 });
+  head.userData.eyes = [-1, 1].map(s => { const e = bp(eg, em, head); e.rotation.order = 'YXZ'; e.position.set(s * .031, .1455, -.0765); return e; });
+  return head;
+}
+const boss = { on: false, mode: '', t: 0, tt: 0, wait: 0, hailed: false, at: [32, 92], input: { f: 0, s: 0, keys: {} }, K: 1.11, apronGeo: null, bus: null, group: new THREE.Group() };
+{
+  const tone = 0x9c6e50, shirt = new THREE.MeshStandardMaterial({ color: 0x59616a, roughness: .88, envMapIntensity: .25 }), slacks = new THREE.MeshStandardMaterial({ color: 0x1b1e25, roughness: .9, envMapIntensity: .2 });
+  scene.add(boss.group); boss.group.visible = false; boss.head = makeFace(tone);
+  boss.torso = makeTorso(boss.group, shirt, slacks, boss.head); boss.legs = makeLegs(boss.group, slacks);
+  boss.arms = makeArms(boss.group, shirt, new THREE.MeshStandardMaterial({ color: tone, roughness: .6, envMapIntensity: .3 }), new THREE.MeshStandardMaterial({ vertexColors: true, color: tone, roughness: .6, envMapIntensity: .3 }));
+  boss.me = person({ pace: 1.45, zMax: ZE + 1.4 }); boss.feet = newFeet();
+  boss.hit = [...boss.torso.userData.hit, ...boss.legs.map(L => L.thigh)]; for (const m of boss.hit) m.userData.snd = 'cloth';
+  seed = 11; boss.knives = [0, 1].map(() => { const k = makeKnife(.31, .045); k.g.visible = false; boss.group.add(k.g); return k; });
+}
+function stand(x, z, yaw) {                        // put whoever this is somewhere, both feet down
+  me.x = x; me.z = z; me.yaw = me.byaw = yaw; me.y = groundAt(x, z, z > ZT ? TOP : z > ZS ? (z - ZS) / RUN * RISE : 0); me.vx = me.vz = 0;
+  feet.forEach(f => { footHome(f, f.p, ZERO); f.p.y = groundAt(f.p.x, f.p.z, me.y); f.swing = false; f.yaw = yaw; });
+}
+function bossEnter() {
+  be(boss); stand(.1, ZE + 1.3, 0); be(you);
+  boss.on = boss.group.visible = true; boss.mode = 'door'; boss.t = boss.tt = boss.wait = 0; boss.hailed = false; door.to = 1;
+  boss.arms.forEach((a, i) => { const k = boss.knives[i]; k.g.visible = game.visits > 0; a.hold = game.visits > 0 ? k : null; });
+  if (ac && !boss.bus) { boss.vol = ac.createGain(); boss.pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); boss.vol.connect(boss.pan).connect(master); boss.bus = boss.vol; }
+  bus = boss.bus; bossEars(); knock('steel'); bus = null; pulse();
+}
+function bossEars() {                              // how far off he is, and which side
+  if (!boss.bus) return; const dx = boss.me.x - me.x, dz = boss.me.z - me.z, d = Math.hypot(dx, dz) || 1;
+  boss.vol.gain.value = 1.5 / (1 + d * .22); if (boss.pan.pan) boss.pan.pan.value = THREE.MathUtils.clamp((dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d, -1, 1) * .8;
+}
+const gz = V();
+function bossTick(dt) {
+  const B = boss;
+  if (!B.on) {
+    if (started && game.state === 'shift' && game.visits < B.at.length && game.shiftT > B.at[game.visits] && game.shiftT < 118 && me.fall === 0 && me.z < ZT - .3) bossEnter(); else return;
+  }
+  B.t += dt; bossEars(); const px = me.x, pz = me.z; be(B);
+  const dx = px - me.x, dz = pz - me.z, dist = Math.hypot(dx, dz); let ax = 0, az = me.z, go = 0;
+  if (B.mode === 'door') { if (door.open > .8) B.mode = 'in'; }
+  else if (B.mode === 'in') {
+    if (dist < 5.5 && !B.hailed) { B.hailed = true; say('Hey.', 'ei'); }
+    if (dist > 2.4) { az = me.z + Math.sign(dz) * .9; } else { ax = px; az = pz; }
+    go = THREE.MathUtils.clamp((dist - 1.1) / .8, .35, 1);
+    if (dist < 1.35) { B.mode = 'talk'; B.tt = 0; } else if (B.t > 32) B.mode = 'out';
+  }
+  if (B.mode === 'talk') {                         // he looks at you, says the one thing, and does not wait for an answer
+    ax = px; az = pz; go = 0; const t0 = B.tt; B.tt += dt;
+    if (t0 < .9 && B.tt >= .9) { const n = tasksLeft()[0]; if (n) say(n.line, n.vowels); }
+    if (B.tt > 3.1) B.mode = 'out'; else if (dist > 2.6) B.mode = 'in';
+  } else if (B.mode === 'out') {
+    az = me.z + .9; go = 1;
+    if (me.z > ZE + 1.15) { B.on = B.group.visible = false; door.to = 0; game.visits++; refreshShadows(); }
+  }
+  if (go && Math.abs(az - me.z) > .5 && B.mode !== 'talk') {
+    // you are in the way: take the side with more room, and if there is none, wait
+    const ahead = dz * (az - me.z) > 0, lim = me.z > ZT - .2 ? .14 : Math.abs(me.z - Z0) < .7 ? .56 : .7;
+    if (B.mode === 'out' && ahead && Math.abs(dz) < 2.8 && Math.abs(px) < .7) ax = px > 0 ? px - .72 : px + .72;
+    ax = THREE.MathUtils.clamp(ax, -lim, lim);
+    if (B.mode === 'out' && ahead && dist < .85 && Math.abs(dx) < .46) { go = 0; B.wait += dt; if (B.wait > .5) { B.wait = -3.5; say('Excuse me.', 'euiu'); } }
+  }
+  const want = Math.atan2(me.x - ax, me.z - az); if (B.mode !== 'door') me.yaw += wrap(want - me.yaw) * (1 - Math.exp(-dt * 7));
+  input.f = Math.abs(wrap(want - me.byaw)) < 1 ? go : 0;
+  move(dt); gait(dt); heights(dt); me.dip = me.sink; embody(dt);
+  // the head turns before the rest of him does, and the eyes before the head
+  const H = B.head; H.getWorldPosition(gz); gz.y += .16; gz.subVectors(camera.position, gz).applyQuaternion(torso.quaternion.clone().invert());
+  let hy = Math.atan2(-gz.x, -gz.z), hp = Math.atan2(gz.y, Math.hypot(gz.x, gz.z)); if (dist > 7 || Math.abs(hy) > 1.9 || B.mode === 'out' && dist > 2.2) hy = hp = 0;
+  const e = 1 - Math.exp(-dt * 6); H.rotation.y += (THREE.MathUtils.clamp(hy, -1.1, 1.1) - H.rotation.y) * e; H.rotation.x += (THREE.MathUtils.clamp(hp, -.5, .4) - H.rotation.x) * e;
+  for (const y of H.userData.eyes) y.rotation.set(THREE.MathUtils.clamp(hp - H.rotation.x, -.3, .3), THREE.MathUtils.clamp(hy - H.rotation.y, -.5, .5), 0);
+  B.group.updateMatrixWorld(true);
+  let cut = false;                                 // the long knives point outward, and the points are real
+  for (const a of arms) if (a.hold) { gz.set(0, -a.hold.L, 0).applyMatrix4(a.hold.g.matrixWorld); if (Math.hypot(gz.x - px, gz.z - pz) < .17 && Math.abs(gz.y - you.me.y - .95) < .5) cut = true; }
+  be(you);
+  if (cut && me.fall === 0) { knock('blade'); startFall(); B.mode = 'out'; }
+  if (B.on) { let n = null; for (const f of fixtures) if (!n || Math.abs(f.z - B.me.z) < Math.abs(n.z - B.me.z)) n = f; n.light.shadow.needsUpdate = true; }
+}
+function doorTick(dt) {
+  if (door.open === door.to) return;
+  door.open = door.to > door.open ? Math.min(1, door.open + dt * 1.9) : Math.max(0, door.open - dt * .9);
+  door.g.rotation.y = -1.72 * door.open * door.open * (3 - 2 * door.open); door.g.updateMatrixWorld(true);
+  if (door.open === 0) { bus = boss.bus; bossEars(); knock('steel'); bus = null; }
+}
 
 const _d = V(), _p = V();
 function ik2(A, T, la, lb, pole, mid, end) {       // two bones from A reaching for T, bending toward the pole
@@ -854,31 +1200,61 @@ function ik2(A, T, la, lb, pole, mid, end) {       // two bones from A reaching 
   _p.copy(pole).addScaledVector(_d, -pole.dot(_d)); if (_p.lengthSq() < 1e-6) _p.set(0, 0, 1); _p.normalize();
   mid.copy(A).addScaledVector(_d, x).addScaledVector(_p, h); end.copy(A).addScaledVector(_d, L);
 }
-function seg(m, a, b) { _d.subVectors(a, b); const l = _d.length() || 1e-4; m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, _d.divideScalar(l)); m.scale.set(1, l, 1); }
+function seg(m, a, b) { _d.subVectors(a, b); const l = _d.length() || 1e-4; m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, _d.divideScalar(l)); m.scale.set(K, l, K); }
 
 /* a hand put on something: it goes to the point on the surface that the eye picked, and only what the hand actually reaches is touched */
-const reach = { on: false, arm: 1, p: V(), n: V(), obj: null, t: 0, fired: false, can: false };
+const reach = { low: false, on: false, arm: 1, p: V(), n: V(), obj: null, t: 0, fired: false, can: false };
 const v2 = new THREE.Vector2(), nm = new THREE.Matrix3();
 function reachAt(nx, ny) {
   if (reach.on || me.fall > 0 || !started || game.state === 'end') return;
   camera.updateMatrixWorld(); ray.setFromCamera(v2.set(nx, ny), camera); ray.near = 0; ray.far = 3.5;
-  const h = ray.intersectObjects(touch, false);
+  const h = ray.intersectObjects(boss.on ? touch.concat(boss.hit) : touch, false);
   if (h.length) {
     reach.p.copy(h[0].point); reach.obj = h[0].object;
     if (h[0].face && !h[0].object.isInstancedMesh) { reach.n.copy(h[0].face.normal).applyMatrix3(nm.getNormalMatrix(h[0].object.matrixWorld)).normalize(); if (reach.n.dot(ray.ray.direction) > 0) reach.n.negate(); }
     else reach.n.copy(ray.ray.direction).negate();
   } else { reach.p.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 1.2); reach.n.copy(ray.ray.direction).negate(); reach.obj = null; }
+  if (ground.includes(reach.obj)) for (const o of knives) if (o.state === 3 && _d.copy(o.g.position).setX(o.g.position.x - .058).distanceTo(reach.p) < .24) { reach.obj = o.handle; reach.p.copy(_d); }   // a hand going down beside a knife goes to its handle
   _p.copy(reach.p); torso.worldToLocal(_p); reach.arm = _p.x >= 0 ? 1 : 0;
+  if (arms[reach.arm].hold !== (nearStrip(reach.p) && carried() ? carried() : null)) reach.arm = 1 - reach.arm;   // the hand with the knife in it is busy, unless this is where the knife goes
+  reach.low = reach.p.y - me.y < .7;
   _d.set(arms[reach.arm].s * .2, .48, 0).applyMatrix4(torso.matrixWorld);
-  reach.can = !!reach.obj && _d.distanceTo(reach.p) < .72;
+  reach.can = !!reach.obj && (reach.low ? Math.hypot(reach.p.x - me.x, reach.p.z - me.z) < .8 : _d.distanceTo(reach.p) < .72);
   reach.on = true; reach.t = 0; reach.fired = false;
 }
-function contact() { const o = reach.obj; if (!o) return; if (o.userData.touch) o.userData.touch(reach); else knock(o.userData.snd); }
+function contact() { const o = reach.obj; if (!o) return; if (carried() && nearStrip(reach.p)) hangKnife(); else if (o.userData.touch) o.userData.touch(reach); else knock(o.userData.snd); }
 
+function frontOf(a, b, ra, rb, x, y) {             // the foremost z of a rounded limb from a to b, seen at x, y
+  let z = 9;
+  for (let k = 0; k <= 24; k++) {
+    const u = k / 24, r = ra + (rb - ra) * u, dx = x - a.x - (b.x - a.x) * u, dy = y - a.y - (b.y - a.y) * u, h = r * r - dx * dx - dy * dy;
+    if (h > 0) z = Math.min(z, a.z + (b.z - a.z) * u - Math.sqrt(h));
+  }
+  return z;
+}
+function hangApron() {
+  const ap = apronGeo.attributes.position;
+  for (let i = 0; i < AU; i++) for (let j = 0, hang = 9; j < AV; j++) {
+    const n = j * AU + i, x = apronRest[n * 3], y = apronRest[n * 3 + 1]; let z = apronRest[n * 3 + 2];
+    if (y < .42) {
+      for (const L of legs) z = Math.min(z, frontOf(L.hl, L.kl, .1, .086, x, y), frontOf(L.kl, L.al, .086, .07, x, y));
+      z = Math.max(-.62, Math.min(z, hang + .008)); hang = z;   // below whatever pushes it out, the cloth hangs straight down
+    }
+    ap.setZ(n, z);
+  }
+  // cloth folds only so steeply: what a leg pushes out pulls the cloth around it along
+  const drape = (n, m, d) => { const z = ap.getZ(m) + d; if (z < ap.getZ(n)) ap.setZ(n, z); };
+  for (let j = AV - 2; j >= 0; j--) for (let i = 0; i < AU; i++) drape(j * AU + i, (j + 1) * AU + i, .045);
+  for (let j = 0; j < AV; j++) {
+    for (let i = 1; i < AU; i++) drape(j * AU + i, j * AU + i - 1, .022);
+    for (let i = AU - 2; i >= 0; i--) drape(j * AU + i, j * AU + i + 1, .022);
+  }
+  ap.needsUpdate = true; apronGeo.computeVertexNormals();
+}
 const hip = V(), ank = V(), knee = V(), end = V(), pole = V(), sh = V(), wt = V(), el = V(), X = V(), tl = V(), hl = V(), kl = V(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), inv = new THREE.Matrix4();
 function embody(dt) {
   const rx = Math.cos(me.byaw), rz = -Math.sin(me.byaw), fx = -Math.sin(me.byaw), fz = -Math.cos(me.byaw);
-  torso.rotation.set(0, me.byaw, 0); torso.position.set(me.x, me.y + HIP - me.sink - me.drop, me.z);
+  torso.rotation.set(0, me.byaw, 0); torso.position.set(me.x, me.y + HIP * K - me.sink - me.drop - me.bend * .46, me.z); torso.scale.setScalar(K); torso.rotation.x = -me.bend * 1.1;
   if (me.fall > 0) {                               // the body goes down with the head: it ends up lying behind the eyes
     const k = Math.min(1, (me.fallT / .7) ** 1.8);
     torso.position.lerp(tl.set(camera.position.x - fx * .62, me.y + .17, camera.position.z - fz * .62), k); torso.rotation.x = -k * Math.PI / 2;
@@ -887,33 +1263,24 @@ function embody(dt) {
   feet.forEach((f, i) => {
     const L = legs[i];
     hip.set(f.s * .095, 0, 0).applyMatrix4(torso.matrixWorld);
-    ank.copy(f.p); ank.y += ANK;
+    ank.copy(f.p); ank.y += ANK * K;
     let heel = 0; const d = ank.distanceTo(hip);
-    if (!f.swing && d > LEG && me.fall === 0) { heel = Math.min(.08, (d - LEG) * 1.4); ank.y += heel; }
+    if (!f.swing && d > LEG * K && me.fall === 0) { heel = Math.min(.08, (d - LEG * K) * 1.4); ank.y += heel; }
     pole.set(fx + rx * f.s * .2, .15, fz + rz * f.s * .2);
-    ik2(hip, ank, THIGH, SHIN, pole, knee, end);
-    seg(L.thigh, hip, knee); seg(L.shin, knee, end); L.knee.position.copy(knee);
-    L.shoe.position.set(end.x, end.y - ANK, end.z);
+    ik2(hip, ank, THIGH * K, SHIN * K, pole, knee, end);
+    seg(L.thigh, hip, knee); seg(L.shin, knee, end); L.knee.position.copy(knee); L.knee.scale.setScalar(K);
+    L.shoe.position.set(end.x, end.y - ANK * K, end.z); L.shoe.scale.setScalar(K);
     L.shoe.rotation.set(f.swing ? -Math.sin(f.t * Math.PI) * .3 : -Math.asin(Math.min(1, heel / .2)), f.yaw, 0);
-    // this thigh, in the torso's frame, pushes the apron
-    L.hl = hl.copy(hip).applyMatrix4(inv).clone(); L.kl = kl.copy(knee).applyMatrix4(inv).clone();
+    // this leg, in the torso's frame, pushes the apron
+    L.hl = hl.copy(hip).applyMatrix4(inv).clone(); L.kl = kl.copy(knee).applyMatrix4(inv).clone(); L.al = end.clone().applyMatrix4(inv);
   });
-  const ap = apronGeo.attributes.position;
-  for (let n = 0; n < AU * AV; n++) {
-    const x = apronRest[n * 3], y = apronRest[n * 3 + 1]; let z = apronRest[n * 3 + 2];
-    if (y < .04) for (const L of legs) {
-      const tt = THREE.MathUtils.clamp((L.hl.y - y) / Math.max(.05, L.hl.y - L.kl.y), 0, 1.15), cx = L.hl.x + (L.kl.x - L.hl.x) * tt, cz = L.hl.z + (L.kl.z - L.hl.z) * tt, r = .09 - .022 * tt, dx = x - cx;
-      const ad = Math.abs(dx); if (ad < r) z = Math.min(z, cz - Math.sqrt(r * r - dx * dx) - .012); else if (ad < r + .09) z = Math.min(z, z + (cz - .012 - z) * (1 - (ad - r) / .09));
-    }
-    ap.setZ(n, z);
-  }
-  ap.needsUpdate = true; apronGeo.computeVertexNormals();
-
+  if (apronGeo) hangApron();
   const c = Math.cos(me.bob) * me.bobAmt;
   arms.forEach((a, i) => {
-    const s = a.s, act = reach.on && reach.arm === i;
+    const s = a.s, act = who === you && reach.on && reach.arm === i, grip = a.hold;
+    if (a.grip !== !!grip) { a.grip = !!grip; a.hand.geometry = HANDS[s][grip ? 'fist' : 'open']; }
     sh.set(s * .2, .48, 0);
-    tl.set(s * .25, -.075 + Math.abs(c) * .015, s * c * .13 - .01);
+    if (a.hold) tl.set(s * .25, -.02, -.17 + s * c * .03); else tl.set(s * .25, -.075 + Math.abs(c) * .015, s * c * .13 - .01);
     if (act) {
       wt.copy(sh).applyMatrix4(torso.matrixWorld); _d.subVectors(reach.p, wt).normalize();
       if (reach.can) {
@@ -929,13 +1296,17 @@ function embody(dt) {
     if (act && reach.can && !reach.fired && a.wl.distanceTo(tl) < .03) { reach.fired = true; reach.t = 0; contact(); }
     wt.copy(a.wl).applyMatrix4(torso.matrixWorld); sh.applyMatrix4(torso.matrixWorld);
     pole.set(s * .5, -.6, 1).transformDirection(torso.matrixWorld);
-    ik2(sh, wt, .3, .27, pole, el, end);
-    seg(a.upper, sh, el); seg(a.fore, el, end); a.elbow.position.copy(el); a.hand.position.copy(end);
+    ik2(sh, wt, .3 * K, .27 * K, pole, el, end);
+    seg(a.upper, sh, el); seg(a.fore, el, end); a.elbow.position.copy(el); a.elbow.scale.setScalar(K); a.hand.position.copy(end); a.hand.scale.setScalar(K);
     if (!act) { a.Y.subVectors(end, el).normalize(); a.Z.set(-s, 0, 0).transformDirection(torso.matrixWorld); a.Z.addScaledVector(a.Y, -a.Z.dot(a.Y)).normalize(); }
     X.crossVectors(a.Y, a.Z).normalize();
     m4.makeBasis(X, a.Y, a.Z); q4.setFromRotationMatrix(m4); a.hand.quaternion.slerp(q4, 1 - Math.exp(-dt * 16));
+    if (a.hold) gripKnife(a);
   });
-  if (reach.on) { reach.t += dt; if (reach.t > (reach.fired ? .42 : reach.can ? 1.1 : .5)) reach.on = false; }
+  if (who === you) {
+    if (reach.on) { reach.t += dt; if (reach.t > (reach.fired ? .42 : reach.can ? (reach.low ? 2.2 : 1.1) : .5)) reach.on = false; }
+    me.bendTo = reach.on && reach.low && reach.can && !reach.fired && me.fall === 0 ? THREE.MathUtils.clamp((.85 - reach.p.y + me.y) / .75, 0, 1) : 0;
+  }
 }
 
 /* stretch film gives where a hand presses it, and comes back */
@@ -982,7 +1353,7 @@ function audio() {
 function burst(freq, q, gain, dur, type = 'bandpass') {
   if (!ac) return; const s = ac.createBufferSource(); s.buffer = audio.noise; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = ac.createGain(), t = ac.currentTime; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
-  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + .02);
+  s.connect(f).connect(g).connect(bus || master); s.start(t, Math.random()); s.stop(t + dur + .02);
 }
 function footstep(g = 1, conc = false) { burst(rnd2(260, 380) * (conc ? .8 : 1), 1.2, .5 * g, .09, 'lowpass'); burst(rnd2(1500, 2300), 2, .09 * g * (conc ? .45 : 1), .05); }
 function thud() {
@@ -996,7 +1367,7 @@ const rnd2 = (a, b) => a + (b - a) * Math.random();
 function tone(freq, dur, gain, type = 'sine', when = 0) {
   if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
   o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0006, t + dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+  o.connect(g).connect(bus || master); o.start(t); o.stop(t + dur + .02);
 }
 const later = (fn, ms) => setTimeout(fn, ms);
 function beep(n = 1, f = 1900) { for (let i = 0; i < n; i++) tone(f, .085, .05, 'square', i * .14); }
@@ -1010,7 +1381,26 @@ function knock(snd) {
   else if (snd === 'plastic') burst(900, 1, .22, .04);
   else if (snd === 'blade') { tone(3000, .22, .04, 'triangle'); burst(5000, 3, .08, .03); }
   else if (snd === 'film') crinkle();
+  else if (snd === 'cloth') burst(260, .7, .22, .07, 'lowpass');
   else burst(snd === 'wall' ? 420 : 300, .8, .3, .06, 'lowpass');
+}
+function pulse() {                                  // something shifted. It does not say what
+  if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(31, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.75, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + 1.1);
+  o.connect(g).connect(master); o.start(t); o.stop(t + 1.15);
+}
+const VOWEL = { a: [730, 1090, 2440], e: [530, 1840, 2480], i: [300, 2240, 2900], o: [570, 840, 2410], u: [450, 1200, 2300] }, sayEl = document.getElementById('say');
+let sayT = 0;
+function say(text, vowels) {                       // a voice made of a buzz and three moving resonances: the shape of the words, not the words
+  sayEl.textContent = text; sayEl.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => sayEl.classList.remove('on'), 2300);
+  if (!ac) return;
+  const o = ac.createOscillator(), env = ac.createGain(), t = ac.currentTime + .02, d = vowels.length < 3 ? .17 : .135, end = t + d * vowels.length; o.type = 'sawtooth'; env.gain.setValueAtTime(.0001, t);
+  const F = [0, 1, 2].map(i => { const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.Q.value = 7 + i * 3; g.gain.value = [1, .55, .2][i]; o.connect(b).connect(g).connect(env); return b; });
+  [...vowels].forEach((v, i) => {
+    const at = t + i * d; F.forEach((b, k) => b.frequency.linearRampToValueAtTime(VOWEL[v][k], at + d * .45));
+    o.frequency.linearRampToValueAtTime(112 - i * 5 + (i ? 0 : 10), at + d * .3); env.gain.linearRampToValueAtTime(.9, at + d * .35); env.gain.linearRampToValueAtTime(.25, at + d);
+  });
+  env.gain.linearRampToValueAtTime(.0001, end + .09); env.connect(bus || master); o.start(t); o.stop(end + .12);
 }
 let amb = null;
 function ambience(on) {                            // the kitchen running somewhere past the corridor: the dish machine, mostly
@@ -1029,27 +1419,39 @@ function ambience(on) {                            // the kitchen running somewh
 }
 
 /* ---------- the shift: a short list in the corner, and the lights ---------- */
-const game = { state: 'arrive', shiftT: 0, SHIFT: 150, offT: -1, off: 0, clank: 0 };
+const game = { state: 'arrive', shiftT: 0, SHIFT: 150, offT: -1, off: 0, clank: 0, visits: 0, logged: false, list: '' };
 const tasksEl = document.getElementById('tasks'), fadeEl = document.getElementById('fade'), fallBtn = document.getElementById('fall');
 const TASKS = [['arrive', 'Go down to the kitchen'], ['clockin', 'Clock in'], ['shift', 'Work your shift'], ['closing', 'Clock out'], ['out', 'Walk out']];
-function setState(s) {
-  game.state = s; const i = TASKS.findIndex(t => t[0] === s), n = i < 0 ? TASKS.length : i + 1;
-  tasksEl.innerHTML = TASKS.slice(0, n).map((t, k) => `<div class="${k < n - 1 || i < 0 ? 'done' : ''}">${t[1]}</div>`).join('');
+// what the shift asks for, and how he puts it. Any order. What is left when the lights go off still has to be done
+const CHORES = [
+  { text: 'Write down the freezer temperature', done: () => game.logged, line: 'Temperatures.', vowels: 'eeau' },
+  { text: 'Press the loose film down', done: () => flaps.every(f => f.done), count: () => `${flaps.filter(f => f.done).length}/${flaps.length}`, line: 'These racks.', vowels: 'iaa' },
+  { text: 'Hang the knife back up', done: () => knives.every(o => o.state === 0), line: 'Somebody left a knife out.', vowels: 'uoieuaa' },
+];
+const tasksLeft = () => CHORES.filter(c => !c.done());
+function listTasks() {
+  const s = game.state, i = TASKS.findIndex(t => t[0] === s), n = i < 0 ? TASKS.length : i + 1;
+  const subs = s === 'shift' || s === 'closing' ? CHORES.map(c => `<div class="sub ${c.done() ? 'done' : ''}">${c.text}${c.count && !c.done() ? ' ' + c.count() : ''}</div>`).join('') : '';
+  const html = TASKS.slice(0, n).map((t, k) => `<div class="${k < n - 1 || i < 0 ? 'done' : ''}">${t[1]}</div>` + (t[0] === 'shift' ? subs : '')).join('');
+  if (html !== game.list) tasksEl.innerHTML = game.list = html;
 }
+function setState(s) { game.state = s; listTasks(); }
 setState('arrive');
 function landed(f, walking) {                      // a foot has come down on the floor
   if (started) footstep(walking ? 1 : .45, f.on && f.on.userData.snd === 'conc');
-  if (game.state === 'arrive' && f.on === tileFloor) setState('clockin');
+  if (who === you && game.state === 'arrive' && f.on === tileFloor) setState('clockin');
 }
 function punch() {
   const s = game.state;
   if (s === 'arrive' || s === 'clockin') { beep(1); tclock.msg = 'IN'; tclock.led.material.color.set(0x35e06a); setState('shift'); ambience(true); game.clank = T + rnd2(5, 12); }
   else if (s === 'shift') { beep(2, 900); tclock.msg = 'ALREADY IN'; tclock.msgT = 2.5; }
-  else if (s === 'closing') { beep(1); tclock.msg = 'OUT'; tclock.led.material.color.set(0xff2a14); setState('out'); }
+  else if (s === 'closing' && tasksLeft().length) { beep(3, 700); tclock.msg = 'NOT DONE'; tclock.msgT = 3; }
+  else if (s === 'closing') { beep(1); tclock.msgT = 0; tclock.msg = 'OUT'; tclock.led.material.color.set(0xff2a14); setState('out'); }
   else knock('plastic');
 }
 function lightsOff() { game.offT = 0; game.off = 0; }
 function gameTick(dt) {
+  bossTick(dt); doorTick(dt); flapsTick(dt); listTasks();
   if (tclock.msgT > 0) { tclock.msgT -= dt; if (tclock.msgT <= 0) tclock.msg = 'IN'; }
   if (game.state === 'shift') {
     game.shiftT += dt;
@@ -1060,12 +1462,12 @@ function gameTick(dt) {
     game.offT += dt;
     const at = [0, .5, 1.05], bank = [[stairF, mid2, far], [mid1], [flick]];
     while (game.off < 3 && game.offT >= at[game.off]) { for (const f of bank[game.off]) f.on = 0; clack(); refreshShadows(); game.off++; }
-    if (game.off === 3) { game.offT = -1; ambience(false); if (game.state === 'shift') setState('closing'); }
+    if (game.off === 3) { game.offT = -1; ambience(false); fillLog(); if (game.state === 'shift') setState('closing'); }
   }
 }
 exitDoor.userData.touch = exitBar.userData.touch = () => {
   if (game.state !== 'out') { knock('steel'); return; }
-  knock('steel'); setState('end'); fadeEl.classList.add('on');
+  knock('steel'); door.to = 1; setState('end'); keep(); fadeEl.classList.add('on');
 };
 
 /* ---------- controls: walk, look, and put a hand on what you tap ---------- */
@@ -1073,7 +1475,7 @@ const veil = document.getElementById('veil'), stick = document.getElementById('s
 let started = false;
 const lockPointer = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
 document.getElementById('enter').addEventListener('click', () => {
-  started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); audio(); if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); audio(); if (game.state === 'shift') ambience(true); if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
   if (!isTouch) lockPointer();
 });
 fallBtn.addEventListener('click', e => { e.stopPropagation(); me.fall = 0; fallBtn.style.display = 'none'; });
@@ -1157,7 +1559,7 @@ function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, .05); T += dt;
   if (started) { move(dt); gait(dt); }
   heights(dt); pose(T, dt); embody(dt);
-  lighting(T, dt); gameTick(dt); knivesTick(dt); dentsTick(dt); drawClock();
+  lighting(T, dt); if (started) gameTick(dt); knivesTick(dt); dentsTick(dt); drawClock();
   if (chain.t > 0) { chain.t = Math.max(0, chain.t - dt * 1.4); chain.mesh.position.z = Math.sin(T * 38) * .005 * chain.t; chain.mesh.position.y = -Math.abs(Math.sin(T * 27)) * .004 * chain.t; }
   const dp = dust.geometry.attributes.position;
   for (let i = 0; i < dp.count; i++) { let y = dp.getY(i) - dt * .012; if (y < .1) y = 2.6; dp.setY(i, y); dp.setX(i, dp.getX(i) + Math.sin(T * .3 + i) * dt * .004); }
@@ -1170,8 +1572,8 @@ function frame() {
   if (started && T > 2) { frames++; slow += raw; if (frames === 90) { if (slow / 90 > 1 / 27 && PRnow > .8) { PRnow = Math.max(.75, PRnow - .25); window.__pr = PRnow; resize(); } frames = 0; slow = 0; } }
   requestAnimationFrame(frame);
 }
-window.__dbg = { me, game, feet, reach, knives, fixtures, reachAt, punch, lightsOff,
-  set(x, z, yaw, pitch) { me.x = x; me.z = z; me.yaw = me.byaw = yaw; me.pitch = pitch; me.y = groundAt(x, z, z > ZT ? TOP : z > ZS ? (z - ZS) / RUN * RISE : 0); me.vx = me.vz = 0; feet.forEach(f => { footHome(f, f.p, ZERO); f.p.y = groundAt(f.p.x, f.p.z, me.y); f.swing = false; f.yaw = yaw; }); },
+window.__dbg = { me, game, feet, legs, torso, apronGeo, reach, knives, fixtures, reachAt, punch, lightsOff,
+  set(x, z, yaw, pitch) { stand(x, z, yaw); me.pitch = pitch; }, you, boss, bossEnter, door, flaps, CHORES, tasksLeft, camera, ground,
   sim(sec) { for (let i = 0; i < sec * 60; i++) { const dt = 1 / 60; T += dt; move(dt); gait(dt); heights(dt); pose(T, dt); embody(dt); gameTick(dt); knivesTick(dt); dentsTick(dt); } },
   go() { started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); }, walk(f, s = 0) { input.f = f; input.s = s; },
   steady(v) { fl.next = 1e9; fl.on = v; }, fall: startFall };
@@ -1180,10 +1582,35 @@ const hot = window.claude?.hot;
 function restore(d) {
   if (!d || typeof d.x !== 'number') return;
   window.__dbg.set(d.x, d.z, d.yaw, d.pitch); if (d.s && d.s !== 'end') setState(d.s); game.shiftT = d.t || 0;
-  (d.on || []).forEach((v, i) => { if (fixtures[i]) fixtures[i].on = v ? 1 : 0; }); if (d.msg) tclock.msg = d.msg;
+  (d.on || []).forEach((v, i) => { if (fixtures[i]) fixtures[i].on = v ? 1 : 0; }); if (d.msg) tclock.msg = d.msg === 'ALREADY IN' || d.msg === 'NOT DONE' ? 'IN' : d.msg;
+  game.visits = d.v || 0;
+  if (d.log) { game.logged = true; logRow(7, 88); if (!fixtures[1].on) fillLog(); }
+  (Array.isArray(d.film) ? d.film : []).forEach((v, i) => { if (flaps[i] && v) flaps[i].done = true; });
+  (Array.isArray(d.knives) ? d.knives : []).forEach((v, i) => { const o = knives[i]; if (!o) return; if (Array.isArray(v) && v.every(Number.isFinite)) layKnife(o, v[0], v[1]); else if (v === 0) { o.state = 0; o.g.rotation.set(0, 0, 0); o.g.position.set(STRIP.x - .016, 1.535, o.z); } });
+  listTasks();
+  if (tclock.msg === 'IN') tclock.led.material.color.set(0x35e06a);
 }
-try { hot?.snapshot?.(() => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg })); } catch (e) {}
+const snapshot = () => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg, v: game.visits, log: game.logged, film: flaps.map(f => f.done),
+  knives: knives.map(o => o.state === 0 ? 0 : o.state === 4 ? [THREE.MathUtils.clamp(me.x, -.8, 1.2), Math.min(me.z, Z0 - .3)] : [o.g.position.x, o.g.position.z]) });
+try { hot?.snapshot?.(snapshot); } catch (e) {}
 try { if (hot?.ready) hot.ready(restore); else restore(hot?.data); } catch (e) {}
+// the shift is kept in this browser, and let go once you have walked out
+const SAVE = 'theKitchen.lightsOn.v1';
+function keep() {
+  if (!started || me.fall > 0) return;
+  try { if (game.state === 'end') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
+}
+if (!hot) {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE));
+    if (d && ['x', 'z', 'yaw', 'pitch', 't'].every(k => Number.isFinite(d[k])) && TASKS.some(t => t[0] === d.s)) {
+      restore(d); document.getElementById('kept').hidden = document.getElementById('over').hidden = false;
+    }
+  } catch (e) {}
+  setInterval(keep, 2000); window.addEventListener('pagehide', keep);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  document.getElementById('over').addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); });
+}
 statusEl.textContent = '';
 frame();
 
