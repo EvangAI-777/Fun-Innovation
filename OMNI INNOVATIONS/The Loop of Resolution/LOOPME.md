@@ -8,6 +8,7 @@ type: Interactive study (HTML, browser-based)
 entry: loop-of-resolution.html
 dependencies: none
 authors: Charlie and Claude
+origin: Original draft from Google Antigravity
 ---
 
 # The Loop of Resolution
@@ -19,6 +20,10 @@ The argument: relief is not resolution, and compliance is not alignment. Real cl
 ## Quick Start
 
 Open `loop-of-resolution.html` in any modern browser. No install, no build, no server, no network.
+
+## Origin
+
+The original draft of `loop-of-resolution.html` came from Google Antigravity. Claude then repaired it to run on its own, added the features listed in the changelog, and wrote the docs and tests. The untouched draft is preserved in git history as the first commit of this file (`3fbc305`).
 
 ## The Three Stances
 
@@ -98,7 +103,7 @@ Then paste `out.css` over the contents of `<style id="tailwind-utilities">`. Onl
 
 ### [v1.0.0] - 2026-12-27
 
-First version in this repo, repaired from a standalone export that only displayed properly inside the tool that generated it.
+First version in this repo, repaired from the original Google Antigravity draft, which only displayed properly inside the environment that generated it.
 
 #### Fixed
 - **Blank styling** -- the page loaded Tailwind from a remote script and expected its host to supply every color. The CSS is now inlined and the colors are defined in the file, using the site palette.
