@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from full_project import make_full_project
+from mcstudio import cli
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import default_attributes, generate_entity_class
 from mcstudio.codegen.worldgen import generate_placed_feature_json, generate_worldgen_files
@@ -141,7 +142,7 @@ class TestEntityAttributes:
         mob = self._mob(EntityBase.PATH_FINDER_MOB, AIGoalType.TEMPT)
         assert "Attributes.TEMPT_RANGE, 10.0" in generate_entity_class(mob, "com.x", MODERN)
         assert "TEMPT_RANGE" not in generate_entity_class(mob, "com.x", LEGACY)
-        assert default_attributes(mob, MODERN) == ("Thing.createAttributes()", None)
+        assert default_attributes(mob, MODERN) == ("ThingEntity.createAttributes()", None)
 
     def test_animals_get_it_from_vanilla(self):
         mob = self._mob(EntityBase.ANIMAL, AIGoalType.TEMPT)
@@ -199,3 +200,22 @@ class TestClientClass:
         assert ("client" in _json(root, "fabric.mod.json")["entrypoints"]) == transparent
         if transparent:
             assert "EntityRendererRegistry" not in _java(root, "GlassyClient")
+
+
+class TestCli:
+    @staticmethod
+    def _run(monkeypatch, *args: str) -> None:
+        monkeypatch.setattr("sys.argv", ["mcstudio", *args])
+        cli.main()
+
+    def test_loaders_lists_supported_versions(self, monkeypatch, capsys):
+        self._run(monkeypatch, "loaders")
+        out = capsys.readouterr().out
+        for loader, exporter in EXPORTERS.items():
+            assert re.search(rf"^  {loader} +{re.escape(', '.join(exporter.versions))}$", out, re.M)
+
+    def test_unsupported_version_is_a_message(self, monkeypatch, tmp_path):
+        path = str(tmp_path / "old.json")
+        self._run(monkeypatch, "new", "old", "--mc-version", "1.12.2", "-o", path)
+        with pytest.raises(SystemExit, match="doesn't support Minecraft 1.12.2"):
+            self._run(monkeypatch, "export", path, "forge", "-o", str(tmp_path))

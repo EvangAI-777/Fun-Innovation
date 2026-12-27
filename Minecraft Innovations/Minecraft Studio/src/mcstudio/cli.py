@@ -68,7 +68,10 @@ def cmd_export(args: argparse.Namespace) -> None:
     project = ModProject.load(args.project)
     output_dir = Path(args.output or ".")
     loader = args.loader
-    path = export_project(project, loader, output_dir)
+    try:
+        path = export_project(project, loader, output_dir)
+    except ValueError as error:
+        sys.exit(f"mcstudio: {error}")
     print(f"Exported {project.name} for {loader}: {path}")
 
 
@@ -95,11 +98,11 @@ def cmd_info(args: argparse.Namespace) -> None:
 
 
 def cmd_loaders(args: argparse.Namespace) -> None:
-    """List available export loaders."""
+    """List available export loaders and the Minecraft versions they support."""
     print("Available loaders:")
     for name in sorted(EXPORTERS):
-        exporter = EXPORTERS[name]()
-        print(f"  {name:12s}  {exporter.loader_name()}")
+        versions = getattr(EXPORTERS[name], "versions", None)
+        print(f"  {name:12s}  {', '.join(versions) if versions else '1.20 to 1.21.4'}")
 
 
 def main() -> None:
@@ -139,7 +142,7 @@ def main() -> None:
     # export
     p_export = sub.add_parser("export", help="Export project to a modloader")
     p_export.add_argument("project", help="Project JSON file")
-    p_export.add_argument("loader", help="Target loader (fabric, forge, datapack)")
+    p_export.add_argument("loader", help=f"Target loader ({', '.join(sorted(EXPORTERS))})")
     p_export.add_argument("--output", "-o", help="Output directory")
 
     # info
