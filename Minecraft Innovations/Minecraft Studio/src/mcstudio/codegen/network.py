@@ -101,7 +101,9 @@ def generate_network_class(packets: list[Packet], pkg: str, cls_name: str, loade
     w.set_package(pkg)
     w.line()
     w.open_block(f"public class {cls_name}Network")
-    write = {"forge": _write_forge, "neoforge": _write_neoforge}.get(loader, _write_fabric)
+    write = {
+        "forge": _write_forge, "neoforge": _write_neoforge, "architectury": _write_architectury,
+    }.get(loader, _write_fabric)
     send = write(w, packets, pkg, cls_name, version)
     for packet in split(packets)[1]:
         w.add_import("net.minecraft.server.level.ServerPlayer")
@@ -139,7 +141,27 @@ def generate_client_network_class(packets: list[Packet], pkg: str, cls_name: str
                 w.line("client.execute(() -> handle(packet));")
                 w.close_block(");")
         w.close_block()
-    if fabric and new:
+    if loader == "architectury":
+        w.add_import("dev.architectury.networking.NetworkManager")
+        w.open_block("public static void register()")
+        for p in to_client:
+            name = p.java_class_name
+            if new:
+                w.line(f"NetworkManager.registerReceiver(NetworkManager.serverToClient(), {name}.TYPE, {name}.CODEC,")
+                w.line("    (packet, context) -> context.queue(() -> handle(packet)));")
+            else:
+                w.open_block(
+                    f"NetworkManager.registerReceiver(NetworkManager.serverToClient(), {name}.ID, (buffer, context) ->"
+                )
+                w.line(f"{name} packet = {name}.read(buffer);")
+                w.line("context.queue(() -> handle(packet));")
+                w.close_block(");")
+        w.close_block()
+        send = ["NetworkManager.sendToServer(packet);"] if new else [
+            "FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());", "packet.write(buffer);",
+            "NetworkManager.sendToServer({name}.ID, buffer);",
+        ]
+    elif fabric and new:
         send = ["ClientPlayNetworking.send(packet);"]
     elif fabric:
         send = [
@@ -155,6 +177,8 @@ def generate_client_network_class(packets: list[Packet], pkg: str, cls_name: str
     for p in to_server:
         if fabric and not new:
             w.add_import("net.fabricmc.fabric.api.networking.v1.PacketByteBufs", "net.minecraft.network.FriendlyByteBuf")
+        elif loader == "architectury" and not new:
+            w.add_import("io.netty.buffer.Unpooled", "net.minecraft.network.FriendlyByteBuf")
         elif loader == "neoforge":
             w.add_import("net.neoforged.neoforge.network.PacketDistributor")
         elif loader == "forge":
@@ -214,6 +238,43 @@ def _write_fabric(w: JavaWriter, packets: list[Packet], pkg: str, cls_name: str,
     return [
         "FriendlyByteBuf buffer = PacketByteBufs.create();", "packet.write(buffer);",
         "ServerPlayNetworking.send(player, {name}.ID, buffer);",
+    ]
+
+
+def _write_architectury(w: JavaWriter, packets: list[Packet], pkg: str, cls_name: str, version: McVersion) -> list[str]:
+    to_server, to_client = split(packets)
+    new = version.at_least("1.20.5")
+    w.add_import("dev.architectury.networking.NetworkManager")
+    if to_server:
+        w.add_import("net.minecraft.server.level.ServerPlayer")
+    w.open_block("public static void register()")
+    for p in to_server:
+        name = p.java_class_name
+        if new:
+            w.line(f"NetworkManager.registerReceiver(NetworkManager.clientToServer(), {name}.TYPE, {name}.CODEC,")
+            w.line("    (packet, context) -> context.queue(() -> packet.handle((ServerPlayer) context.getPlayer())));")
+        else:
+            w.open_block(
+                f"NetworkManager.registerReceiver(NetworkManager.clientToServer(), {name}.ID, (buffer, context) ->"
+            )
+            w.line(f"{name} packet = {name}.read(buffer);")
+            w.line("context.queue(() -> packet.handle((ServerPlayer) context.getPlayer()));")
+            w.close_block(");")
+    if new and to_client:
+        w.add_import("dev.architectury.platform.Platform", "dev.architectury.utils.Env")
+        w.comment(f"A player's game gets to know these in {cls_name}ClientNetwork, together with what handles them")
+        w.open_block("if (Platform.getEnvironment() == Env.SERVER)")
+        for p in to_client:
+            w.line(f"NetworkManager.registerS2CPayloadType({p.java_class_name}.TYPE, {p.java_class_name}.CODEC);")
+        w.close_block()
+    w.close_block()
+    if new:
+        return ["NetworkManager.sendToPlayer(player, packet);"]
+    if to_client:
+        w.add_import("io.netty.buffer.Unpooled", "net.minecraft.network.FriendlyByteBuf")
+    return [
+        "FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());", "packet.write(buffer);",
+        "NetworkManager.sendToPlayer(player, {name}.ID, buffer);",
     ]
 
 

@@ -86,6 +86,13 @@ def generate_commands_class(commands: list[Command], pkg: str, cls_name: str, lo
             "CommandRegistrationCallback.EVENT.register("
             "(dispatcher, buildContext, environment) -> addCommands(dispatcher, buildContext));"
         )
+    elif loader == "architectury":
+        w.add_import("dev.architectury.event.events.common.CommandRegistrationEvent")
+        w.open_block("public static void register()")
+        w.line(
+            "CommandRegistrationEvent.EVENT.register("
+            "(dispatcher, buildContext, selection) -> addCommands(dispatcher, buildContext));"
+        )
     else:
         package = "net.minecraftforge" if loader == "forge" else "net.neoforged.neoforge"
         w.add_import(f"{package}.event.RegisterCommandsEvent")

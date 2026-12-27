@@ -56,18 +56,44 @@ def generate_data_class(attachment: Attachment, pkg: str, loader: str) -> str:
 
 
 def generate_attachments_class(
-    attachments: list[Attachment], pkg: str, cls_name: str, loader: str, version: McVersion,
+    attachments: list[Attachment], pkg: str, cls_name: str, loader: str, version: McVersion, shared: bool = False,
 ) -> str:
-    """The class that registers all attachments, with a method to get each one."""
+    """The class that registers all attachments, with a method to get each one.
+
+    ``shared`` writes a loader's half of a class that shared code calls. Architectury looks for that half in a package
+    named after the loader, in a class that has Impl at the end of its name.
+    """
     w = JavaWriter()
-    w.set_package(pkg)
-    w.add_import("net.minecraft.resources.ResourceLocation")
+    w.set_package(f"{pkg}.{loader}" if shared else pkg)
+    if shared:
+        w.add_import(f"{pkg}.{cls_name}", *(f"{pkg}.{a.java_class_name}" for a in attachments))
     w.line()
-    w.open_block(f"public class {cls_name}Attachments")
+    if loader == "architectury":
+        w.open_block(f"public class {cls_name}Attachments")
+        _write_expected(w, attachments)
+        w.close_block()
+        return w.build()
+    w.add_import("net.minecraft.resources.ResourceLocation")
+    name = f"{cls_name}Attachments{'Impl' if shared else ''}"
+    w.open_block(f"public class {name}")
     write = {"forge": _write_forge, "neoforge": _write_neoforge}.get(loader, _write_fabric)
-    write(w, attachments, cls_name, version)
+    write(w, attachments, cls_name, version, name)
     w.close_block()
     return w.build()
+
+
+def _write_expected(w: JavaWriter, attachments: list[Attachment]) -> None:
+    w.add_import("dev.architectury.injectables.annotations.ExpectPlatform")
+    for i, a in enumerate(attachments):
+        target, target_import = _TARGETS[a.target]
+        w.add_import(target_import)
+        if i:
+            w.line()
+        w.annotation("ExpectPlatform")
+        w.open_block(f"public static {a.java_class_name} get{a.java_name}({target} target)")
+        w.comment("Each loader's module has the code that replaces this")
+        w.line("throw new AssertionError();")
+        w.close_block()
 
 
 def _write_getters(w: JavaWriter, attachments: list[Attachment], version: McVersion, expression: str) -> None:
@@ -83,7 +109,7 @@ def _write_getters(w: JavaWriter, attachments: list[Attachment], version: McVers
         w.close_block()
 
 
-def _write_fabric(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion) -> None:
+def _write_fabric(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion, cls: str) -> None:
     package = "net.fabricmc.fabric.api.attachment.v1"
     w.add_import(f"{package}.AttachmentRegistry", f"{package}.AttachmentTarget", f"{package}.AttachmentType")
     for a in attachments:
@@ -100,7 +126,7 @@ def _write_fabric(w: JavaWriter, attachments: list[Attachment], cls_name: str, v
     w.close_block()
 
 
-def _write_neoforge(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion) -> None:
+def _write_neoforge(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion, cls: str) -> None:
     w.add_import(
         "net.neoforged.bus.api.IEventBus",
         "net.neoforged.neoforge.attachment.AttachmentType",
@@ -129,7 +155,7 @@ def _write_neoforge(w: JavaWriter, attachments: list[Attachment], cls_name: str,
     w.close_block()
 
 
-def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion) -> None:
+def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, version: McVersion, cls: str) -> None:
     capabilities = "net.minecraftforge.common.capabilities"
     w.add_import(
         "java.util.function.BiConsumer",
@@ -146,7 +172,6 @@ def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, ve
         "net.minecraftforge.event.AttachCapabilitiesEvent",
         "net.minecraftforge.eventbus.api.IEventBus",
     )
-    cls = f"{cls_name}Attachments"
     for a in attachments:
         w.field(
             "public static final", f"Capability<{a.java_class_name}>", a.java_constant,

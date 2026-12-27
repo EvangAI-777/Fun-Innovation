@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 from full_project import make_full_project
@@ -55,6 +56,20 @@ minecraft.runs { gameTestServer {
 """,
 }
 RUNS["quilt"] = RUNS["fabric"]
+# Architectury has its own Gradle plugin for all of them
+SHARED_RUNS = {
+    "fabric": RUNS["fabric"],
+    "neoforge": """
+loom.runs { gameTestServer {
+    environment 'gameTestServer'; runDir 'run'; property 'neoforge.enabledGameTestNamespaces', 'fullmod'
+} }
+""",
+    "forge": """
+loom.runs { gameTestServer {
+    environment 'gameTestServer'; runDir 'run'; property 'forge.enabledGameTestNamespaces', 'fullmod'
+} }
+""",
+}
 
 
 def empty_structure() -> bytes:
@@ -67,8 +82,16 @@ def empty_structure() -> bytes:
     return gzip.compress(b"\x0a" + name("") + size + lists + version + b"\x00")
 
 
-def add_server_checks(root: Path, loader: str, version: str) -> None:
-    """Put ServerChecks.java into an exported project, filled in for its loader and version."""
+def modules(root: Path) -> list[Path]:
+    """The folders that become mods: the project itself, or each loader's module of an Architectury one."""
+    return [p.parent for p in sorted(root.glob("*/build.gradle")) if p.parent.name != "common"] or [root]
+
+
+def add_server_checks(root: Path, loader: str, version: str, shared: Path | None = None) -> None:
+    """Put ServerChecks.java into an exported project, filled in for its loader and version.
+
+    ``shared`` is the common module when ``root`` is a loader's module in an Architectury project.
+    """
     project, mc = make_full_project(version), McVersion(version)
     fabric = loader in ("fabric", "quilt")
     new_forge = loader == "forge" and version != "1.20.1"
@@ -80,7 +103,9 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         registry = f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.BIOME)"
         return f"{registry}.{'getValue' if mc.modern else 'get'}(id(\"{name}\"))"
 
-    puddler = "FullmodEntities.PUDDLER" + ("" if fabric else ".get()")
+    get = "" if fabric and not shared else ".get()"
+    json_config = fabric or shared
+    puddler = f"FullmodEntities.PUDDLER{get}"
     old_recipe = "r.getId()" if version == "1.20.1" else "r.id()"
     mock_player = f"helper.makeMockPlayer({'net.minecraft.world.level.GameType.SURVIVAL' if mc.modern else ''})"
     connected_player = "return helper.makeMockServerPlayerInLevel();"
@@ -115,7 +140,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",
-        "CONFIG_FILE": "fullmod.json" if fabric else "fullmod-common.toml",
+        "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
         "HAS_RECIPE": "server.getRecipeManager().getRecipes().stream().anyMatch(r -> "
@@ -131,9 +156,9 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     code = Path(__file__).with_name("ServerChecks.java").read_text()
     for key, value in fill.items():
         code = code.replace(f"/*{key}*/", value)
-    # Fabric's config fields are plain values, the others are holders
-    code = re.sub(r"(FullmodConfig\.\w+)/\*GET\*/", r"\1" if fabric else r"\1.get()", code)
-    code = code.replace("/*GET*/", "" if fabric else ".get()")
+    # The fields of a JSON config are plain values, the others are holders
+    code = re.sub(r"(FullmodConfig\.\w+)/\*GET\*/", r"\1" if json_config else r"\1.get()", code)
+    code = code.replace("/*GET*/", get)
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
     if not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
@@ -143,7 +168,11 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
             imports.append(f"{package}.PrefixGameTestTemplate")
             annotations += "\n@PrefixGameTestTemplate(false)"
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
-    (root / "src/main/java/com/fullmod/fullmod/ServerChecks.java").write_text(code)
+    package = "com.fullmod.fullmod"
+    if shared:
+        code = code.replace(f"package {package};\n", f"package {package}.{loader};\n\nimport {package}.*;", 1)
+        package += f".{loader}"
+    (root / "src/main/java" / package.replace(".", "/") / "ServerChecks.java").write_text(code)
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
@@ -156,15 +185,15 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "minecraft:overworld": {"type": "minecraft:overworld", "generator": {"type": "minecraft:flat", "settings": {
             "biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}],
         }}},
-        "fullmod:fullmod": json.loads((data / "fullmod/dimension/fullmod.json").read_text()),
+        "fullmod:fullmod": json.loads(((shared or root) / "src/main/resources/data/fullmod/dimension/fullmod.json").read_text()),
     }}))
     if fabric:
         path = root / f"src/main/resources/{loader}.mod.json"
         data = json.loads(path.read_text())
-        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = ["com.fullmod.fullmod.ServerChecks"]
+        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = [f"{package}.ServerChecks"]
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
-        f.write(RUNS[loader])
+        f.write((SHARED_RUNS if shared else RUNS)[loader])
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
@@ -180,20 +209,42 @@ def build(target: str, out: Path) -> str | None:
     root = export_project(make_full_project(version), loader, out / version)
     log = out / f"{target}.log"
     code = gradle(root, log, "build")
-    jars = [j for j in (root / "build" / "libs").glob("*.jar") if "sources" not in j.name]
-    return None if code == 0 and len(jars) == 1 else f"build failed, see {log}"
+    if code:
+        return f"build failed, see {log}"
+    for module in modules(root):
+        jars = [j for j in (module / "build" / "libs").glob("*.jar") if not re.search("sources|dev", j.name)]
+        if len(jars) != 1:
+            return f"{module} has {len(jars)} finished jars instead of one"
+        names = zipfile.ZipFile(jars[0]).namelist()
+        for wanted in ("com/fullmod/fullmod/Fullmod.class", "assets/fullmod/lang/en_us.json"):
+            if wanted not in names:
+                return f"{jars[0]} doesn't have {wanted}"
+    return None
 
 
 def run(target: str, out: Path) -> str | None:
     """Start the test server with one export. Returns what went wrong, if anything."""
     loader, version = target.split("-")
     # Start from fresh sources and a fresh world when an earlier run left some behind
-    for old in ("src", "run"):
-        shutil.rmtree(out / "run" / version / f"fullmod-{loader}" / old, ignore_errors=True)
+    for module in ("", "common", "fabric", "forge", "neoforge"):
+        for old in ("src", "run"):
+            shutil.rmtree(out / "run" / version / f"fullmod-{loader}" / module / old, ignore_errors=True)
     root = export_project(make_full_project(version), loader, out / "run" / version)
+    if loader == "architectury":
+        problems = []
+        for module in modules(root):
+            name = module.name
+            add_server_checks(module, name, version, root / "common")
+            problem = serve(root, out / f"{target}-{name}-run.log", name, f":{name}:")
+            problems += [f"{name}: {problem}"] if problem else []
+        return "\n     ".join(problems) or None
     add_server_checks(root, loader, version)
-    log = out / f"{target}-run.log"
-    gradle(root, log, "runGametest" if loader in ("fabric", "quilt") else "runGameTestServer")
+    return serve(root, out / f"{target}-run.log", loader)
+
+
+def serve(root: Path, log: Path, loader: str, prefix: str = "") -> str | None:
+    """Start the test server of a project that has the checks in it."""
+    gradle(root, log, prefix + ("runGametest" if loader in ("fabric", "quilt") else "runGameTestServer"))
     text = log.read_text(errors="replace")
     if rejected := sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line)}):
         return "\n     ".join(["the game rejected:", *rejected[:12]])

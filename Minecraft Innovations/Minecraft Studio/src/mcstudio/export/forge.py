@@ -165,7 +165,7 @@ rootProject.name = '{self.project.mod_id}'
         return "net.minecraftforge.event.entity.SpawnPlacementRegisterEvent"
 
     def _menu_type(self) -> str:
-        return "net.minecraftforge.common.extensions.IForgeMenuType"
+        return "net.minecraftforge.common.extensions.IForgeMenuType.create"
 
     def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
         w.add_import("net.minecraft.client.gui.screens.MenuScreens", "net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent")

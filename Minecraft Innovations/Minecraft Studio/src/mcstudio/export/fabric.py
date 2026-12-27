@@ -77,9 +77,6 @@ tasks.withType(JavaCompile).configureEach {{
 rootProject.name = '{self.project.mod_id}'
 """
 
-    def _transparent_blocks(self) -> list[str]:
-        return [b.java_constant for b in self.project.blocks if b.transparent]
-
     def _has_client_class(self) -> bool:
         return bool(self.project.entities or self._transparent_blocks() or self.project.screens or split(self.packets)[1])
 
@@ -90,8 +87,11 @@ rootProject.name = '{self.project.mod_id}'
         return points
 
     def _write_metadata(self) -> None:
+        self._write_json(self.resources / "fabric.mod.json", self._metadata())
+
+    def _metadata(self) -> dict:
         project = self.project
-        self._write_json(self.resources / "fabric.mod.json", {
+        return {
             "schemaVersion": 1,
             "id": project.mod_id,
             "version": project.version,
@@ -107,8 +107,9 @@ rootProject.name = '{self.project.mod_id}'
                 "minecraft": f"~{project.mc_version}",
                 "java": f">={self.mc.java}",
                 "fabric-api": "*",
+                **{mod: f">={version}" for mod, version in self.requires.items()},
             },
-        })
+        }
 
     # --- Java ---
 

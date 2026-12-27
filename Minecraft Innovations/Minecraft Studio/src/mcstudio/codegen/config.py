@@ -23,7 +23,7 @@ def generate_config_class(
         pkg: Java package name.
         cls_name: Base mod class name.
         mod_id: Mod identifier.
-        loader: One of "forge", "neoforge", "fabric", "quilt".
+        loader: One of "forge", "neoforge", "fabric", "quilt", "architectury".
 
     Returns:
         Java source code string.
@@ -31,13 +31,19 @@ def generate_config_class(
     if loader in ("forge", "neoforge"):
         return _generate_spec_config(config, pkg, cls_name, loader)
     elif loader in ("fabric", "quilt"):
-        return _generate_fabric_config(config, pkg, cls_name, mod_id)
+        return _generate_json_config(
+            config, pkg, cls_name, mod_id, "net.fabricmc.loader.api.FabricLoader", "getInstance().getConfigDir()",
+        )
+    elif loader == "architectury":
+        return _generate_json_config(
+            config, pkg, cls_name, mod_id, "dev.architectury.platform.Platform", "getConfigFolder()",
+        )
     else:
         raise ValueError(f"Unsupported loader for config: {loader!r}")
 
 
 def generate_config_json(config: ModConfig) -> str:
-    """Generate a default JSON config file for Fabric/Quilt mods."""
+    """Generate a default JSON config file for Fabric, Quilt and Architectury mods."""
     data: dict = {}
     for section in config.sections:
         section_data: dict = {}
@@ -146,10 +152,10 @@ def _spec_value_type(value_type: str) -> str:
     }[value_type]
 
 
-def _generate_fabric_config(
-    config: ModConfig, pkg: str, cls_name: str, mod_id: str,
+def _generate_json_config(
+    config: ModConfig, pkg: str, cls_name: str, mod_id: str, owner: str, folder: str,
 ) -> str:
-    """Generate a JSON config class for Fabric/Quilt. Gson ships with Minecraft, so it adds no dependency."""
+    """Generate a config class that uses a JSON file in ``owner.folder``. Gson ships with Minecraft, so it adds no dependency."""
     names = _constants(config)
     w = JavaWriter()
     w.set_package(pkg)
@@ -161,7 +167,7 @@ def _generate_fabric_config(
         "com.google.gson.GsonBuilder",
         "com.google.gson.JsonObject",
         "com.google.gson.JsonParser",
-        "net.fabricmc.loader.api.FabricLoader",
+        owner,
     )
     w.line()
     w.open_block(f"public class {cls_name}Config")
@@ -175,7 +181,7 @@ def _generate_fabric_config(
             w.field("public static", _java_type(entry.value_type), names[section.name, entry.key], _java_default(entry))
 
     w.line()
-    w.field("private static final", "Path", "CONFIG_PATH", f'FabricLoader.getInstance().getConfigDir().resolve("{mod_id}.json")')
+    w.field("private static final", "Path", "CONFIG_PATH", f'{owner.rsplit(".", 1)[1]}.{folder}.resolve("{mod_id}.json")')
 
     w.line()
     w.comment("Reads the file, or writes one with the defaults if there is none yet")

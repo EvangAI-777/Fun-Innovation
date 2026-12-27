@@ -125,6 +125,33 @@ _NEOFORGE_EVENTS: dict[EventType, dict] = {
     EventType.WORLD_LOAD: {"class": "net.neoforged.neoforge.event.level.LevelEvent.Load"},
 }
 
+_PASS = {"returns": "EventResult.pass()", "imports": ["dev.architectury.event.EventResult"]}
+
+# Architectury: one set of events that works on every loader. Names match the Fabric ones where both have them
+_ARCHITECTURY_EVENTS: dict[EventType, dict] = {
+    EventType.PLAYER_JOIN: {"method": "PLAYER_JOIN", "params": "player", "class": "PlayerEvent"},
+    EventType.PLAYER_LEAVE: {"method": "PLAYER_QUIT", "params": "player", "class": "PlayerEvent"},
+    EventType.PLAYER_RESPAWN: {"method": "PLAYER_RESPAWN", "params": "newPlayer, alive", "class": "PlayerEvent"},
+    EventType.PLAYER_ATTACK_ENTITY: {
+        "method": "ATTACK_ENTITY", "params": "player, world, entity, hand, hitResult", "class": "PlayerEvent", **_PASS,
+    },
+    EventType.PLAYER_INTERACT_BLOCK: {
+        "method": "RIGHT_CLICK_BLOCK", "params": "player, hand, pos, face", "class": "InteractionEvent", **_PASS,
+    },
+    EventType.BLOCK_BREAK: {"method": "BREAK", "params": "world, pos, state, player, xp", "class": "BlockEvent", **_PASS},
+    EventType.BLOCK_PLACE: {"method": "PLACE", "params": "world, pos, state, placer", "class": "BlockEvent", **_PASS},
+    EventType.ENTITY_SPAWN: {
+        "method": "ADD", "params": "entity, world", "class": "EntityEvent", **_PASS,
+        "guard": "if (world.isClientSide()) return EventResult.pass();",
+    },
+    EventType.ENTITY_DEATH: {"method": "LIVING_DEATH", "params": "entity, damageSource", "class": "EntityEvent", **_PASS},
+    EventType.SERVER_STARTING: {"method": "SERVER_STARTING", "params": "server", "class": "LifecycleEvent"},
+    EventType.SERVER_STARTED: {"method": "SERVER_STARTED", "params": "server", "class": "LifecycleEvent"},
+    EventType.SERVER_STOPPING: {"method": "SERVER_STOPPING", "params": "server", "class": "LifecycleEvent"},
+    EventType.WORLD_TICK: {"method": "SERVER_LEVEL_POST", "params": "world", "class": "TickEvent"},
+    EventType.WORLD_LOAD: {"method": "SERVER_LEVEL_LOAD", "params": "world", "class": "LifecycleEvent"},
+}
+
 # Both loaders fire these on the client too. Fabric's versions are server only, so match that
 _SERVER_ONLY = {EventType.WORLD_LOAD, EventType.ENTITY_SPAWN}
 
@@ -143,6 +170,8 @@ def generate_event_handler_class(
         write = _write_fabric_events
     elif loader in ("forge", "neoforge"):
         write = _write_bus_events
+    elif loader == "architectury":
+        write = _write_architectury_events
     else:
         raise ValueError(f"Unsupported loader for events: {loader!r}")
 
@@ -199,6 +228,29 @@ def _fabric_event(info: dict) -> str:
 
 def _phase(priority: EventPriority) -> str:
     return "Event.DEFAULT_PHASE" if priority == EventPriority.NORMAL else priority.name
+
+
+def _write_architectury_events(
+    w: JavaWriter, handlers: list[EventHandler], cls_name: str, loader: str, version: McVersion,
+) -> None:
+    w.line()
+    w.open_block("public static void register()")
+    # Architectury has no priorities. It runs listeners in the order they came, so this keeps the mod's own order
+    for h in sorted(handlers, key=lambda h: _PRIORITY_ORDER.index(h.priority)):
+        info = dict(_ARCHITECTURY_EVENTS[h.event_type])
+        if version.modern and h.event_type == EventType.PLAYER_RESPAWN:
+            info["params"] += ", removalReason"
+        if version.modern and h.event_type == EventType.PLAYER_INTERACT_BLOCK:
+            info |= {"returns": "InteractionResult.PASS", "imports": ["net.minecraft.world.InteractionResult"]}
+        w.add_import(f"dev.architectury.event.events.common.{info['class']}", *info.get("imports", []))
+        w.comment(h.handler_name)
+        w.line(f"{info['class']}.{info['method']}.register(({info['params']}) -> {{")
+        for line in ([info["guard"]] if "guard" in info else []) + h.body_lines:
+            w.line(f"    {line}")
+        if "returns" in info:
+            w.line(f"    return {info['returns']};")
+        w.line("});")
+    w.close_block()
 
 
 def _write_bus_events(

@@ -129,7 +129,7 @@ rootProject.name = '{self.project.mod_id}'
         return f"net.neoforged.neoforge.event.entity.{name}"
 
     def _menu_type(self) -> str:
-        return "net.neoforged.neoforge.common.extensions.IMenuTypeExtension"
+        return "net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create"
 
     def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
         w.add_import("net.neoforged.neoforge.client.event.RegisterMenuScreensEvent")

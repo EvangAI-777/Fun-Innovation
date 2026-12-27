@@ -41,6 +41,7 @@ class JavaModExporter(Exporter):
 
     versions: dict[str, dict]
     get = ""  # what turns a registry field into the registered thing
+    requires: dict[str, str] = {}  # mods the export needs next to its loader, with their oldest version
 
     def export(self, project: ModProject, output_dir: Path) -> Path:
         loader = self.loader_name()
@@ -49,14 +50,7 @@ class JavaModExporter(Exporter):
                 f"The {loader} exporter doesn't support Minecraft {project.mc_version}. "
                 f"Supported: {', '.join(self.versions)}"
             )
-        self.project = project
-        self.mc = McVersion(project.mc_version)
-        self.pins = self.versions[project.mc_version]
-        self.cls = project.java_class_name
-        self.pkg = project.java_package
-        self.mod_id = f"{self.cls}.MOD_ID"
-        self.root = output_dir / f"{project.mod_id}-{loader}"
-        self.resources = self.root / "src" / "main" / "resources"
+        self._prepare(project, output_dir / f"{project.mod_id}-{loader}")
 
         self._write_file(self.root / "build.gradle", self._build_gradle())
         self._write_file(self.root / "settings.gradle", self._settings_gradle())
@@ -123,7 +117,7 @@ class JavaModExporter(Exporter):
                 f"{self.cls}Config",
                 generate_config_class(project.config, self.pkg, self.cls, project.mod_id, loader),
             )
-            if loader in ("fabric", "quilt"):
+            if loader in ("fabric", "quilt", "architectury"):
                 self._write_file(
                     self.resources / f"{project.mod_id}.config.json", generate_config_json(project.config),
                 )
@@ -134,6 +128,17 @@ class JavaModExporter(Exporter):
             self._write_json(self.resources / "data" / project.mod_id / path, data)
         self._write_biome_changes()
         return self.root
+
+    def _prepare(self, project: ModProject, root: Path) -> None:
+        self.project = project
+        self.mc = McVersion(project.mc_version)
+        self.pins = self.versions[project.mc_version]
+        self.cls = project.java_class_name
+        self.pkg = project.java_package
+        self.mod_id = f"{self.cls}.MOD_ID"
+        self.root = root
+        self.module = root  # the folder that has the src folder
+        self.resources = root / "src" / "main" / "resources"
 
     # --- What each loader does its own way ---
 
@@ -190,7 +195,7 @@ class JavaModExporter(Exporter):
         return [*self.project.packets, text] if text else self.project.packets
 
     def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
-        folder = self.root / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
+        folder = self.module / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
         self._write_file(folder / f"{name}.java", code)
 
     def _writer(self, *imports: str, sub_package: str = "") -> JavaWriter:
@@ -199,6 +204,9 @@ class JavaModExporter(Exporter):
         w.add_import(*imports)
         w.line()
         return w
+
+    def _transparent_blocks(self) -> list[str]:
+        return [b.java_constant for b in self.project.blocks if b.transparent]
 
     def _entity_blocks(self) -> list[Block]:
         return [b for b in self.project.blocks if b.block_entity]
@@ -281,7 +289,14 @@ modId="minecraft"
 versionRange="[{project.mc_version}]"
 ordering="NONE"
 side="BOTH"
-"""
+""" + "".join(f"""
+[[dependencies.{project.mod_id}]]
+modId="{mod}"
+{required}
+versionRange="[{version},)"
+ordering="AFTER"
+side="BOTH"
+""" for mod, version in self.requires.items())
 
     def _start_mod_class(self, w: JavaWriter, header: str) -> None:
         w.add_import("com.mojang.logging.LogUtils", "org.slf4j.Logger")

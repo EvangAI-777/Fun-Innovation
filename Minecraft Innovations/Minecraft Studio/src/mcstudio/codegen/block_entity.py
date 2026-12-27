@@ -83,7 +83,7 @@ def generate_block_class(
 
 
 def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
-    """Open the block's screen. Forge and NeoForge have to be told to send the position to an ``own_screen``."""
+    """Open the block's screen. All but Fabric and Quilt have to be told to send the position to an ``own_screen``."""
     w.add_import(
         "net.minecraft.world.InteractionResult",
         "net.minecraft.world.entity.player.Player",
@@ -108,6 +108,11 @@ def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
             w.add_import("net.minecraftforge.network.NetworkHooks")
             opening = f"NetworkHooks.openScreen(opener, {provider}, pos);"
         w.line(f"if (player instanceof ServerPlayer opener) {opening}")
+    elif own_screen == "architectury":
+        w.add_import("dev.architectury.registry.menu.MenuRegistry", "net.minecraft.server.level.ServerPlayer")
+        w.open_block("if (player instanceof ServerPlayer opener)")
+        w.line(f"MenuRegistry.openExtendedMenu(opener, {provider}, buffer -> buffer.writeBlockPos(pos));")
+        w.close_block()
     else:
         w.line(f"if (!level.isClientSide()) player.openMenu({provider});")
     w.line("return InteractionResult.SUCCESS;")
