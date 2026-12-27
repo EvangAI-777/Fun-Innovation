@@ -103,6 +103,51 @@ public class ServerChecks {
         /*CONNECTED_PLAYER*/
     }
 
+    private static void checkScreens(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 3));
+        level.setBlockAndUpdate(pos, FullmodBlocks.GEM_PRESS/*GET*/.defaultBlockState());
+        GemPressBlockEntity press = (GemPressBlockEntity) level.getBlockEntity(pos);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+
+        check(press.getDisplayName().getContents().toString().contains("container.fullmod.gem_press"), "title of a screen");
+        AbstractContainerMenu made = press.createMenu(5, player.getInventory(), player);
+        check(made instanceof GemPressMenu && made.getType() == FullmodScreens.GEM_PRESS/*GET*/, "making a menu");
+        GemPressMenu menu = (GemPressMenu) made;
+        check(menu.slots.size() == 39 && menu.stillValid(player), "slots of a menu");
+        check(menu.clickMenuButton(player, 1) && press.getGoal() == 20 && !menu.clickMenuButton(player, 2), "clicking buttons");
+
+        check(menu.slots.get(0).mayPlace(new ItemStack(Items.DIAMOND)) && !menu.slots.get(2).mayPlace(new ItemStack(Items.DIAMOND)), "take-only slots");
+        press.setItem(2, new ItemStack(Items.DIAMOND, 1));
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 10));
+        menu.quickMoveStack(player, 3);
+        check(press.getItem(0).getCount() == 10 && press.getItem(2).getCount() == 1 && player.getInventory().getItem(0).isEmpty(), "shift-clicking into a block");
+        menu.quickMoveStack(player, 2);
+        check(press.getItem(2).isEmpty() && player.getInventory().countItem(Items.DIAMOND) == 1, "shift-clicking out of a block");
+
+        player.containerMenu = menu;
+        new SetScreenTextPacket(4, 0, "wrong menu").handle(player);
+        new SetScreenTextPacket(5, 7, "wrong field").handle(player);
+        check(press.getLabel().equals("Press"), "text for another screen");
+        new SetScreenTextPacket(5, 0, "Typed").handle(player);
+        check(press.getLabel().equals("Typed"), "typing in a text field");
+        player.setPos(pos.getX() + 100, pos.getY(), pos.getZ());
+        new SetScreenTextPacket(5, 0, "from far away").handle(player);
+        check(!menu.stillValid(player) && press.getLabel().equals("Typed"), "a screen that is too far away");
+        player.containerMenu = player.inventoryMenu;
+
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+        FullmodScreens.openWelcome(player);
+        check(player.containerMenu instanceof WelcomeMenu, "opening a screen without a block");
+        player.setHealth(5);
+        check(player.containerMenu.clickMenuButton(player, 0) && player.getHealth() == 9, "button on a screen without a block");
+        player.closeContainer();
+        MachinesTickerBlockEntity machine = new MachinesTickerBlockEntity(pos, FullmodBlocks.MACHINES_TICKER/*GET*/.defaultBlockState());
+        check(machine.createMenu(1, player.getInventory(), player) instanceof DialMenu, "menu of a block without an inventory");
+        level.getServer().getPlayerList().remove(player);
+    }
+
     private static void checkPackets(GameTestHelper helper) {
         CastSpellPacket packet = new CastSpellPacket(true, -5, 1L << 40, 1.5f, "hi", new BlockPos(1, -2, 3));
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
@@ -217,6 +262,7 @@ public class ServerChecks {
         checkBlockEntities(helper);
         checkAttachments(helper);
         checkPackets(helper);
+        checkScreens(helper);
 
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);
@@ -265,7 +311,7 @@ public class ServerChecks {
             check(ores > 0, "ore in generated chunks");
             for (String biome : new String[] {/*BIOMES*/}) {
                 check(own.findClosestBiome3d(holder -> holder.is(id(biome)), new BlockPos(0, 64, 0), 6400, 32, 64) != null,
-                    "finding biome " + biome);
+                    "finding biome " + biome + " with seed " + own.getSeed());
             }
             check(own.getBiome(new BlockPos(0, 64, 0)).is(key -> key.location().getNamespace().equals("fullmod")), "custom biome");
         }

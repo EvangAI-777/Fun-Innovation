@@ -10,9 +10,11 @@ from pathlib import Path
 
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
 from mcstudio.codegen.entity import is_mob
+from mcstudio.codegen.screens import title_key
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
+from mcstudio.model.screen import WidgetType
 from mcstudio.model.sound import Sound, SoundVariant
 
 PLACEHOLDER_SOUND = Path(__file__).parents[1] / "placeholder.ogg"
@@ -62,7 +64,8 @@ def _check_paths(project: ModProject) -> None:
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
         *(a.attachment_id for a in project.attachments),
-        *(p.packet_id for p in project.packets),
+        *(p.packet_id for p in project.packets), *(s.screen_id for s in project.screens),
+        *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
     ]
@@ -115,6 +118,8 @@ class Exporter(ABC):
         for sound in project.sounds:
             if sound.subtitle:
                 lang[subtitle_key(project, sound)] = sound.subtitle
+        for screen in project.screens:
+            lang[title_key(mid, screen)] = screen.title
         if lang:
             tab_label = project.creative_tab_label or project.name
             lang[f"itemGroup.{mid}"] = tab_label

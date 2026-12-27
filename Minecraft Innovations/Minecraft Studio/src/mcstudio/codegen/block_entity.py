@@ -5,12 +5,14 @@ from __future__ import annotations
 from mcstudio.codegen import data
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.java import JavaWriter
+from mcstudio.codegen.screens import title_key
 from mcstudio.model.block import Block
+from mcstudio.model.screen import Screen
 
 # Names of fields that the class, or Minecraft's or a loader's own block entity class, already uses in every version.
 # A getter such as getLevel() can't have a second meaning
 RESERVED_FIELDS = set(
-    "attached attachedOrCreate attachedOrThrow blockPos blockState capabilities changed class components containerSize "
+    "attached attachedOrCreate screenOpeningData attachedOrThrow blockPos blockState capabilities changed class components containerSize "
     "customName data defaultName displayName existingData item items level lootTable lootTableSeed maxStackSize modelData "
     "name openNess persistentData posFromTag removed renderAttachmentData renderBoundingBox renderData type updatePacket "
     "updateTag slots tag registries worldPosition".split()
@@ -19,8 +21,11 @@ RESERVED_FIELDS = set(
 _ENTITY = "net.minecraft.world.level.block.entity"
 
 
-def generate_block_class(block: Block, pkg: str, cls_name: str, version: McVersion, get: str = "") -> str:
-    """The block's class. ``get`` is ``.get()`` on loaders that register through a holder."""
+def generate_block_class(
+    block: Block, pkg: str, cls_name: str, version: McVersion, get: str = "", loader: str = "fabric",
+    screen: Screen | None = None,
+) -> str:
+    """The block's class. ``get`` is ``.get()`` on loaders that register through a holder, and ``screen`` what it opens."""
     be = block.block_entity
     name, entity_name = block.java_class_name, block.entity_class_name
     w = JavaWriter()
@@ -69,37 +74,53 @@ def generate_block_class(block: Block, pkg: str, cls_name: str, version: McVersi
         w.line("if (level.isClientSide()) return null;")
         w.line(f"return createTickerHelper(type, {cls_name}BlockEntities.{block.java_constant}{get}, {entity_name}::tick);")
         w.close_block()
+    if screen or (be.inventory_size and vanilla_menu(be.inventory_size)):
+        _write_use(w, version, loader if screen else "")
     if be.inventory_size:
-        _write_inventory_block(w, version, opens=vanilla_menu(be.inventory_size) is not None)
+        _write_inventory_block(w)
     w.close_block()
     return w.build()
 
 
-def _write_inventory_block(w: JavaWriter, version: McVersion, opens: bool) -> None:
+def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
+    """Open the block's screen. Forge and NeoForge have to be told to send the position to an ``own_screen``."""
+    w.add_import(
+        "net.minecraft.world.InteractionResult",
+        "net.minecraft.world.entity.player.Player",
+        "net.minecraft.world.level.Level",
+        "net.minecraft.world.phys.BlockHitResult",
+    )
+    method, hand = "useWithoutItem", ""
+    if not version.at_least("1.20.5"):
+        method, hand = "use", "InteractionHand hand, "
+        w.add_import("net.minecraft.world.InteractionHand")
+    provider = "state.getMenuProvider(level, pos)"
+    w.line()
+    w.annotation("Override")
+    w.open_block(
+        f"public InteractionResult {method}(BlockState state, Level level, BlockPos pos, Player player, {hand}BlockHitResult hit)"
+    )
+    if own_screen in ("forge", "neoforge"):
+        w.add_import("net.minecraft.server.level.ServerPlayer")
+        if version.at_least("1.20.2"):
+            opening = f"opener.openMenu({provider}, pos);"
+        else:
+            w.add_import("net.minecraftforge.network.NetworkHooks")
+            opening = f"NetworkHooks.openScreen(opener, {provider}, pos);"
+        w.line(f"if (player instanceof ServerPlayer opener) {opening}")
+    else:
+        w.line(f"if (!level.isClientSide()) player.openMenu({provider});")
+    w.line("return InteractionResult.SUCCESS;")
+    w.close_block()
+
+
+def _write_inventory_block(w: JavaWriter) -> None:
     w.add_import(
         "net.minecraft.world.Container",
         "net.minecraft.world.Containers",
         "net.minecraft.world.inventory.AbstractContainerMenu",
         "net.minecraft.world.level.Level",
     )
-    if opens:
-        w.add_import(
-            "net.minecraft.world.InteractionResult",
-            "net.minecraft.world.entity.player.Player",
-            "net.minecraft.world.phys.BlockHitResult",
-        )
-        method, hand = "useWithoutItem", ""
-        if not version.at_least("1.20.5"):
-            method, hand = "use", "InteractionHand hand, "
-            w.add_import("net.minecraft.world.InteractionHand")
-        w.line()
-        w.annotation("Override")
-        w.open_block(
-            f"public InteractionResult {method}(BlockState state, Level level, BlockPos pos, Player player, {hand}BlockHitResult hit)"
-        )
-        w.line("if (!level.isClientSide()) player.openMenu(state.getMenuProvider(level, pos));")
-        w.line("return InteractionResult.SUCCESS;")
-        w.close_block()
     w.line()
     w.annotation("Override")
     w.open_block("public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved)")
@@ -136,9 +157,12 @@ def vanilla_menu(size: int) -> tuple[str, list[str]] | None:
 
 def generate_block_entity_class(
     block: Block, pkg: str, cls_name: str, mod_id: str, version: McVersion, get: str = "",
+    loader: str = "fabric", screen: Screen | None = None,
 ) -> str:
     be = block.block_entity
     name = block.entity_class_name
+    # A screen shows the fields, so the player's game has to know them
+    synced = bool(be.fields) and (be.synced or screen is not None)
     base = "RandomizableContainerBlockEntity" if be.inventory_size else "BlockEntity"
     w = JavaWriter()
     w.set_package(pkg)
@@ -149,7 +173,15 @@ def generate_block_entity_class(
         *data.imports(be.fields),
     )
     w.line()
-    w.open_block(f"public class {name} extends {base}")
+    interfaces = []
+    if screen and not be.inventory_size:
+        w.add_import("net.minecraft.world.MenuProvider")
+        interfaces.append("MenuProvider")
+    if screen and loader in ("fabric", "quilt"):
+        w.add_import("net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory")
+        interfaces.append("ExtendedScreenHandlerFactory" + ("<BlockPos>" if version.at_least("1.20.5") else ""))
+    implements = f" implements {', '.join(interfaces)}" if interfaces else ""
+    w.open_block(f"public class {name} extends {base}{implements}")
     for f in be.fields:
         w.field("private", data.java_type(f), f.java_name, data.default_value(f))
     if be.inventory_size:
@@ -161,9 +193,9 @@ def generate_block_entity_class(
     w.line(f"super({cls_name}BlockEntities.{block.java_constant}{get}, pos, state);")
     w.close_block()
 
-    data.write_accessors(w, be.fields, "changed();" if be.synced else "setChanged();")
-    if be.synced:
-        _write_sync(w, version)
+    data.write_accessors(w, be.fields, "changed();" if synced else "setChanged();")
+    if synced:
+        _write_sync(w, be, version)
     if be.tick_lines:
         w.add_import("net.minecraft.world.level.Level")
         w.line()
@@ -173,14 +205,16 @@ def generate_block_entity_class(
             w.line(line)
         w.close_block()
     if be.inventory_size:
-        _write_inventory(w, block, mod_id)
+        _write_inventory(w, block, mod_id, screen)
+    if screen:
+        _write_menu_provider(w, block, mod_id, version, loader, screen)
     if be.fields or be.inventory_size:
         _write_storage(w, be, version)
     w.close_block()
     return w.build()
 
 
-def _write_sync(w: JavaWriter, version: McVersion) -> None:
+def _write_sync(w: JavaWriter, be, version: McVersion) -> None:
     w.add_import(
         "net.minecraft.nbt.CompoundTag",
         "net.minecraft.network.protocol.Packet",
@@ -197,10 +231,12 @@ def _write_sync(w: JavaWriter, version: McVersion) -> None:
     if version.at_least("1.20.5"):
         w.add_import("net.minecraft.core.HolderLookup")
         w.open_block("public CompoundTag getUpdateTag(HolderLookup.Provider registries)")
-        w.line("return saveCustomOnly(registries);")
     else:
         w.open_block("public CompoundTag getUpdateTag()")
-        w.line("return saveWithoutMetadata();")
+    w.comment("Only the fields. What is in an inventory is nobody's business until they open it")
+    w.line("CompoundTag tag = new CompoundTag();")
+    data.write_save(w, be.fields)
+    w.line("return tag;")
     w.close_block()
     w.line()
     w.annotation("Override")
@@ -209,16 +245,19 @@ def _write_sync(w: JavaWriter, version: McVersion) -> None:
     w.close_block()
 
 
-def _write_inventory(w: JavaWriter, block: Block, mod_id: str) -> None:
+def _write_inventory(w: JavaWriter, block: Block, mod_id: str, screen: Screen | None) -> None:
     size = block.block_entity.inventory_size
     w.add_import(
         "net.minecraft.network.chat.Component",
         "net.minecraft.world.entity.player.Inventory",
         "net.minecraft.world.inventory.AbstractContainerMenu",
     )
-    menu, menu_imports = vanilla_menu(size) or ("null", [])
+    if screen:
+        menu, menu_imports = f"new {screen.menu_class_name}(id, inventory, this)", []
+    else:
+        menu, menu_imports = vanilla_menu(size) or ("null", [])
     w.add_import(*menu_imports)
-    key = f"block.{mod_id}.{block.block_id.replace('/', '.')}"
+    key = title_key(mod_id, screen) if screen else f"block.{mod_id}.{block.block_id.replace('/', '.')}"
     for header, line in (
         ("public int getContainerSize()", f"return {size};"),
         ("protected NonNullList<ItemStack> getItems()", "return slots;"),
@@ -230,6 +269,41 @@ def _write_inventory(w: JavaWriter, block: Block, mod_id: str) -> None:
         w.annotation("Override")
         w.open_block(header)
         w.line(line)
+        w.close_block()
+
+
+def _write_menu_provider(
+    w: JavaWriter, block: Block, mod_id: str, version: McVersion, loader: str, screen: Screen,
+) -> None:
+    """What the game asks a block entity for when its screen opens."""
+    if not block.block_entity.inventory_size:
+        w.add_import(
+            "net.minecraft.network.chat.Component",
+            "net.minecraft.world.entity.player.Inventory",
+            "net.minecraft.world.entity.player.Player",
+            "net.minecraft.world.inventory.AbstractContainerMenu",
+        )
+        for header, line in (
+            ("public Component getDisplayName()", f'return Component.translatable("{title_key(mod_id, screen)}");'),
+            ("public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player)",
+             f"return new {screen.menu_class_name}(id, inventory, this);"),
+        ):
+            w.line()
+            w.annotation("Override")
+            w.open_block(header)
+            w.line(line)
+            w.close_block()
+    if loader in ("fabric", "quilt"):
+        w.add_import("net.minecraft.server.level.ServerPlayer")
+        w.line()
+        w.annotation("Override")
+        if version.at_least("1.20.5"):
+            w.open_block("public BlockPos getScreenOpeningData(ServerPlayer player)")
+            w.line("return worldPosition;")
+        else:
+            w.add_import("net.minecraft.network.FriendlyByteBuf")
+            w.open_block("public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buffer)")
+            w.line("buffer.writeBlockPos(worldPosition);")
         w.close_block()
 
 

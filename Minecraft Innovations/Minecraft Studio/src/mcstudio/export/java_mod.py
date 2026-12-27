@@ -18,9 +18,11 @@ from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
 )
+from mcstudio.codegen.screens import block_of, generate_menu_class, generate_screen_class, screen_of, text_packet
 from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
+from mcstudio.model.packet import Packet
 from mcstudio.model.project import ModProject
 
 from .base import Exporter, full_item_id, full_sound_id
@@ -96,12 +98,20 @@ class JavaModExporter(Exporter):
                 f"{self.cls}Attachments",
                 generate_attachments_class(project.attachments, self.pkg, self.cls, loader, self.mc),
             )
-        if project.packets:
-            for packet in project.packets:
+        for screen in project.screens:
+            block = block_of(project, screen)
+            self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get))
+            self._write_java(
+                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc), "client",
+            )
+        if project.screens:
+            self._write_screen_registry()
+        if self.packets:
+            for packet in self.packets:
                 self._write_java(
                     packet.java_class_name, generate_packet_class(packet, self.pkg, self.cls, loader, self.mc),
                 )
-            arguments = (project.packets, self.pkg, self.cls, loader, self.mc)
+            arguments = (self.packets, self.pkg, self.cls, loader, self.mc)
             self._write_java(f"{self.cls}Network", generate_network_class(*arguments))
             self._write_java(f"{self.cls}ClientNetwork", generate_client_network_class(*arguments), "client")
         if project.commands:
@@ -153,6 +163,9 @@ class JavaModExporter(Exporter):
     def _write_sound_registry(self) -> None: ...
 
     @abstractmethod
+    def _write_screen_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_entity_registry(self) -> None: ...
 
     @abstractmethod
@@ -168,7 +181,13 @@ class JavaModExporter(Exporter):
     # --- Shared pieces ---
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities)
+        return bool(self.project.entities or self.project.screens)
+
+    @property
+    def packets(self) -> list[Packet]:
+        """The mod's own packets, and the one its text fields send."""
+        text = text_packet(self.project)
+        return [*self.project.packets, text] if text else self.project.packets
 
     def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
         folder = self.root / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
@@ -185,14 +204,17 @@ class JavaModExporter(Exporter):
         return [b for b in self.project.blocks if b.block_entity]
 
     def _write_block_entities(self) -> None:
-        mod_id = self.project.mod_id
+        mod_id, loader = self.project.mod_id, self.loader_name()
         for block in self._entity_blocks():
+            screen = screen_of(self.project, block)
             self._write_java(
-                block.java_class_name, generate_block_class(block, self.pkg, self.cls, self.mc, self.get),
+                block.java_class_name, generate_block_class(block, self.pkg, self.cls, self.mc, self.get, loader, screen),
             )
             self._write_java(
                 block.entity_class_name,
-                generate_block_entity_class(block, self.pkg, self.cls, mod_id, self.mc, self.get),
+                generate_block_entity_class(
+                    block, self.pkg, self.cls, mod_id, self.mc, self.get, loader, screen,
+                ),
             )
         self._write_block_entity_registry()
 

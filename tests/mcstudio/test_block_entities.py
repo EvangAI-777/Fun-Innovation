@@ -70,7 +70,9 @@ class TestJava:
         assert ("loadAdditional(CompoundTag tag, HolderLookup.Provider registries)" in code) == new
         assert ("public void load(CompoundTag tag)" in code) != new
         assert ("ContainerHelper.saveAllItems(tag, slots, registries)" in code) == new
-        assert ("saveCustomOnly(registries)" in code) == new and ("saveWithoutMetadata()" in code) != new
+        assert ("getUpdateTag(HolderLookup.Provider registries)" in code) == new
+        # Players nearby get to know the fields, not what is in the inventory
+        assert "saveAllItems" not in code[code.index("getUpdateTag("):code.index("getUpdatePacket(")]
 
     @pytest.mark.parametrize("size,menu", [
         (5, "new HopperMenu(id, inventory, this)"), (9, "GENERIC_9x1, id, inventory, this, 1)"),

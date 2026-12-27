@@ -127,3 +127,13 @@ rootProject.name = '{self.project.mod_id}'
     def _spawn_placement_event(self) -> str:
         name = "RegisterSpawnPlacementsEvent" if self.mc.modern else "SpawnPlacementRegisterEvent"
         return f"net.neoforged.neoforge.event.entity.{name}"
+
+    def _menu_type(self) -> str:
+        return "net.neoforged.neoforge.common.extensions.IMenuTypeExtension"
+
+    def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
+        w.add_import("net.neoforged.neoforge.client.event.RegisterMenuScreensEvent")
+        w.open_block("private static void registerScreens(RegisterMenuScreensEvent event)")
+        for call in calls:
+            w.line(f"event.{call}")
+        w.close_block()

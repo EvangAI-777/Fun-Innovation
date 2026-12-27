@@ -11,6 +11,7 @@ from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
 from .attachment import Attachment, AttachmentTarget
 from .command import ArgumentType, Command, CommandNode
+from .screen import Screen, Widget, WidgetType
 from .sound import Sound, SoundVariant
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
@@ -21,6 +22,7 @@ __all__ = [
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
     "Attachment", "AttachmentTarget",
     "Packet", "PacketDirection",
+    "Screen", "Widget", "WidgetType",
     "Command", "CommandNode", "ArgumentType",
     "Sound", "SoundVariant",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",

@@ -6,6 +6,7 @@ from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
 from mcstudio.codegen.network import split
+from mcstudio.codegen.screens import block_of, write_openers
 from mcstudio.model.entity import EntityType
 
 from .base import _register
@@ -80,7 +81,7 @@ rootProject.name = '{self.project.mod_id}'
         return [b.java_constant for b in self.project.blocks if b.transparent]
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self._transparent_blocks() or split(self.project.packets)[1])
+        return bool(self.project.entities or self._transparent_blocks() or self.project.screens or split(self.packets)[1])
 
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
@@ -131,7 +132,8 @@ rootProject.name = '{self.project.mod_id}'
             (project.items, "Items"),
             (project.sounds, "Sounds"),
             (project.attachments, "Attachments"),
-            (project.packets, "Network"),
+            (self.packets, "Network"),
+            (project.screens, "Screens"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
             (project.event_handlers, "Events"),
@@ -225,6 +227,31 @@ rootProject.name = '{self.project.mod_id}'
         w.close_block()
         self._write_java(f"{self.cls}Sounds", w.build())
 
+    def _write_screen_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.inventory.MenuType")
+        w.open_block(f"public class {self.cls}Screens")
+        for screen in self.project.screens:
+            menu = screen.menu_class_name
+            if not block_of(self.project, screen):
+                w.add_import("net.minecraft.world.flag.FeatureFlags")
+                value = f"new MenuType<>({menu}::new, FeatureFlags.VANILLA_SET)"
+            else:
+                w.add_import("net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType")
+                if self.mc.at_least("1.20.5"):
+                    w.add_import("net.minecraft.core.BlockPos")
+                    arguments = f"(id, inventory, pos) -> new {menu}(id, inventory, pos), BlockPos.STREAM_CODEC"
+                else:
+                    arguments = f"(id, inventory, buffer) -> new {menu}(id, inventory, buffer.readBlockPos())"
+                value = f"new ExtendedScreenHandlerType<>({arguments})"
+            w.field(
+                "public static final", f"MenuType<{menu}>", screen.java_constant,
+                self._register_expr("MENU", screen.screen_id, value),
+            )
+        write_openers(w, self.project)
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Screens", w.build())
+
     def _write_entity_registry(self) -> None:
         w = self._writer(
             *self._REGISTRY_IMPORTS, *self.mc.id_imports(),
@@ -315,7 +342,10 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
             w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
-        if split(self.project.packets)[1]:
+        for screen in self.project.screens:
+            w.add_import("net.minecraft.client.gui.screens.MenuScreens", f"{self.pkg}.{self.cls}Screens")
+            w.line(f"MenuScreens.register({self.cls}Screens.{screen.java_constant}, {screen.screen_class_name}::new);")
+        if split(self.packets)[1]:
             w.line(f"{self.cls}ClientNetwork.register();")
         w.close_block()
         w.close_block()

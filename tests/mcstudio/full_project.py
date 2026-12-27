@@ -20,6 +20,7 @@ from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
     BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
+from mcstudio.model.screen import Screen, Widget, WidgetType
 from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
@@ -67,6 +68,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     _commands(p)
     _attachments(p)
     _packets(p)
+    _screens(p)
     p.config = ModConfig([
         ConfigSection("general", "Main settings", [
             ConfigEntry("enabled", "bool", True, "Turns the mod on"),
@@ -157,6 +159,36 @@ def _packets(p: ModProject) -> None:
         "client.getSoundManager();",
     ]))
     p.add_packet(Packet("ping", PacketDirection.TO_SERVER, body_lines=["player.heal(1);"]))
+
+
+def _screens(p: ModProject) -> None:
+    p.add_block(Block("gem-press", block_entity=BlockEntity(
+        [DataField("progress"), DataField("goal", default=80), DataField("speed", DataType.DECIMAL, 1.5),
+         DataField("label", DataType.TEXT, "Press"), DataField("target", DataType.BLOCK_POS)],
+        inventory_size=3, tick_lines=["entity.setProgress((entity.getProgress() + 1) % (entity.getGoal() + 1));"],
+    )))
+    p.add_screen(Screen("gem_press", "Gem Press", "gem-press", widgets=[
+        Widget(WidgetType.SLOT, 116, 34, slot=2, take_only=True),
+        Widget(WidgetType.SLOT, 44, 20, slot=0),
+        Widget(WidgetType.SLOT, 44, 48, slot=1),
+        Widget(WidgetType.PROGRESS_BAR, 74, 38, color=0x2E9E4F, field_name="progress", max_value="goal", width=30, height=8),
+        Widget(WidgetType.PROGRESS_BAR, 8, 20, color=0xE07020, field_name="progress", upward=True, width=8, height=46),
+        Widget(WidgetType.LABEL, 74, 50, text="{progress}/{goal}"),
+        Widget(WidgetType.LABEL, 74, 26, text="x{speed}", color=0x8040A0),
+        Widget(WidgetType.LABEL, 90, 6, text="{target}"),
+        Widget(WidgetType.BUTTON, 138, 18, 32, 14, "Reset", body_lines=["entity.setProgress(0);", "player.closeContainer();"]),
+        Widget(WidgetType.BUTTON, 138, 34, 32, 14, "Fast", body_lines=["entity.setGoal(20);"]),
+        Widget(WidgetType.TEXT_FIELD, 74, 62, field_name="label"),
+        Widget(WidgetType.IMAGE, 22, 34, texture="gem_icon"),
+    ]))
+    p.add_screen(Screen("dial", block="fullmod:machines/ticker", height=120, show_player_inventory=False, widgets=[
+        Widget(WidgetType.LABEL, 8, 24, text="Count {some_integer}, {some_boolean}, {some_long}, {some_text}"),
+        Widget(WidgetType.PROGRESS_BAR, 8, 40, field_name="some_integer", max_value=2000, width=160),
+    ]))
+    p.add_screen(Screen("welcome", "Hello!", width=200, height=80, show_player_inventory=False, widgets=[
+        Widget(WidgetType.LABEL, 8, 24, text='A screen with no "block"'),
+        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"]),
+    ]))
 
 
 def _sounds(p: ModProject) -> None:

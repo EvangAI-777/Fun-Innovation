@@ -13,6 +13,7 @@ from pathlib import Path
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.item import Item
 from mcstudio.model.project import ModProject
+from mcstudio.model.screen import WidgetType
 
 # Material -> (R, G, B) mapping for placeholder block textures
 _MATERIAL_COLORS: dict[str, tuple[int, int, int]] = {
@@ -37,10 +38,10 @@ _ITEM_COLOR: tuple[int, int, int] = (200, 180, 120)
 _ENTITY_COLOR: tuple[int, int, int] = (110, 110, 130)
 
 
-def _make_png(r: int, g: int, b: int, size: int = 16) -> bytes:
+def _make_png(r: int, g: int, b: int, size: int = 16, height: int | None = None) -> bytes:
     """Generate a minimal solid-color PNG image as raw bytes.
 
-    Creates a valid PNG file with a single IDAT chunk containing
+    It is square unless ``height`` is given. Creates a valid PNG file with a single IDAT chunk containing
     unfiltered rows of the specified color.
     """
 
@@ -52,13 +53,13 @@ def _make_png(r: int, g: int, b: int, size: int = 16) -> bytes:
     sig = b"\x89PNG\r\n\x1a\n"
 
     # IHDR: width, height, bit depth 8, color type 2 (RGB)
-    ihdr_data = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    ihdr_data = struct.pack(">IIBBBBB", size, size if height is None else height, 8, 2, 0, 0, 0)
     ihdr = _chunk(b"IHDR", ihdr_data)
 
     # IDAT: raw pixel data with filter byte 0 (none) per row
     raw = b""
     row = bytes([r, g, b]) * size
-    for _ in range(size):
+    for _ in range(size if height is None else height):
         raw += b"\x00" + row  # filter byte + RGB pixels
     idat_data = zlib.compress(raw)
     idat = _chunk(b"IDAT", idat_data)
@@ -114,4 +115,10 @@ def generate_project_textures(project: ModProject, assets_dir: Path) -> list[Pat
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_make_png(*_ENTITY_COLOR, size=64))
         generated.append(path)
+    for screen in project.screens:
+        for image in screen.of_type(WidgetType.IMAGE):
+            path = assets_dir / "textures" / "gui" / f"{image.texture}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(_make_png(*_ITEM_COLOR, size=max(image.width, 1), height=max(image.height, 1)))
+            generated.append(path)
     return generated
