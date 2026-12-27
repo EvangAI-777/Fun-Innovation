@@ -103,8 +103,8 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors done |
-| | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
+| **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
+| | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive JavaFX/Compose panels with drag-and-drop | Planned |
@@ -175,7 +175,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 
 1342 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
 python tests/mcstudio/build_exports.py --run                 # everything
@@ -183,7 +183,7 @@ python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
 python tests/mcstudio/build_exports.py --look                 # play it
 ```
 
-### Layer 3: Validation engine (done, first piece of v0.5.0)
+### Layer 3: Validation engine -- v0.5.0 (complete)
 
 `mcstudio validate my_mod.json` looks for mistakes in a project in under a second, so you don't find them when the build fails or the server crashes:
 
@@ -196,7 +196,7 @@ My Mod: 1 error and 1 warning
 
 - **Errors** can't work: the build fails, or Minecraft crashes, rejects the thing or quietly replaces it. **Warnings** load fine, but probably aren't what you meant.
 - `mcstudio export` checks first, and stops when there are errors. `--force` exports anyway.
-- From Python, `mcstudio.validate.validate(project)` returns the same list. The visual editors will use it too.
+- From Python, `mcstudio.validate.validate(project)` returns the same list. The visual editors use it too.
 
 It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
 

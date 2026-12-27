@@ -11,7 +11,7 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.4.0)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.0)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/

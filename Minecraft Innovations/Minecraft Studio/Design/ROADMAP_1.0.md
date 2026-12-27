@@ -1,15 +1,15 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.4.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.5.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.4.0)
+## Where We Are (v0.5.0)
 
-Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1342 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1342 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
-- Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 15 AI goals), biomes/world gen (11 feature types), advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
+- Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
 - Java code generation: JavaWriter, entity class generator, worldgen codegen, per-loader event handler codegen, per-loader config class codegen
 - Fabric export: ModInitializer, Registry.register, entity registry, BiomeModifications API, FabricItemGroup creative tab, event callbacks, JSON config loader, advancements, lang file, tag JSONs
 - Forge export: @Mod, DeferredRegister, @SubscribeEvent events, ForgeConfigSpec config, advancements, lang file, tag JSONs
@@ -21,6 +21,7 @@ Layers 1-2 are complete. The Python testing phase proves the core abstraction: d
 - Placeholder texture generation (stdlib-only PNG writer)
 - Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
+- Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders
 
 ## The Layers to 1.0
@@ -48,7 +49,7 @@ All core export tasks complete. Every modeled type generates correct output for 
 
 **Exit criteria (met):** A mod using events and configs can be defined in the model and exported. The abstraction layer is thin enough that generated code is readable.
 
-### Layer 3 (v0.5.0) -- Visual Editor APIs (headless)
+### Layer 3 (v0.5.0) -- Visual Editor APIs (headless) ✓ DONE
 
 Build the editor logic as Python APIs that manipulate the model programmatically. No GUI yet -- these are the "brains" that the visual editors will use.
 
@@ -66,9 +67,8 @@ Build the editor logic as Python APIs that manipulate the model programmatically
 | Particle editor API (shapes, gradient, sliders, preview with the game's own physics) | Medium | **Done** (`mcstudio.visual.ParticleEditor`) |
 | Validation engine (cross-reference checking: recipes reference valid items, loot tables reference valid blocks, etc.) | Medium | **Done** (`mcstudio.validate`) |
 | Undo/redo system for model mutations | Medium | **Done** (`mcstudio.visual.EditSession`) |
-| Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code | Medium | Open. Exports already have the JSON files these classes would write |
 
-**Exit criteria:** Every visual editor described in ARCHITECTURE.md has a programmatic API that can be driven from tests. A comprehensive validation pass catches dangling references, invalid IDs, and impossible configurations.
+**Exit criteria (met):** Every visual editor described in ARCHITECTURE.md has a programmatic API that can be driven from tests. A comprehensive validation pass catches dangling references, invalid IDs, and impossible configurations.
 
 ### Binary Milestone: x64 Desktop IDE
 
@@ -129,6 +129,7 @@ The Python model and export engine remain as the reference implementation and ca
 | World gen editor panel (biome parameter scatter plot, feature placement preview) | Large | High |
 | GUI/screen editor panel (WYSIWYG layout canvas) | Large | Medium |
 | Particle editor panel (sliders with live preview) | Medium | Medium |
+| Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code (exports already have the JSON files they would write) | Medium | High |
 | Bidirectional sync: visual editor changes update code, code changes update visual editor | Large | Critical |
 
 **Exit criteria:** Every visual editor from the ARCHITECTURE.md exists as an interactive panel. Changes in visual editors generate clean Java/Kotlin code. Hand-edits to generated code are preserved where possible.
@@ -169,7 +170,7 @@ The Python model and export engine remain as the reference implementation and ca
 |-------|---------|---------------|
 | 1 | v0.3.0 | **Done** -- entity/worldgen codegen, lang, tags, creative tabs |
 | 2 | v0.4.0 | **Done** -- events, configs, advancements, Quilt, resource pack |
-| 3 | v0.5.0 | Headless editor APIs, validation, undo |
+| 3 | v0.5.0 | **Done** -- headless editor APIs, validation, undo |
 | Binary | v0.5.x | CI-built `mcstudio.exe` desktop IDE via PyInstaller/Nuitka |
 | 4 | v0.6.0 | Java/Kotlin port, desktop app shell, Explorer/Properties |
 | 5 | v0.7.0 | Code editor with ECJ, autocomplete |
@@ -194,7 +195,8 @@ The hardest problems on the path to 1.0, in order of risk:
 Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
-- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets, 1342 tests.
+- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
+- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1342 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
