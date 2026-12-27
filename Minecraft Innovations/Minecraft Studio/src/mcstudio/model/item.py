@@ -105,7 +105,7 @@ class Item:
 
     @property
     def java_constant(self) -> str:
-        return self.item_id.upper()
+        return re.sub(r"\W", "_", self.item_id).upper()
 
     @property
     def is_food(self) -> bool:

@@ -67,12 +67,12 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 
 | Target | Output |
 |--------|--------|
-| Forge | Forge MDK project |
-| NeoForge | NeoForge MDK project |
-| Fabric | Fabric Loom project |
-| Quilt | Quilt Loom project |
-| Data Pack | Vanilla data pack |
-| Resource Pack | Vanilla resource pack |
+| Forge | ForgeGradle project for Minecraft 1.21.4, 1.21.3, 1.20.4 or 1.20.1 |
+| NeoForge | ModDevGradle project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
+| Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
+| Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
+| Data Pack | Vanilla data pack, 1.20 to 1.21.4 |
+| Resource Pack | Vanilla resource pack, 1.20 to 1.21.4 |
 | Multiloader | Architectury project |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](../MCME.md) for the theme overview.
@@ -137,7 +137,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 
 | Module | What it does |
 |--------|-------------|
-| `advancement` | Custom advancements -- display (icon, title, description, frame), criteria with trigger types (inventory_changed, placed_block, killed_entity, etc.), requirements (AND/OR logic), parent chains |
+| `advancement` | Custom advancements -- display (icon, title, description, frame), criteria with trigger types (inventory_changed, placed_block, player_killed_entity, etc.), requirements (AND/OR logic), parent chains |
 | `event` | Event handler model -- 14 event types (player join/leave/respawn, block break/place, entity spawn/death, server lifecycle, world tick/load), priority levels, custom body lines |
 | `config` | Typed mod configuration -- ConfigEntry (bool/int/float/string with defaults, comments, min/max ranges), ConfigSection, ModConfig. Per-loader codegen |
 
@@ -145,14 +145,15 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 
 | Module | What it does |
 |--------|-------------|
-| `events` | Per-loader event handler Java class generation. Fabric/Quilt: callback-based registration (ServerPlayConnectionEvents, PlayerBlockBreakEvents, etc.). Forge: @SubscribeEvent on MinecraftForge.EVENT_BUS. NeoForge: @SubscribeEvent on NeoForge.EVENT_BUS |
-| `config` | Per-loader config class generation. Forge/NeoForge: ForgeConfigSpec.Builder with defineInRange, comments, sections. Fabric/Quilt: simple JSON config loader class + default config JSON file |
+| `events` | Per-loader event handler Java class generation. Fabric/Quilt: callback-based registration (ServerPlayConnectionEvents, PlayerBlockBreakEvents, etc.) with priorities as event phases. Forge: @SubscribeEvent on MinecraftForge.EVENT_BUS. NeoForge: @SubscribeEvent on NeoForge.EVENT_BUS |
+| `config` | Per-loader config class generation. Forge: ForgeConfigSpec.Builder, NeoForge: ModConfigSpec.Builder, both with defineInRange, comments, sections. Fabric/Quilt: JSON config class that reads the file in the config folder at startup, keeps numbers in range and writes a default file if there is none |
+| `compat` | What differs between Minecraft 1.20.x and 1.21.x: registry keys, food and tool classes, data pack folders and formats |
 
 **New exporters** (`mcstudio.export`):
 
 | Module | What it does |
 |--------|-------------|
-| `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), QSL dependencies, ModContainer-based initializer. Registry code reuses Fabric patterns via QSL compatibility |
+| `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Registry code reuses Fabric patterns through Fabric API, which runs on Quilt Loader. (Quilt's own library, QSL, stopped at Minecraft 1.21.1) |
 | `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, empty sounds.json |
 
 **Export engine additions** (all 6 exporters):
@@ -161,7 +162,14 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-219 passing tests across 3 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
+399 passing tests across 5 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
+
+**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 13 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated. It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+
+```bash
+python tests/mcstudio/build_exports.py --run                 # everything
+python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
+```
 
 ### What the testing phase proves
 

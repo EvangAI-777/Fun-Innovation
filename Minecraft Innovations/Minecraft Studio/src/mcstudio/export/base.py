@@ -4,9 +4,32 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from pathlib import Path
 
+from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
+from mcstudio.codegen.entity import is_mob
+from mcstudio.model.block import Block, BlockMaterial
+from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
+
+# The tool that mines a material, for blocks that need the right tool but name none in their tags
+_MINING_TOOLS = {
+    BlockMaterial.WOOD: "axe",
+    BlockMaterial.DIRT: "shovel",
+    BlockMaterial.SAND: "shovel",
+    BlockMaterial.LEAVES: "hoe",
+    BlockMaterial.PLANT: "hoe",
+    BlockMaterial.SCULK: "hoe",
+}
+_VANILLA_MINING_TAGS = {f"mineable/{tool}" for tool in ("axe", "hoe", "pickaxe", "shovel")}
+
+
+def full_item_id(project: ModProject, item_id: str) -> str:
+    """Give one of the project's own items its namespace. Other IDs stay as they are."""
+    own = {i.item_id for i in project.items} | {b.block_id for b in project.blocks if b.has_block_item}
+    own |= {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)}
+    return f"{project.mod_id}:{item_id}" if item_id in own else item_id
 
 
 class Exporter(ABC):
@@ -30,18 +53,20 @@ class Exporter(ABC):
         """Generate en_us.json translation entries from project content."""
         lang: dict[str, str] = {}
         mid = project.mod_id
+
+        def add(kind: str, thing_id: str, suffix: str = "") -> None:
+            # Minecraft looks names up with dots where the ID has slashes
+            key = f"{kind}.{mid}.{thing_id.replace('/', '.')}"
+            lang[key + suffix.lower().replace(" ", "_")] = thing_id.replace("_", " ").title() + suffix
+
         for block in project.blocks:
-            key = f"block.{mid}.{block.block_id}"
-            lang[key] = block.block_id.replace("_", " ").title()
+            add("block", block.block_id)
         for item in project.items:
-            key = f"item.{mid}.{item.item_id}"
-            lang[key] = item.item_id.replace("_", " ").title()
+            add("item", item.item_id)
         for entity in project.entities:
-            key = f"entity.{mid}.{entity.entity_id}"
-            lang[key] = entity.entity_id.replace("_", " ").title()
-            # Spawn egg
-            egg_key = f"item.{mid}.{entity.entity_id}_spawn_egg"
-            lang[egg_key] = entity.entity_id.replace("_", " ").title() + " Spawn Egg"
+            add("entity", entity.entity_id)
+            if is_mob(entity):
+                add("item", entity.entity_id, " Spawn Egg")
         for adv in project.advancements:
             lang[f"advancement.{mid}.{adv.advancement_id}.title"] = adv.display.title
             lang[f"advancement.{mid}.{adv.advancement_id}.description"] = adv.display.description
@@ -50,88 +75,162 @@ class Exporter(ABC):
             lang[f"itemGroup.{mid}"] = tab_label
         return lang
 
-    def _generate_tags(self, project: ModProject) -> dict[str, list[str]]:
-        """Generate tag -> list of entries mapping from blocks and items."""
+    def _generate_tags(self, project: ModProject, version: McVersion) -> dict[str, list[str]]:
+        """Generate tag file -> list of entries mapping from blocks and items."""
         tags: dict[str, list[str]] = {}
-        mid = project.mod_id
+
+        def add(kind: str, tag: str, entry_id: str) -> None:
+            namespace, _, path = tag.rpartition(":")
+            key = f"{namespace or 'minecraft'}/tags/{version.data_dir(kind)}/{path}"
+            entries = tags.setdefault(key, [])
+            if (entry := f"{project.mod_id}:{entry_id}") not in entries:
+                entries.append(entry)
+
         for block in project.blocks:
             for tag in block.tags:
-                key = f"blocks/{tag}"
-                tags.setdefault(key, []).append(f"{mid}:{block.block_id}")
+                add("blocks", tag, block.block_id)
+            if block.requires_tool and not _VANILLA_MINING_TAGS & {tag.removeprefix("minecraft:") for tag in block.tags}:
+                add("blocks", f"mineable/{_MINING_TOOLS.get(block.material, 'pickaxe')}", block.block_id)
         for item in project.items:
             for tag in item.tags:
-                key = f"items/{tag}"
-                tags.setdefault(key, []).append(f"{mid}:{item.item_id}")
+                add("items", tag, item.item_id)
+            if item.is_food and item.food.is_meat and version.at_least("1.20.5"):
+                add("items", "meat", item.item_id)
         return tags
 
-    def _write_tag_files(self, data_dir: Path, project: ModProject) -> None:
-        """Write tag JSON files under data/minecraft/tags/."""
-        tags = self._generate_tags(project)
-        for tag_path, values in tags.items():
-            path = data_dir / "minecraft" / "tags" / f"{tag_path}.json"
-            self._write_json(path, {"replace": False, "values": values})
-
-    def _write_config(self, root: Path, project: ModProject, loader: str) -> None:
-        """Write config class if the project has a config."""
-        if not project.config:
-            return
-        from mcstudio.codegen.config import generate_config_class, generate_config_json
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        code = generate_config_class(project.config, pkg, cls_name, project.mod_id, loader)
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(
-            root / "src" / "main" / "java" / pkg_path / f"{cls_name}Config.java", code,
-        )
-        # For Fabric/Quilt, also write the default config JSON
-        if loader in ("fabric", "quilt"):
-            json_content = generate_config_json(project.config)
-            self._write_file(
-                root / "src" / "main" / "resources" / f"{project.mod_id}.config.json", json_content,
-            )
-
-    def _write_event_handlers(self, root: Path, project: ModProject, loader: str) -> None:
-        """Write event handler class if the project has event handlers."""
-        if not project.event_handlers:
-            return
-        from mcstudio.codegen.events import generate_event_handler_class
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        code = generate_event_handler_class(project.event_handlers, pkg, cls_name, loader)
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(
-            root / "src" / "main" / "java" / pkg_path / f"{cls_name}Events.java", code,
-        )
-
-    def _write_advancements(self, data_dir: Path, project: ModProject) -> None:
-        """Write advancement JSON files under data/<mod_id>/advancement/."""
+    def _write_data(self, data_dir: Path, project: ModProject, version: McVersion) -> None:
+        """Write recipes, loot tables, advancements and tags under ``data/``."""
+        mod_dir = data_dir / project.mod_id
+        for recipe in project.recipes:
+            path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
+            self._write_json(path, self._recipe_to_json(recipe, project, version))
+        for table in self._loot_tables(project):
+            path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
+            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version))
+        for entity in project.entities:
+            # Minecraft looks for a mob's drops under its own ID, so that is where the chosen table is linked from
+            own_table = f"entities/{entity.entity_id}"
+            chosen = entity.loot_table_id
+            if chosen and chosen.removeprefix(f"{project.mod_id}:") != own_table:
+                self._write_json(mod_dir / version.data_dir("loot_tables") / f"{own_table}.json", {
+                    "type": "minecraft:entity",
+                    "pools": [{"rolls": 1, "entries": [{
+                        "type": "minecraft:loot_table",
+                        "value" if version.at_least("1.20.5") else "name":
+                            chosen if ":" in chosen else f"{project.mod_id}:{chosen}",
+                    }]}],
+                })
         for adv in project.advancements:
-            path = data_dir / project.mod_id / "advancement" / f"{adv.advancement_id}.json"
-            self._write_json(path, adv.to_json(project.mod_id))
+            path = mod_dir / version.data_dir("advancements") / f"{adv.advancement_id}.json"
+            display = replace(adv.display, icon=full_item_id(project, adv.display.icon))
+            self._write_json(path, replace(adv, display=display).to_json(project.mod_id, version))
+        for tag_path, values in self._generate_tags(project, version).items():
+            self._write_json(data_dir / f"{tag_path}.json", {"replace": False, "values": values})
 
-    def _write_textures(self, assets_dir: Path, project: ModProject) -> None:
-        """Generate placeholder textures for all blocks and items."""
+    def _name_tools(self, table: LootTable, project: ModProject) -> LootTable:
+        """The table with full IDs for the tools its match_tool conditions ask for."""
+
+        def named(part):
+            params = part.condition_params or {}
+            tool = params.get("match_tool") or {}
+            if "items" not in tool:
+                return part
+            items = [tool["items"]] if isinstance(tool["items"], str) else tool["items"]
+            tool = {**tool, "items": [full_item_id(project, i) for i in items]}
+            return replace(part, condition_params={**params, "match_tool": tool})
+
+        return replace(table, pools=[
+            named(replace(pool, entries=[named(entry) for entry in pool.entries])) for pool in table.pools
+        ])
+
+    def _loot_tables(self, project: ModProject) -> list[LootTable]:
+        """The project's tables, plus one for each block that lists drops but has no table."""
+        tables = list(project.loot_tables)
+        defined = {t.table_id for t in tables}
+        for block in project.blocks:
+            if block.drops and f"blocks/{block.block_id}" not in defined:
+                tables.append(LootTable(f"blocks/{block.block_id}", "block", [
+                    LootPool(entries=[LootEntry(
+                        d.item_id, count_min=d.count_min, count_max=d.count_max,
+                        conditions=[LootCondition.SILK_TOUCH if d.requires_silk_touch else LootCondition.SURVIVES_EXPLOSION],
+                    )])
+                    for d in block.drops
+                ]))
+        return tables
+
+    def _write_assets(self, assets_dir: Path, project: ModProject, version: McVersion) -> None:
+        """Write block states, models, item definitions, placeholder textures and the lang file."""
         from mcstudio.texgen import generate_project_textures
-        generate_project_textures(project, assets_dir)
 
-    def _recipe_to_json(self, recipe) -> dict:
+        mid = project.mod_id
+
+        def item_definition(item_id: str, model: dict) -> None:
+            # From 1.21.4 on, an item without one of these shows as the missing model
+            if version.at_least("1.21.4"):
+                self._write_json(assets_dir / "items" / f"{item_id}.json", {"model": {"type": "minecraft:model", **model}})
+
+        for block in project.blocks:
+            bid = block.block_id
+            self._write_json(assets_dir / "blockstates" / f"{bid}.json", {"variants": {"": {"model": f"{mid}:block/{bid}"}}})
+            self._write_json(assets_dir / "models" / "block" / f"{bid}.json", self._block_model(block, mid))
+            if block.has_block_item:
+                self._write_json(assets_dir / "models" / "item" / f"{bid}.json", {"parent": f"{mid}:block/{bid}"})
+                item_definition(bid, {"model": f"{mid}:block/{bid}"})
+        for item in project.items:
+            self._write_json(assets_dir / "models" / "item" / f"{item.item_id}.json", {
+                "parent": "minecraft:item/handheld" if item.is_tool else "minecraft:item/generated",
+                "textures": {"layer0": f"{mid}:item/{item.item_id}"},
+            })
+            item_definition(item.item_id, {"model": f"{mid}:item/{item.item_id}"})
+        for entity in filter(is_mob, project.entities):
+            egg = f"{entity.entity_id}_spawn_egg"
+            template = "minecraft:item/template_spawn_egg"
+            self._write_json(assets_dir / "models" / "item" / f"{egg}.json", {"parent": template})
+            item_definition(egg, {
+                "model": template,
+                "tints": [{"type": "minecraft:constant", "value": color} for color in SPAWN_EGG_COLORS],
+            })
+
+        generate_project_textures(project, assets_dir)
+        lang = self._generate_lang(project)
+        if lang:
+            self._write_json(assets_dir / "lang" / "en_us.json", lang)
+
+    def _block_model(self, block: Block, mod_id: str) -> dict:
+        return {
+            "parent": "minecraft:block/cube_all",
+            "textures": {"all": f"{mod_id}:block/{block.block_id}"},
+        }
+
+    def _recipe_to_json(self, recipe, project: ModProject, version: McVersion) -> dict:
         """Convert a recipe model to vanilla Minecraft recipe JSON."""
         from mcstudio.model.recipe import (
             ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
             SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
         )
+        components = version.at_least("1.20.5")
+
+        def full(item_id: str) -> str:
+            return full_item_id(project, item_id)
+
+        def ingredient(item_id: str) -> str | dict:
+            return version.ingredient(full(item_id))
+
+        def result(count: int | None = None) -> dict:
+            return version.item(full(recipe.result)) | ({} if count is None else {"count": count})
+
         if isinstance(recipe, ShapedRecipe):
             return {
                 "type": "minecraft:crafting_shaped",
                 "pattern": recipe.pattern,
-                "key": {k: {"item": v} for k, v in recipe.key.items()},
-                "result": {"id": recipe.result, "count": recipe.count},
+                "key": {k: ingredient(v) for k, v in recipe.key.items()},
+                "result": result(recipe.count),
             }
         if isinstance(recipe, ShapelessRecipe):
             return {
                 "type": "minecraft:crafting_shapeless",
-                "ingredients": [{"item": i} for i in recipe.ingredients],
-                "result": {"id": recipe.result, "count": recipe.count},
+                "ingredients": [ingredient(i) for i in recipe.ingredients],
+                "result": result(recipe.count),
             }
         if isinstance(recipe, (SmeltingRecipe, BlastingRecipe, SmokingRecipe)):
             type_map = {
@@ -141,64 +240,64 @@ class Exporter(ABC):
             }
             return {
                 "type": type_map[type(recipe)],
-                "ingredient": {"item": recipe.ingredient},
-                "result": {"id": recipe.result},
+                "ingredient": ingredient(recipe.ingredient),
+                "result": result() if components else full(recipe.result),
                 "experience": recipe.experience,
                 "cookingtime": recipe.cooking_time,
             }
         if isinstance(recipe, StonecuttingRecipe):
-            return {
-                "type": "minecraft:stonecutting",
-                "ingredient": {"item": recipe.ingredient},
-                "result": {"id": recipe.result, "count": recipe.count},
-            }
+            data = {"type": "minecraft:stonecutting", "ingredient": ingredient(recipe.ingredient)}
+            if components:
+                return data | {"result": result(recipe.count)}
+            return data | {"result": full(recipe.result), "count": recipe.count}
         if isinstance(recipe, SmithingRecipe):
             return {
                 "type": "minecraft:smithing_transform",
-                "template": {"item": recipe.template},
-                "base": {"item": recipe.base},
-                "addition": {"item": recipe.addition},
-                "result": {"id": recipe.result},
+                "template": ingredient(recipe.template),
+                "base": ingredient(recipe.base),
+                "addition": ingredient(recipe.addition),
+                "result": result(),
             }
         raise ValueError(f"Unknown recipe type: {type(recipe)}")
 
-    def _condition_to_json(self, condition, params: dict | None = None) -> dict:
+    def _condition_to_json(self, condition: LootCondition, params: dict | None, version: McVersion) -> dict:
         """Convert a single loot condition to Minecraft JSON."""
-        val = condition.value
-        if val == "survives_explosion":
-            return {"condition": "minecraft:survives_explosion"}
-        if val == "killed_by_player":
-            return {"condition": "minecraft:killed_by_player"}
-        if val == "random_chance":
-            chance = (params or {}).get("chance", 0.5)
-            return {"condition": "minecraft:random_chance", "chance": chance}
-        if val == "silk_touch":
-            return {
-                "condition": "minecraft:match_tool",
-                "predicate": {"enchantments": [{"enchantment": "minecraft:silk_touch", "levels": {"min": 1}}]},
-            }
-        if val == "without_silk_touch":
-            return {
-                "condition": "minecraft:inverted",
-                "term": {
-                    "condition": "minecraft:match_tool",
-                    "predicate": {"enchantments": [{"enchantment": "minecraft:silk_touch", "levels": {"min": 1}}]},
-                },
-            }
-        if val == "match_tool":
-            items = (params or {}).get("items", [])
-            return {
-                "condition": "minecraft:match_tool",
-                "predicate": {"items": items} if items else {},
-            }
-        return {"condition": f"minecraft:{val}"}
+        match condition:
+            case LootCondition.RANDOM_CHANCE:
+                return {"condition": "minecraft:random_chance", "chance": (params or {}).get("chance", 0.5)}
+            case LootCondition.SILK_TOUCH:
+                return {"condition": "minecraft:match_tool", "predicate": version.silk_touch()}
+            case LootCondition.WITHOUT_SILK_TOUCH:
+                return {
+                    "condition": "minecraft:inverted",
+                    "term": {"condition": "minecraft:match_tool", "predicate": version.silk_touch()},
+                }
+            case LootCondition.MATCH_TOOL:
+                items = (params or {}).get("items", [])
+                return {"condition": "minecraft:match_tool", "predicate": {"items": items} if items else {}}
+        return {"condition": f"minecraft:{condition.value}"}
 
-    def _build_conditions(self, conditions, condition_params: dict | None = None) -> list[dict]:
+    def _function_to_json(self, function: LootFunction, version: McVersion) -> dict:
+        """Convert a loot function to Minecraft JSON, with vanilla's usual settings."""
+        name = f"minecraft:{function.value}"
+        match function:
+            case LootFunction.APPLY_BONUS:
+                return {"function": name, "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"}
+            case LootFunction.COPY_NAME:
+                return {"function": name, "source": "block_entity"}
+            case LootFunction.LOOTING_ENCHANT:
+                count = {"type": "minecraft:uniform", "min": 0, "max": 1}
+                if version.at_least("1.21"):
+                    return {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting", "count": count}
+                return {"function": name, "count": count}
+        return {"function": name}
+
+    def _build_conditions(self, conditions, condition_params: dict | None, version: McVersion) -> list[dict]:
         """Convert a list of LootCondition enums to Minecraft JSON conditions."""
         params = condition_params or {}
-        return [self._condition_to_json(c, params.get(c.value)) for c in conditions]
+        return [self._condition_to_json(c, params.get(c.value), version) for c in conditions]
 
-    def _loot_table_to_json(self, loot_table, mod_id: str) -> dict:
+    def _loot_table_to_json(self, loot_table: LootTable, mod_id: str, version: McVersion) -> dict:
         """Convert a loot table model to vanilla Minecraft loot table JSON."""
         pools = []
         for pool in loot_table.pools:
@@ -210,19 +309,22 @@ class Exporter(ABC):
                 }
                 if entry.weight != 1:
                     e["weight"] = entry.weight
+                functions = [self._function_to_json(f, version) for f in entry.functions if f != LootFunction.SET_COUNT]
                 if entry.count_min != 1 or entry.count_max != 1:
-                    e["functions"] = [{
+                    functions.insert(0, {
                         "function": "minecraft:set_count",
-                        "count": {"min": entry.count_min, "max": entry.count_max},
-                    }]
+                        "count": {"type": "minecraft:uniform", "min": entry.count_min, "max": entry.count_max},
+                    })
+                if functions:
+                    e["functions"] = functions
                 if entry.conditions:
                     e["conditions"] = self._build_conditions(
-                        entry.conditions, entry.condition_params,
+                        entry.conditions, entry.condition_params, version,
                     )
                 entries.append(e)
             p: dict = {
                 "rolls": pool.rolls_min if pool.rolls_min == pool.rolls_max else {
-                    "min": pool.rolls_min, "max": pool.rolls_max,
+                    "type": "minecraft:uniform", "min": pool.rolls_min, "max": pool.rolls_max,
                 },
                 "entries": entries,
             }
@@ -230,7 +332,7 @@ class Exporter(ABC):
                 p["bonus_rolls"] = pool.bonus_rolls
             if pool.conditions:
                 p["conditions"] = self._build_conditions(
-                    pool.conditions, pool.condition_params,
+                    pool.conditions, pool.condition_params, version,
                 )
             pools.append(p)
         return {

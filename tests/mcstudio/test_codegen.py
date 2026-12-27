@@ -212,7 +212,8 @@ class TestEntityCodegen:
 
     def test_all_goal_types_generate(self):
         for goal_type in AIGoalType:
-            entity = self._make_entity(goals=[AIGoal(goal_type, priority=0)])
+            # An animal can take every goal, breeding included
+            entity = self._make_entity(base_class=EntityBase.ANIMAL, goals=[AIGoal(goal_type, priority=0)])
             code = generate_entity_class(entity, "com.test.mod")
             assert "addGoal(0," in code
 
@@ -397,7 +398,8 @@ class TestConfigCodegen:
     def test_neoforge_config(self):
         config = self._make_config()
         code = generate_config_class(config, "com.test.mod", "TestMod", "testmod", "neoforge")
-        assert "ForgeConfigSpec" in code
+        assert "net.neoforged.neoforge.common.ModConfigSpec" in code
+        assert "ForgeConfigSpec" not in code
         assert "TestModConfig" in code
 
     def test_fabric_config(self):

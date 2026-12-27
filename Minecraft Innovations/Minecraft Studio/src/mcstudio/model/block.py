@@ -84,7 +84,7 @@ class Block:
 
     @property
     def java_constant(self) -> str:
-        return self.block_id.upper()
+        return re.sub(r"\W", "_", self.block_id).upper()
 
     def to_dict(self) -> dict:
         return {

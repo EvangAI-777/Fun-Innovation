@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from mcstudio.model.event import EventType, EventHandler
-from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.model.event import EventType, EventHandler, EventPriority
+from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
+from mcstudio.codegen.java import JavaWriter
 
 # Fabric/Quilt: callback-based event registration
 _FABRIC_EVENTS: dict[EventType, dict] = {
@@ -27,13 +28,17 @@ _FABRIC_EVENTS: dict[EventType, dict] = {
         "class": "net.fabricmc.fabric.api.event.player.UseBlockCallback",
         "method": "EVENT",
         "params": "player, world, hand, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        # Fabric has no event for placing alone, so this is a right-click with a block in hand
+        "guard": "if (!(player.getItemInHand(hand).getItem() instanceof BlockItem)) return InteractionResult.PASS;",
+        "returns": "InteractionResult.PASS",
+        "imports": ["net.minecraft.world.InteractionResult", "net.minecraft.world.item.BlockItem"],
     },
     EventType.PLAYER_ATTACK_ENTITY: {
         "class": "net.fabricmc.fabric.api.event.player.AttackEntityCallback",
         "method": "EVENT",
         "params": "player, world, hand, entity, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        "returns": "InteractionResult.PASS",
+        "imports": ["net.minecraft.world.InteractionResult"],
     },
     EventType.SERVER_STARTING: {
         "class": "net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents",
@@ -79,45 +84,51 @@ _FABRIC_EVENTS: dict[EventType, dict] = {
         "class": "net.fabricmc.fabric.api.event.player.UseBlockCallback",
         "method": "EVENT",
         "params": "player, world, hand, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        "returns": "InteractionResult.PASS",
+        "imports": ["net.minecraft.world.InteractionResult"],
     },
 }
 
 # Forge: @SubscribeEvent annotation on MinecraftForge.EVENT_BUS
 _FORGE_EVENTS: dict[EventType, dict] = {
-    EventType.PLAYER_JOIN: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent", "param": "event"},
-    EventType.PLAYER_LEAVE: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent", "param": "event"},
-    EventType.PLAYER_RESPAWN: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent", "param": "event"},
-    EventType.PLAYER_ATTACK_ENTITY: {"class": "net.minecraftforge.event.entity.player.AttackEntityEvent", "param": "event"},
-    EventType.PLAYER_INTERACT_BLOCK: {"class": "net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock", "param": "event"},
-    EventType.BLOCK_BREAK: {"class": "net.minecraftforge.event.level.BlockEvent.BreakEvent", "param": "event"},
-    EventType.BLOCK_PLACE: {"class": "net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent", "param": "event"},
-    EventType.ENTITY_SPAWN: {"class": "net.minecraftforge.event.entity.EntityJoinLevelEvent", "param": "event"},
-    EventType.ENTITY_DEATH: {"class": "net.minecraftforge.event.entity.living.LivingDeathEvent", "param": "event"},
-    EventType.SERVER_STARTING: {"class": "net.minecraftforge.event.server.ServerStartingEvent", "param": "event"},
-    EventType.SERVER_STARTED: {"class": "net.minecraftforge.event.server.ServerStartedEvent", "param": "event"},
-    EventType.SERVER_STOPPING: {"class": "net.minecraftforge.event.server.ServerStoppingEvent", "param": "event"},
-    EventType.WORLD_TICK: {"class": "net.minecraftforge.event.TickEvent.LevelTickEvent", "param": "event"},
-    EventType.WORLD_LOAD: {"class": "net.minecraftforge.event.level.LevelEvent.Load", "param": "event"},
+    EventType.PLAYER_JOIN: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent"},
+    EventType.PLAYER_LEAVE: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent"},
+    EventType.PLAYER_RESPAWN: {"class": "net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent"},
+    EventType.PLAYER_ATTACK_ENTITY: {"class": "net.minecraftforge.event.entity.player.AttackEntityEvent"},
+    EventType.PLAYER_INTERACT_BLOCK: {"class": "net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock"},
+    EventType.BLOCK_BREAK: {"class": "net.minecraftforge.event.level.BlockEvent.BreakEvent"},
+    EventType.BLOCK_PLACE: {"class": "net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent"},
+    EventType.ENTITY_SPAWN: {"class": "net.minecraftforge.event.entity.EntityJoinLevelEvent"},
+    EventType.ENTITY_DEATH: {"class": "net.minecraftforge.event.entity.living.LivingDeathEvent"},
+    EventType.SERVER_STARTING: {"class": "net.minecraftforge.event.server.ServerStartingEvent"},
+    EventType.SERVER_STARTED: {"class": "net.minecraftforge.event.server.ServerStartedEvent"},
+    EventType.SERVER_STOPPING: {"class": "net.minecraftforge.event.server.ServerStoppingEvent"},
+    EventType.WORLD_TICK: {"class": "net.minecraftforge.event.TickEvent.LevelTickEvent.Post"},
+    EventType.WORLD_LOAD: {"class": "net.minecraftforge.event.level.LevelEvent.Load"},
 }
 
 # NeoForge: @EventBusSubscriber with NeoForge.EVENT_BUS
 _NEOFORGE_EVENTS: dict[EventType, dict] = {
-    EventType.PLAYER_JOIN: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent", "param": "event"},
-    EventType.PLAYER_LEAVE: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent", "param": "event"},
-    EventType.PLAYER_RESPAWN: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent", "param": "event"},
-    EventType.PLAYER_ATTACK_ENTITY: {"class": "net.neoforged.neoforge.event.entity.player.AttackEntityEvent", "param": "event"},
-    EventType.PLAYER_INTERACT_BLOCK: {"class": "net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock", "param": "event"},
-    EventType.BLOCK_BREAK: {"class": "net.neoforged.neoforge.event.level.BlockEvent.BreakEvent", "param": "event"},
-    EventType.BLOCK_PLACE: {"class": "net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent", "param": "event"},
-    EventType.ENTITY_SPAWN: {"class": "net.neoforged.neoforge.event.entity.EntityJoinLevelEvent", "param": "event"},
-    EventType.ENTITY_DEATH: {"class": "net.neoforged.neoforge.event.entity.living.LivingDeathEvent", "param": "event"},
-    EventType.SERVER_STARTING: {"class": "net.neoforged.neoforge.event.server.ServerStartingEvent", "param": "event"},
-    EventType.SERVER_STARTED: {"class": "net.neoforged.neoforge.event.server.ServerStartedEvent", "param": "event"},
-    EventType.SERVER_STOPPING: {"class": "net.neoforged.neoforge.event.server.ServerStoppingEvent", "param": "event"},
-    EventType.WORLD_TICK: {"class": "net.neoforged.neoforge.event.tick.LevelTickEvent", "param": "event"},
-    EventType.WORLD_LOAD: {"class": "net.neoforged.neoforge.event.level.LevelEvent.Load", "param": "event"},
+    EventType.PLAYER_JOIN: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent"},
+    EventType.PLAYER_LEAVE: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent"},
+    EventType.PLAYER_RESPAWN: {"class": "net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent"},
+    EventType.PLAYER_ATTACK_ENTITY: {"class": "net.neoforged.neoforge.event.entity.player.AttackEntityEvent"},
+    EventType.PLAYER_INTERACT_BLOCK: {"class": "net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock"},
+    EventType.BLOCK_BREAK: {"class": "net.neoforged.neoforge.event.level.BlockEvent.BreakEvent"},
+    EventType.BLOCK_PLACE: {"class": "net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent"},
+    EventType.ENTITY_SPAWN: {"class": "net.neoforged.neoforge.event.entity.EntityJoinLevelEvent"},
+    EventType.ENTITY_DEATH: {"class": "net.neoforged.neoforge.event.entity.living.LivingDeathEvent"},
+    EventType.SERVER_STARTING: {"class": "net.neoforged.neoforge.event.server.ServerStartingEvent"},
+    EventType.SERVER_STARTED: {"class": "net.neoforged.neoforge.event.server.ServerStartedEvent"},
+    EventType.SERVER_STOPPING: {"class": "net.neoforged.neoforge.event.server.ServerStoppingEvent"},
+    EventType.WORLD_TICK: {"class": "net.neoforged.neoforge.event.tick.LevelTickEvent.Post"},
+    EventType.WORLD_LOAD: {"class": "net.neoforged.neoforge.event.level.LevelEvent.Load"},
 }
+
+# Both loaders fire these on the client too. Fabric's versions are server only, so match that
+_SERVER_ONLY = {EventType.WORLD_LOAD, EventType.ENTITY_SPAWN}
+
+_PRIORITY_ORDER = list(EventPriority)
 
 
 def generate_event_handler_class(
@@ -125,149 +136,102 @@ def generate_event_handler_class(
     pkg: str,
     cls_name: str,
     loader: str,
+    version: McVersion = DEFAULT_VERSION,
 ) -> str:
-    """Generate a Java class that handles mod events for the given loader.
-
-    Args:
-        handlers: List of event handlers to generate.
-        pkg: Java package name.
-        cls_name: Base mod class name (used for Events class naming).
-        loader: One of "fabric", "quilt", "forge", "neoforge".
-
-    Returns:
-        Java source code string.
-    """
-    events_cls = f"{cls_name}Events"
-
+    """Generate an event handler class for the given loader. Handler bodies can use ``LOGGER``."""
     if loader in ("fabric", "quilt"):
-        return _generate_fabric_events(handlers, pkg, cls_name, events_cls)
-    elif loader == "forge":
-        return _generate_forge_events(handlers, pkg, cls_name, events_cls)
-    elif loader == "neoforge":
-        return _generate_neoforge_events(handlers, pkg, cls_name, events_cls)
+        write = _write_fabric_events
+    elif loader in ("forge", "neoforge"):
+        write = _write_bus_events
     else:
         raise ValueError(f"Unsupported loader for events: {loader!r}")
 
-
-def _generate_fabric_events(
-    handlers: list[EventHandler],
-    pkg: str,
-    cls_name: str,
-    events_cls: str,
-) -> str:
     w = JavaWriter()
     w.set_package(pkg)
+    w.add_import("org.slf4j.Logger")
+    w.line()
+    w.open_block(f"public class {cls_name}Events")
+    w.field("private static final", "Logger", "LOGGER", f"{cls_name}.LOGGER")
+    write(w, handlers, cls_name, loader, version)
+    w.close_block()
+    return w.build()
 
-    # Collect unique imports
-    imports = set()
-    for h in handlers:
-        info = _FABRIC_EVENTS.get(h.event_type)
-        if info:
-            imports.add(info["class"])
-    for imp in sorted(imports):
-        w.add_import(imp)
+
+def _write_fabric_events(
+    w: JavaWriter, handlers: list[EventHandler], cls_name: str, loader: str, version: McVersion,
+) -> None:
+    # Fabric orders listeners by named phases, and a phase is only known to the events it is added to
+    used = {h.priority for h in handlers} - {EventPriority.NORMAL}
+    if used:
+        w.add_import("net.fabricmc.fabric.api.event.Event", "net.minecraft.resources.ResourceLocation")
+    for priority in filter(used.__contains__, _PRIORITY_ORDER):
+        location = version.location(f"{cls_name}.MOD_ID", f"{priority.value}_priority")
+        w.field("private static final", "ResourceLocation", priority.name, location)
 
     w.line()
-    w.open_block(f"public class {events_cls}")
-
-    # register() method that hooks all callbacks
     w.open_block("public static void register()")
+    by_event: dict[str, set[EventPriority]] = {}
     for h in handlers:
-        info = _FABRIC_EVENTS.get(h.event_type)
-        if not info:
-            w.comment(f"Unsupported event: {h.event_type.value}")
-            continue
-        event_class = info["class"].rsplit(".", 1)[1]
-        method = info["method"]
-        params = info["params"]
-        returns = info.get("returns")
+        info = _FABRIC_EVENTS[h.event_type]
+        by_event.setdefault(_fabric_event(info), {EventPriority.NORMAL}).add(h.priority)
+    for event, priorities in by_event.items():
+        phases = [_phase(p) for p in _PRIORITY_ORDER if p in priorities]
+        for first, second in zip(phases, phases[1:]):
+            w.line(f"{event}.addPhaseOrdering({first}, {second});")
 
-        w.line(f"{event_class}.{method}.register(({params}) -> {{")
-        for line in h.body_lines:
+    for h in handlers:
+        info = _FABRIC_EVENTS[h.event_type]
+        w.add_import(info["class"], *info.get("imports", []))
+        phase = "" if h.priority == EventPriority.NORMAL else f"{h.priority.name}, "
+        w.comment(h.handler_name)
+        w.line(f"{_fabric_event(info)}.register({phase}({info['params']}) -> {{")
+        for line in ([info["guard"]] if "guard" in info else []) + h.body_lines:
             w.line(f"    {line}")
-        if returns:
-            w.line(f"    return {returns.rsplit('.', 1)[-1]};")
+        if "returns" in info:
+            w.line(f"    return {info['returns']};")
         w.line("});")
     w.close_block()
 
-    w.close_block()
-    return w.build()
+
+def _fabric_event(info: dict) -> str:
+    return f"{info['class'].rsplit('.', 1)[1]}.{info['method']}"
 
 
-def _generate_forge_events(
-    handlers: list[EventHandler],
-    pkg: str,
-    cls_name: str,
-    events_cls: str,
-) -> str:
-    w = JavaWriter()
-    w.set_package(pkg)
-    w.add_import("net.minecraftforge.eventbus.api.SubscribeEvent")
+def _phase(priority: EventPriority) -> str:
+    return "Event.DEFAULT_PHASE" if priority == EventPriority.NORMAL else priority.name
 
-    imports = set()
-    for h in handlers:
-        info = _FORGE_EVENTS.get(h.event_type)
-        if info:
-            imports.add(info["class"])
-    for imp in sorted(imports):
-        w.add_import(imp)
 
-    w.line()
-    w.open_block(f"public class {events_cls}")
+def _write_bus_events(
+    w: JavaWriter, handlers: list[EventHandler], cls_name: str, loader: str, version: McVersion,
+) -> None:
+    events, bus = {
+        "forge": (_FORGE_EVENTS, "net.minecraftforge.eventbus.api"),
+        "neoforge": (_NEOFORGE_EVENTS, "net.neoforged.bus.api"),
+    }[loader]
+    w.add_import(f"{bus}.SubscribeEvent")
 
     for h in handlers:
-        info = _FORGE_EVENTS.get(h.event_type)
-        if not info:
-            w.comment(f"Unsupported event: {h.event_type.value}")
-            continue
-        event_simple = info["class"].rsplit(".", 1)[1]
-        # Handle nested classes (e.g. PlayerEvent.PlayerLoggedInEvent)
-        if "." in event_simple:
-            event_simple = event_simple.replace(".", ".")
+        event_class, guard = events[h.event_type]["class"], None
+        if h.event_type in _SERVER_ONLY:
+            guard = "if (event.getLevel().isClientSide()) return;"
+        elif h.event_type == EventType.WORLD_TICK:
+            if version.modern:
+                level = "event.level" if loader == "forge" else "event.getLevel()"
+                guard = f"if ({level}.isClientSide()) return;"
+            else:
+                package = "net.minecraftforge" if loader == "forge" else "net.neoforged.neoforge"
+                event_class = f"{package}.event.TickEvent.LevelTickEvent"
+                w.add_import(f"{package}.event.TickEvent")
+                guard = "if (event.phase != TickEvent.Phase.END || event.level.isClientSide()) return;"
+        w.add_import(event_class)
+
+        annotation = "SubscribeEvent"
+        if h.priority != EventPriority.NORMAL:
+            w.add_import(f"{bus}.EventPriority")
+            annotation += f"(priority = EventPriority.{h.priority.name})"
         w.line()
-        w.annotation("SubscribeEvent")
-        w.open_block(f"public static void {h.handler_name}({event_simple} {info['param']})")
-        for line in h.body_lines:
+        w.annotation(annotation)
+        w.open_block(f"public static void {h.handler_name}({event_class.rsplit('.', 1)[1]} event)")
+        for line in ([guard] if guard else []) + h.body_lines:
             w.line(line)
         w.close_block()
-
-    w.close_block()
-    return w.build()
-
-
-def _generate_neoforge_events(
-    handlers: list[EventHandler],
-    pkg: str,
-    cls_name: str,
-    events_cls: str,
-) -> str:
-    w = JavaWriter()
-    w.set_package(pkg)
-    w.add_import("net.neoforged.bus.api.SubscribeEvent")
-
-    imports = set()
-    for h in handlers:
-        info = _NEOFORGE_EVENTS.get(h.event_type)
-        if info:
-            imports.add(info["class"])
-    for imp in sorted(imports):
-        w.add_import(imp)
-
-    w.line()
-    w.open_block(f"public class {events_cls}")
-
-    for h in handlers:
-        info = _NEOFORGE_EVENTS.get(h.event_type)
-        if not info:
-            w.comment(f"Unsupported event: {h.event_type.value}")
-            continue
-        event_simple = info["class"].rsplit(".", 1)[1]
-        w.line()
-        w.annotation("SubscribeEvent")
-        w.open_block(f"public static void {h.handler_name}({event_simple} {info['param']})")
-        for line in h.body_lines:
-            w.line(line)
-        w.close_block()
-
-    w.close_block()
-    return w.build()

@@ -152,7 +152,7 @@ class EntityType:
 
     @property
     def java_constant(self) -> str:
-        return self.entity_id.upper()
+        return re.sub(r"\W", "_", self.entity_id).upper()
 
     def to_dict(self) -> dict:
         d: dict = {

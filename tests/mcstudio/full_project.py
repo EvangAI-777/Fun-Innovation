@@ -1,0 +1,170 @@
+"""One mod that uses every model type, enum value and option. The build check compiles it on every loader."""
+
+from mcstudio.model.advancement import (
+    CONSUME_ITEM, INVENTORY_CHANGED, KILLED_ENTITY, TICK,
+    Advancement, AdvancementCriterion, AdvancementDisplay, AdvancementFrame,
+)
+from mcstudio.model.block import Block, BlockDrop, BlockMaterial
+from mcstudio.model.config import ConfigEntry, ConfigSection, ModConfig
+from mcstudio.model.entity import (
+    AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, MobCategory, SpawnRules,
+)
+from mcstudio.model.event import EventHandler, EventPriority, EventType
+from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
+from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.project import ModProject
+from mcstudio.model.recipe import (
+    BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
+)
+from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
+
+FEATURE_BLOCKS = {
+    FeatureType.ORE: "fullmod:magic_ore",
+    FeatureType.TREE: "minecraft:birch_log",
+    FeatureType.FLOWER: "minecraft:poppy",
+    FeatureType.VEGETATION_PATCH: "minecraft:moss_block",
+    FeatureType.LAKE: "minecraft:lava",
+    FeatureType.SPRING: "minecraft:water",
+    FeatureType.GEODE: "minecraft:amethyst_block",
+    FeatureType.FOSSIL: "minecraft:gold_ore",
+    FeatureType.DISK: "minecraft:clay",
+    FeatureType.ICEBERG: "minecraft:packed_ice",
+    FeatureType.RANDOM_PATCH: "minecraft:pumpkin",
+}
+
+
+def make_full_project(mc_version: str = "1.21.4") -> ModProject:
+    p = ModProject(
+        mod_id="fullmod", name='Full "$Mod"', description="It's a mod\nwith $everything", version="1.2.3",
+        authors=["Ann O'Nym", "Bob"], mc_version=mc_version, creative_tab_label="Full Mod",
+    )
+    _blocks_and_items(p)
+    _entities(p)
+    _worldgen(p)
+    _data(p)
+    p.event_handlers = [
+        EventHandler(
+            event, f"on{i}", list(EventPriority)[i % 5], [f'LOGGER.info("{event.value} is hooked up");']
+        )
+        # World ticks would flood the log
+        for i, event in enumerate(EventType) if event != EventType.WORLD_TICK
+    ] + [
+        EventHandler(EventType.WORLD_TICK, "tick", EventPriority.LOW, []),
+        EventHandler(EventType.PLAYER_JOIN, "joinFirst", EventPriority.HIGHEST, []),
+    ]
+    p.config = ModConfig([
+        ConfigSection("general", "Main settings", [
+            ConfigEntry("enabled", "bool", True, "Turns the mod on"),
+            ConfigEntry("max_range", "int", 32, min_value=1, max_value=256),
+            ConfigEntry("at-least", "int", 5, min_value=1),
+            ConfigEntry("anything", "int", -7),
+            ConfigEntry("name", "string", 'say "hi"'),
+        ]),
+        ConfigSection("other", "", [
+            ConfigEntry("name", "string", "x"),
+            ConfigEntry("speed", "float", 1.5),
+            ConfigEntry("chance", "float", 0.5, min_value=0.0, max_value=1.0),
+        ]),
+    ])
+    return p
+
+
+def _blocks_and_items(p: ModProject) -> None:
+    p.add_block(Block(
+        "magic_ore", hardness=4.0, resistance=10.0, requires_tool=True, luminance=7,
+        tags=["mineable/pickaxe", "needs_iron_tool"],
+        drops=[BlockDrop("magic_gem", 1, 3), BlockDrop("magic_ore", requires_silk_touch=True)],
+    ))
+    for material in BlockMaterial:
+        p.add_block(Block(f"{material.value}_block", material, requires_tool=True))
+    p.add_block(Block("slick/ice-block.2", BlockMaterial.ICE, slipperiness=0.98, transparent=True))
+    p.add_block(Block("odd_tagged", requires_tool=True, tags=["fullmod:mineable/special"]))
+    p.add_block(Block("ghost", BlockMaterial.PLANT, no_collision=True, has_block_item=False))
+
+    p.add_item(Item("magic_gem", max_stack_size=16, tags=["beacon_payment_items"]))
+    p.add_item(Item("star", fireproof=True, glint=True))
+    p.add_item(Item("steak-2", food=FoodProperties(8, 0.8, is_meat=True, can_always_eat=True, eat_seconds=0.5)))
+    for tab in CreativeTab:
+        p.add_item(Item(f"in_{tab.value}", creative_tab=tab))
+    for tier in ToolTier:
+        p.add_item(Item(f"{tier.value}_magic_sword", tool=ToolProperties(tier, 3.0, -2.4, 99)))
+    for kind in ("pickaxe", "axe", "shovel", "hoe"):
+        p.add_item(Item(f"magic_{kind}", tool=ToolProperties(durability=77), glint=kind == "axe"))
+
+
+def _entities(p: ModProject) -> None:
+    for base in EntityBase:
+        goals = [AIGoal(goal, i) for i, goal in enumerate(AIGoalType)]
+        p.add_entity(EntityType(f"{base.value}_thing", base, goals=goals))
+    p.add_entity(EntityType(
+        "shadow_beast", EntityBase.MONSTER, 1.2, 2.4, fireproof=True, can_swim=False, loot_table_id="chests/treasure",
+        attributes=[
+            EntityAttribute("max_health", 30.0), EntityAttribute("attack_damage", 5.0),
+            EntityAttribute("movement_speed", 0.25), EntityAttribute("follow_range", 40.0),
+        ],
+        spawn_rules=SpawnRules(
+            MobCategory.MONSTER, 20, 1, 2, ["minecraft:plains", "fullmod:crystal_caves", "#minecraft:is_forest"],
+        ),
+    ))
+    p.add_entity(EntityType("puddler", EntityBase.WATER_ANIMAL, spawn_rules=SpawnRules(MobCategory.WATER_CREATURE)))
+    p.add_entity(EntityType(
+        "nibbler", EntityBase.ANIMAL, spawn_rules=SpawnRules(),
+        goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "steak-2", "speed": 1.2})],
+    ))
+    for name, food in (("ore_eater", "fullmod:magic_ore"), ("plank_eater", "#minecraft:planks")):
+        p.add_entity(EntityType(name, EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": food})]))
+
+
+def _worldgen(p: ModProject) -> None:
+    features = [PlacedFeature(f"some_{t.value}", t, FEATURE_BLOCKS[t], 6) for t in FeatureType]
+    features += [
+        PlacedFeature("bare_tree", FeatureType.TREE, "minecraft:stripped_spruce_log"),
+        PlacedFeature("own_disk", FeatureType.DISK, "stone_block", 3),
+        PlacedFeature("custom_geode", FeatureType.GEODE, "minecraft:stone"),
+        PlacedFeature("rimmed_lake", FeatureType.LAKE, "minecraft:mud", placement=PlacementConfig(rarity=9)),
+        PlacedFeature("rock_spring", FeatureType.SPRING, "minecraft:netherrack"),
+    ]
+    features += [
+        PlacedFeature(f"{kind.value}_ore", block="minecraft:gold_ore",
+                      placement=PlacementConfig(4, -32, 64, kind, rarity=2))
+        for kind in HeightRangeType
+    ]
+    p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
+                      foliage_color="#11FF11", features=features))
+    p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[2::-1]))
+    p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
+
+
+def _data(p: ModProject) -> None:
+    gem, ore = "fullmod:magic_gem", "fullmod:magic_ore"
+    p.add_recipe(ShapedRecipe("ore_block", ["GG", "PP"], {"G": gem, "P": "#minecraft:planks"}, ore, 2))
+    p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4))
+    p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7))
+    p.add_recipe(BlastingRecipe("blast", ore, gem))
+    p.add_recipe(SmokingRecipe("smoke", "minecraft:beef", "fullmod:steak-2"))
+    p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2))
+    p.add_recipe(SmithingRecipe(
+        "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe",
+    ))
+
+    p.add_loot_table(LootTable("chests/treasure", "chest", [LootPool(1, 3, 1.0, [
+        LootEntry("magic_gem", 5, 1, 4, functions=list(LootFunction)),
+        LootEntry("minecraft:diamond", conditions=[LootCondition.RANDOM_CHANCE],
+                  condition_params={"random_chance": {"chance": 0.3}}),
+    ])]))
+    p.add_loot_table(LootTable("blocks/ghost", "block", [LootPool(entries=[LootEntry(
+        "magic_gem", conditions=[c for c in LootCondition if c != LootCondition.RANDOM_CHANCE],
+        condition_params={"match_tool": {"items": ["minecraft:shears", "magic_hoe"]}},
+    )])]))
+
+    def show(icon: str, frame: AdvancementFrame) -> AdvancementDisplay:
+        return AdvancementDisplay(icon, "Title", "Text", frame)
+
+    p.add_advancement(Advancement("root", show(gem, AdvancementFrame.TASK), criteria=[AdvancementCriterion("t", TICK)]))
+    p.add_advancement(Advancement("eat", show("steak-2", AdvancementFrame.GOAL), "root", [
+        AdvancementCriterion("a", CONSUME_ITEM), AdvancementCriterion("b", INVENTORY_CHANGED),
+    ], [["a", "b"]]))
+    p.add_advancement(Advancement("kill", show("minecraft:bow", AdvancementFrame.CHALLENGE), "root", [
+        AdvancementCriterion("k", KILLED_ENTITY),
+    ]))
+    p.add_advancement(Advancement("empty", show(gem, AdvancementFrame.TASK), "root"))

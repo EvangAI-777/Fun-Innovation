@@ -1,0 +1,199 @@
+"""Export the full test mod and build it with Gradle, on the real loaders.
+
+    python tests/mcstudio/build_exports.py [loader-version ...] [--out DIR] [--run]
+
+With no names it builds every loader and Minecraft version the exporters support. With --run it then starts
+Minecraft's test server with the mod in it and runs ServerChecks.java there. It needs Gradle 8.14+, Java 17
+and 21, and downloads Minecraft, so it isn't part of the normal test run.
+"""
+
+import argparse
+import gzip
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from full_project import make_full_project
+from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.entity import is_mob
+from mcstudio.export.base import EXPORTERS, export_project
+from mcstudio.export.java_mod import JavaModExporter
+
+TARGETS = [
+    f"{name}-{version}"
+    for name, exporter in sorted(EXPORTERS.items()) if issubclass(exporter, JavaModExporter)
+    for version in exporter.versions
+]
+
+
+# Log lines that mean the game rejected something, whatever the checks say
+REJECTED = re.compile(
+    r"Couldn't (?:parse|load)|Parsing error|Failed to (?:parse|load) (?!properties|eula)|Unbound values|Unknown registry key"
+    r"|Mixin apply .* failed|Ignoring .*(?:recipe|loot|advancement)|Feature order cycle"
+)
+
+# How each loader starts Minecraft's test server
+RUNS = {
+    "fabric": """
+loom.runs { gametest { server(); vmArg '-Dfabric-api.gametest'; runDir 'run' } }
+""",
+    "neoforge": """
+neoForge.runs { gameTestServer { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', 'fullmod' } }
+""",
+    "forge": """
+minecraft.runs { gameTestServer {
+    workingDirectory project.file('run')
+    property 'forge.enabledGameTestNamespaces', 'fullmod'
+    mods { fullmod { source sourceSets.main } }
+} }
+""",
+}
+RUNS["quilt"] = RUNS["fabric"]
+
+
+def empty_structure() -> bytes:
+    """A 5x5x5 structure file with nothing in it, for the test to stand in."""
+    def name(text: str) -> bytes:
+        return struct.pack(">H", len(text)) + text.encode()
+    lists = b"".join(b"\x09" + name(n) + b"\x0a" + struct.pack(">i", 0) for n in ("entities", "blocks", "palette"))
+    size = b"\x09" + name("size") + b"\x03" + struct.pack(">iiii", 3, 5, 5, 5)
+    version = b"\x03" + name("DataVersion") + struct.pack(">i", 3463)
+    return gzip.compress(b"\x0a" + name("") + size + lists + version + b"\x00")
+
+
+def add_server_checks(root: Path, loader: str, version: str) -> None:
+    """Put ServerChecks.java into an exported project, filled in for its loader and version."""
+    project, mc = make_full_project(version), McVersion(version)
+    fabric = loader in ("fabric", "quilt")
+    new_forge = loader == "forge" and version != "1.20.1"
+
+    def ids(names) -> str:
+        return ", ".join(f'"fullmod:{n}"' for n in names)
+
+    def biome(name: str) -> str:
+        registry = f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.BIOME)"
+        return f"{registry}.{'getValue' if mc.modern else 'get'}(id(\"{name}\"))"
+
+    puddler = "FullmodEntities.PUDDLER" + ("" if fabric else ".get()")
+    old_recipe = "r.getId()" if version == "1.20.1" else "r.id()"
+    fill = {
+        "BLOCKS": ids(b.block_id for b in project.blocks),
+        "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
+                     + [f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)]),
+        "RECIPES": ids(r.recipe_id for r in project.recipes),
+        "LOOT": ids([t.table_id for t in project.loot_tables] + ["blocks/magic_ore", "entities/shadow_beast"]),
+        "ADVANCEMENTS": ids(a.advancement_id for a in project.advancements),
+        "BIOMES": ids(b.biome_id for b in project.biomes),
+        "MOBS": ids(e.entity_id for e in project.entities),
+        "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
+        "PUDDLER": puddler,
+        "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",
+        "CONFIG_FILE": "fullmod.json" if fabric else "fullmod-common.toml",
+        "STATIC": "" if fabric else "static",
+        "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
+        "HAS_RECIPE": "server.getRecipeManager().getRecipes().stream().anyMatch(r -> "
+                      + ("r.id().location()" if mc.modern else old_recipe) + ".equals(id(recipe)))",
+        "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
+                      if mc.modern else "server.getLootData().getLootTable(id(table))",
+        "ADVANCEMENT": f"server.getAdvancements().{'getAdvancement' if version == '1.20.1' else 'get'}(id(advancement))",
+        "PLAINS": biome("minecraft:plains"),
+        "OWN_BIOME": biome("fullmod:crystal_caves"),
+        "PUDDLER_PLACEMENT": f"SpawnPlacements.getPlacementType({puddler}) == "
+                             + mc.spawn_placement_type("IN_WATER")[0],
+    }
+    code = Path(__file__).with_name("ServerChecks.java").read_text()
+    for key, value in fill.items():
+        code = code.replace(f"/*{key}*/", value)
+    # Fabric's config fields are plain values, the others are holders
+    code = re.sub(r"(FullmodConfig\.\w+)/\*GET\*/", r"\1" if fabric else r"\1.get()", code)
+    code = code.replace("/*GET*/", "" if fabric else ".get()")
+    imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
+    if not fabric:
+        package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
+        imports.append(f"{package}.GameTestHolder")
+        annotations = '@GameTestHolder("fullmod")'
+        if not new_forge:
+            imports.append(f"{package}.PrefixGameTestTemplate")
+            annotations += "\n@PrefixGameTestTemplate(false)"
+    code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
+    (root / "src/main/java/com/fullmod/fullmod/ServerChecks.java").write_text(code)
+
+    folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "empty.nbt").write_bytes(empty_structure())
+    # The test server ignores a pack's own dimensions, but it does build its world from this preset
+    data = root / "src/main/resources/data"
+    preset = data / "minecraft/worldgen/world_preset/flat.json"
+    preset.parent.mkdir(parents=True, exist_ok=True)
+    preset.write_text(json.dumps({"dimensions": {
+        "minecraft:overworld": {"type": "minecraft:overworld", "generator": {"type": "minecraft:flat", "settings": {
+            "biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}],
+        }}},
+        "fullmod:fullmod": json.loads((data / "fullmod/dimension/fullmod.json").read_text()),
+    }}))
+    if fabric:
+        path = root / f"src/main/resources/{loader}.mod.json"
+        data = json.loads(path.read_text())
+        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = ["com.fullmod.fullmod.ServerChecks"]
+        path.write_text(json.dumps(data))
+    with (root / "build.gradle").open("a") as f:
+        f.write(RUNS[loader])
+
+
+def gradle(root: Path, log: Path, task: str) -> int:
+    with log.open("w") as f:
+        return subprocess.run(
+            ["gradle", "--no-daemon", "--console=plain", task], cwd=root, stdout=f, stderr=subprocess.STDOUT,
+        ).returncode
+
+
+def build(target: str, out: Path) -> str | None:
+    """Build one export. Returns what went wrong, if anything."""
+    loader, version = target.split("-")
+    root = export_project(make_full_project(version), loader, out / version)
+    log = out / f"{target}.log"
+    code = gradle(root, log, "build")
+    jars = [j for j in (root / "build" / "libs").glob("*.jar") if "sources" not in j.name]
+    return None if code == 0 and len(jars) == 1 else f"build failed, see {log}"
+
+
+def run(target: str, out: Path) -> str | None:
+    """Start the test server with one export. Returns what went wrong, if anything."""
+    loader, version = target.split("-")
+    # Start from fresh sources and a fresh world when an earlier run left some behind
+    for old in ("src", "run"):
+        shutil.rmtree(out / "run" / version / f"fullmod-{loader}" / old, ignore_errors=True)
+    root = export_project(make_full_project(version), loader, out / "run" / version)
+    add_server_checks(root, loader, version)
+    log = out / f"{target}-run.log"
+    gradle(root, log, "runGametest" if loader in ("fabric", "quilt") else "runGameTestServer")
+    text = log.read_text(errors="replace")
+    if rejected := sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line)}):
+        return "\n     ".join(["the game rejected:", *rejected[:12]])
+    return None if "SERVER CHECKS PASSED" in text else f"checks failed, see {log}"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("targets", nargs="*", default=TARGETS, help=f"any of: {', '.join(TARGETS)}")
+    parser.add_argument("--out", type=Path, help="where to put the projects (default: a temporary folder)")
+    parser.add_argument("--run", action="store_true", help="also run the server checks")
+    args = parser.parse_args()
+    out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
+
+    failed = False
+    for target in args.targets:
+        for step in (build, run) if args.run else (build,):
+            problem = step(target, out)
+            print(f"{'FAIL' if problem else 'ok  '} {step.__name__:5} {target}  {problem or ''}".rstrip(), flush=True)
+            failed |= bool(problem)
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,214 @@
+"""What every Java mod export has in common: resources, entity classes and the Gradle files."""
+
+from __future__ import annotations
+
+import json
+from abc import abstractmethod
+from dataclasses import replace
+from pathlib import Path
+
+from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.config import generate_config_class, generate_config_json
+from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
+from mcstudio.codegen.events import generate_event_handler_class
+from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.worldgen import generate_worldgen_files
+from mcstudio.model.entity import EntityType
+from mcstudio.model.project import ModProject
+
+from .base import Exporter, full_item_id
+
+GRADLE_VERSION = "8.14.3"
+
+
+def groovy_string(text: str) -> str:
+    """Single-quoted Groovy literal, which leaves ``$`` alone."""
+    escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+    return f"'{escaped}'"
+
+
+class JavaModExporter(Exporter):
+    """Base for the four mod loaders. ``versions`` lists the Minecraft versions a loader is pinned for."""
+
+    versions: dict[str, dict]
+
+    def export(self, project: ModProject, output_dir: Path) -> Path:
+        loader = self.loader_name()
+        if project.mc_version not in self.versions:
+            raise ValueError(
+                f"The {loader} exporter doesn't support Minecraft {project.mc_version}. "
+                f"Supported: {', '.join(self.versions)}"
+            )
+        self.project = project
+        self.mc = McVersion(project.mc_version)
+        self.pins = self.versions[project.mc_version]
+        self.cls = project.java_class_name
+        self.pkg = project.java_package
+        self.mod_id = f"{self.cls}.MOD_ID"
+        self.root = output_dir / f"{project.mod_id}-{loader}"
+        self.resources = self.root / "src" / "main" / "resources"
+
+        self._write_file(self.root / "build.gradle", self._build_gradle())
+        self._write_file(self.root / "settings.gradle", self._settings_gradle())
+        self._write_file(self.root / "gradle.properties", "org.gradle.jvmargs=-Xmx3G\n")
+        self._write_file(
+            self.root / "gradle" / "wrapper" / "gradle-wrapper.properties",
+            "distributionBase=GRADLE_USER_HOME\n"
+            "distributionPath=wrapper/dists\n"
+            f"distributionUrl=https\\://services.gradle.org/distributions/gradle-{GRADLE_VERSION}-bin.zip\n"
+            "zipStoreBase=GRADLE_USER_HOME\n"
+            "zipStorePath=wrapper/dists\n",
+        )
+        self._write_metadata()
+
+        self._write_mod_class()
+        if project.blocks:
+            self._write_blocks()
+        if project.items:
+            self._write_items()
+        if project.entities:
+            self._write_entities()
+        if self._has_client_class():
+            self._write_client_class()
+        if self._tab_entries():
+            self._write_creative_tab()
+        if project.event_handlers:
+            self._write_java(
+                f"{self.cls}Events",
+                generate_event_handler_class(project.event_handlers, self.pkg, self.cls, loader, self.mc),
+            )
+        if project.config:
+            self._write_java(
+                f"{self.cls}Config",
+                generate_config_class(project.config, self.pkg, self.cls, project.mod_id, loader),
+            )
+            if loader in ("fabric", "quilt"):
+                self._write_file(
+                    self.resources / f"{project.mod_id}.config.json", generate_config_json(project.config),
+                )
+
+        self._write_data(self.resources / "data", project, self.mc)
+        self._write_assets(self.resources / "assets" / project.mod_id, project, self.mc)
+        for path, data in generate_worldgen_files(project, self.mc).items():
+            self._write_json(self.resources / "data" / project.mod_id / path, data)
+        self._write_biome_changes()
+        return self.root
+
+    # --- What each loader does its own way ---
+
+    @abstractmethod
+    def _build_gradle(self) -> str: ...
+
+    @abstractmethod
+    def _settings_gradle(self) -> str: ...
+
+    @abstractmethod
+    def _write_metadata(self) -> None:
+        """The file that tells the loader about the mod."""
+
+    @abstractmethod
+    def _write_mod_class(self) -> None: ...
+
+    @abstractmethod
+    def _write_blocks(self) -> None: ...
+
+    @abstractmethod
+    def _write_items(self) -> None: ...
+
+    @abstractmethod
+    def _write_entity_registry(self) -> None: ...
+
+    @abstractmethod
+    def _write_client_class(self) -> None: ...
+
+    @abstractmethod
+    def _write_creative_tab(self) -> None: ...
+
+    @abstractmethod
+    def _write_biome_changes(self) -> None:
+        """Add the project's features and mob spawns to existing biomes."""
+
+    # --- Shared pieces ---
+
+    def _has_client_class(self) -> bool:
+        return bool(self.project.entities)
+
+    def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
+        folder = self.root / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
+        self._write_file(folder / f"{name}.java", code)
+
+    def _writer(self, *imports: str, sub_package: str = "") -> JavaWriter:
+        w = JavaWriter()
+        w.set_package(f"{self.pkg}.{sub_package}" if sub_package else self.pkg)
+        w.add_import(*imports)
+        w.line()
+        return w
+
+    def _write_entities(self) -> None:
+        for entity in self.project.entities:
+            name = entity.java_class_name
+            entity = replace(entity, goals=[
+                replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
+                if "item" in g.params else g
+                for g in entity.goals
+            ])
+            self._write_java(name, generate_entity_class(entity, self.pkg, self.mc))
+            self._write_java(f"{name}Renderer", generate_entity_renderer(entity, self.pkg, self.cls, self.mc), "client")
+        self._write_entity_registry()
+
+    def _mobs(self) -> list[EntityType]:
+        return [e for e in self.project.entities if is_mob(e)]
+
+    def _spawning_mobs(self) -> list[EntityType]:
+        return [e for e in self._mobs() if e.spawn_rules]
+
+    def _spawn_biomes(self, entity: EntityType) -> list[str]:
+        """Biomes and tags a mob spawns in, with the mod's own biomes given their full ID."""
+        own = {b.biome_id for b in self.project.biomes}
+        return [f"{self.project.mod_id}:{b}" if b in own else b for b in entity.spawn_rules.biomes]
+
+    def _tab_entries(self) -> list[str]:
+        """Registry fields shown in the mod's creative tab, items first so one of them is the icon."""
+        return (
+            [f"{self.cls}Items.{i.java_constant}" for i in self.project.items]
+            + [f"{self.cls}Blocks.{b.java_constant}_ITEM" for b in self.project.blocks if b.has_block_item]
+            + [f"{self.cls}Entities.{e.java_constant}_SPAWN_EGG" for e in self._mobs()]
+        )
+
+    def _toml(self, required: str) -> str:
+        """Forge and NeoForge describe a mod the same way, apart from how a dependency is marked required."""
+        project, loader = self.project, self.loader_name()
+        # A JSON string is also a valid TOML string
+        text = json.dumps
+        return f"""modLoader="javafml"
+loaderVersion="{self.pins["loader_range"]}"
+license={text(project.license)}
+
+[[mods]]
+modId="{project.mod_id}"
+version={text(project.version)}
+displayName={text(project.name)}
+description={text(project.description)}
+authors={text(", ".join(project.authors))}
+
+[[dependencies.{project.mod_id}]]
+modId="{loader}"
+{required}
+versionRange="[{self.pins[loader]},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.{project.mod_id}]]
+modId="minecraft"
+{required}
+versionRange="[{project.mc_version}]"
+ordering="NONE"
+side="BOTH"
+"""
+
+    def _start_mod_class(self, w: JavaWriter, header: str) -> None:
+        w.add_import("com.mojang.logging.LogUtils", "org.slf4j.Logger")
+        w.open_block(header)
+        w.field("public static final", "String", "MOD_ID", to_java_string(self.project.mod_id))
+        w.field("public static final", "Logger", "LOGGER", "LogUtils.getLogger()")
+        w.line()

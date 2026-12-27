@@ -34,6 +34,7 @@ _MATERIAL_COLORS: dict[str, tuple[int, int, int]] = {
 
 # Default color for items
 _ITEM_COLOR: tuple[int, int, int] = (200, 180, 120)
+_ENTITY_COLOR: tuple[int, int, int] = (110, 110, 130)
 
 
 def _make_png(r: int, g: int, b: int, size: int = 16) -> bytes:
@@ -95,6 +96,8 @@ def generate_project_textures(project: ModProject, assets_dir: Path) -> list[Pat
     ``assets_dir`` should be the ``assets/<mod_id>`` directory inside
     the exported project's resources.
 
+    Entities get a 64x64 sheet, the size the humanoid model reads.
+
     Returns a list of generated file paths.
     """
     generated = []
@@ -105,5 +108,10 @@ def generate_project_textures(project: ModProject, assets_dir: Path) -> list[Pat
     for item in project.items:
         path = assets_dir / "textures" / "item" / f"{item.item_id}.png"
         generate_item_texture(item, path)
+        generated.append(path)
+    for entity in project.entities:
+        path = assets_dir / "textures" / "entity" / f"{entity.entity_id}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(_make_png(*_ENTITY_COLOR, size=64))
         generated.append(path)
     return generated

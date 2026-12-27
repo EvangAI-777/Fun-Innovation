@@ -2,470 +2,320 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.java import to_java_string, to_pascal_case
+from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
+from mcstudio.model.entity import EntityType
 
-from mcstudio.model.project import ModProject
-from mcstudio.codegen.java import JavaWriter, to_java_string, to_pascal_case
-from .base import Exporter, _register
-
-# Fabric Loom Gradle versions tied to MC version
-_FABRIC_VERSIONS = {
-    "1.21.4": {"fabric_api": "0.114.0+1.21.4", "yarn": "1.21.4+build.8", "loader": "0.16.10", "loom": "1.9-SNAPSHOT"},
-    "1.21.3": {"fabric_api": "0.110.5+1.21.3", "yarn": "1.21.3+build.4", "loader": "0.16.9", "loom": "1.9-SNAPSHOT"},
-    "1.20.4": {"fabric_api": "0.97.0+1.20.4", "yarn": "1.20.4+build.3", "loader": "0.15.11", "loom": "1.7-SNAPSHOT"},
-}
-_DEFAULT_VERSIONS = {"fabric_api": "0.114.0+1.21.4", "yarn": "1.21.4+build.8", "loader": "0.16.10", "loom": "1.9-SNAPSHOT"}
+from .base import _register
+from .java_mod import JavaModExporter, groovy_string
 
 
 @_register
-class FabricExporter(Exporter):
+class FabricExporter(JavaModExporter):
+    versions = {
+        "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.16.10", "loom": "1.9.2"},
+        "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.16.10", "loom": "1.9.2"},
+        "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.16.10", "loom": "1.9.2"},
+    }
+
+    # Where Quilt differs
+    loom_plugin = "fabric-loom"
+    loader_artifact = "net.fabricmc:fabric-loader"
+    mavens = ["https://maven.fabricmc.net/"]
+
     def loader_name(self) -> str:
         return "fabric"
 
-    def export(self, project: ModProject, output_dir: Path) -> Path:
-        root = output_dir / f"{project.mod_id}-fabric"
-        versions = _FABRIC_VERSIONS.get(project.mc_version, _DEFAULT_VERSIONS)
+    # --- Gradle and metadata ---
 
-        self._write_build_gradle(root, project, versions)
-        self._write_gradle_properties(root, project, versions)
-        self._write_settings_gradle(root, project)
-        self._write_fabric_mod_json(root, project)
-        self._write_mod_class(root, project)
-        self._write_block_registry(root, project)
-        self._write_item_registry(root, project)
-        self._write_entity_registry(root, project)
-        self._write_creative_tab(root, project)
-        self._write_worldgen(root, project)
-        self._write_recipes(root, project)
-        self._write_loot_tables(root, project)
-        self._write_tag_files(root / "src" / "main" / "resources" / "data", project)
-        self._write_advancements(root / "src" / "main" / "resources" / "data", project)
-        self._write_event_handlers(root, project, "fabric")
-        self._write_config(root, project, "fabric")
-        self._write_blockstate_models(root, project)
-        assets = root / "src" / "main" / "resources" / "assets" / project.mod_id
-        self._write_textures(assets, project)
-        lang = self._generate_lang(project)
-        if lang:
-            self._write_json(assets / "lang" / "en_us.json", lang)
+    def _maven_lines(self, indent: str) -> str:
+        return "".join(f"{indent}maven {{ url = '{url}' }}\n" for url in self.mavens)
 
-        return root
-
-    def _write_build_gradle(self, root: Path, project: ModProject, versions: dict) -> None:
-        content = f"""plugins {{
-    id 'fabric-loom' version '{versions["loom"]}'
-    id 'maven-publish'
+    def _build_gradle(self) -> str:
+        return f"""plugins {{
+    id '{self.loom_plugin}' version '{self.pins["loom"]}'
 }}
 
-version = project.mod_version
-group = project.maven_group
+version = {groovy_string(self.project.version)}
+group = 'com.{self.project.mod_id}'
 
 base {{
-    archivesName = project.archives_base_name
+    archivesName = '{self.project.mod_id}'
 }}
 
 repositories {{
-}}
+{self._maven_lines("    ")}}}
 
 dependencies {{
-    minecraft "com.mojang:minecraft:${{project.minecraft_version}}"
-    mappings "net.fabricmc:yarn:${{project.yarn_mappings}}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${{project.loader_version}}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${{project.fabric_version}}"
-}}
-
-processResources {{
-    inputs.property "version", project.version
-    filteringCharset "UTF-8"
-
-    filesMatching("fabric.mod.json") {{
-        expand "version": project.version
-    }}
-}}
-
-tasks.withType(JavaCompile).configureEach {{
-    it.options.release = 21
+    minecraft 'com.mojang:minecraft:{self.project.mc_version}'
+    mappings loom.officialMojangMappings()
+    modImplementation '{self.loader_artifact}:{self.pins["loader"]}'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:{self.pins["fabric_api"]}'
 }}
 
 java {{
     withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+}}
+
+tasks.withType(JavaCompile).configureEach {{
+    options.encoding = 'UTF-8'
+    options.release = {self.mc.java}
 }}
 """
-        self._write_file(root / "build.gradle", content)
 
-    def _write_gradle_properties(self, root: Path, project: ModProject, versions: dict) -> None:
-        content = f"""org.gradle.jvmargs=-Xmx1G
-minecraft_version={project.mc_version}
-yarn_mappings={versions["yarn"]}
-loader_version={versions["loader"]}
-mod_version={project.version}
-maven_group=com.{project.mod_id}
-archives_base_name={project.mod_id}
-fabric_version={versions["fabric_api"]}
+    def _settings_gradle(self) -> str:
+        return f"""pluginManagement {{
+    repositories {{
+{self._maven_lines("        ")}        mavenCentral()
+        gradlePluginPortal()
+    }}
+}}
+
+rootProject.name = '{self.project.mod_id}'
 """
-        self._write_file(root / "gradle.properties", content)
 
-    def _write_settings_gradle(self, root: Path, project: ModProject) -> None:
-        self._write_file(root / "settings.gradle", f'pluginManagement {{\n    repositories {{\n        maven {{ url = "https://maven.fabricmc.net/" }}\n        mavenCentral()\n        gradlePluginPortal()\n    }}\n}}\n')
+    def _transparent_blocks(self) -> list[str]:
+        return [b.java_constant for b in self.project.blocks if b.transparent]
 
-    def _write_fabric_mod_json(self, root: Path, project: ModProject) -> None:
-        mod_json = {
+    def _has_client_class(self) -> bool:
+        return bool(self.project.entities or self._transparent_blocks())
+
+    def _entrypoints(self) -> dict[str, list[str]]:
+        points = {"main": [f"{self.pkg}.{self.cls}"]}
+        if self._has_client_class():
+            points["client"] = [f"{self.pkg}.client.{self.cls}Client"]
+        return points
+
+    def _write_metadata(self) -> None:
+        project = self.project
+        self._write_json(self.resources / "fabric.mod.json", {
             "schemaVersion": 1,
             "id": project.mod_id,
-            "version": "${version}",
+            "version": project.version,
             "name": project.name,
             "description": project.description,
             "authors": project.authors,
             "contact": {},
             "license": project.license,
             "environment": "*",
-            "entrypoints": {
-                "main": [f"{project.java_package}.{project.java_class_name}"],
-            },
+            "entrypoints": self._entrypoints(),
             "depends": {
-                "fabricloader": ">=0.16.0",
+                "fabricloader": f">={self.pins['loader']}",
                 "minecraft": f"~{project.mc_version}",
-                "java": ">=21",
+                "java": f">={self.mc.java}",
                 "fabric-api": "*",
             },
-        }
-        res = root / "src" / "main" / "resources"
-        self._write_json(res / "fabric.mod.json", mod_json)
+        })
 
-    def _write_mod_class(self, root: Path, project: ModProject) -> None:
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        w = JavaWriter()
-        w.set_package(pkg)
-        w.add_import("net.fabricmc.api.ModInitializer")
-        w.add_import("org.slf4j.Logger")
-        w.add_import("org.slf4j.LoggerFactory")
-        w.line()
-        w.open_block(f"public class {cls_name} implements ModInitializer")
-        w.field("public static final", "String", "MOD_ID", to_java_string(project.mod_id))
-        w.field("public static final", "Logger", "LOGGER", f"LoggerFactory.getLogger(MOD_ID)")
-        w.line()
+    # --- Java ---
+
+    def _write_mod_class(self) -> None:
+        w = self._writer("net.fabricmc.api.ModInitializer")
+        self._start_mod_class(w, f"public class {self.cls} implements ModInitializer")
         w.annotation("Override")
         w.open_block("public void onInitialize()")
-        w.line(f"LOGGER.info(\"Initializing {project.name}\");")
-        if project.blocks:
-            w.line(f"{cls_name}Blocks.register();")
-        if project.items:
-            w.line(f"{cls_name}Items.register();")
-        if project.entities:
-            w.line(f"{cls_name}Entities.register();")
-        if project.blocks or project.items:
-            w.line(f"{cls_name}CreativeTab.register();")
+        self._write_startup(w)
+        w.close_block()
+        w.close_block()
+        self._write_java(self.cls, w.build())
+
+    def _write_startup(self, w) -> None:
+        project = self.project
+        if project.config:
+            w.line(f"{self.cls}Config.load();")
+        for present, part in (
+            (project.blocks, "Blocks"),
+            (project.items, "Items"),
+            (project.entities, "Entities"),
+            (self._tab_entries(), "CreativeTab"),
+            (project.event_handlers, "Events"),
+        ):
+            if present:
+                w.line(f"{self.cls}{part}.register();")
         for biome in project.biomes:
-            biome_cls = to_pascal_case(biome.biome_id)
-            w.line(f"{biome_cls}BiomeFeatures.register();")
-        if project.event_handlers:
-            w.line(f"{cls_name}Events.register();")
-        w.close_block()
-        w.close_block()
+            if biome.features:
+                w.line(f"{to_pascal_case(biome.biome_id)}BiomeFeatures.register();")
+        w.line(f"LOGGER.info({to_java_string(f'Initializing {project.name}')});")
 
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(root / "src" / "main" / "java" / pkg_path / f"{cls_name}.java", w.build())
+    def _register_expr(self, registry: str, path: str, value: str) -> str:
+        return f"Registry.register(BuiltInRegistries.{registry}, {self.mc.location(self.mod_id, path)}, {value})"
 
-    def _write_block_registry(self, root: Path, project: ModProject) -> None:
-        if not project.blocks:
-            return
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        w = JavaWriter()
-        w.set_package(pkg)
-        w.add_import(
-            "net.minecraft.block.AbstractBlock",
-            "net.minecraft.block.Block",
-            "net.minecraft.item.BlockItem",
-            "net.minecraft.item.Item",
-            "net.minecraft.registry.Registries",
-            "net.minecraft.registry.Registry",
-            "net.minecraft.util.Identifier",
-        )
+    _REGISTRY_IMPORTS = (
+        "net.minecraft.core.Registry",
+        "net.minecraft.core.registries.BuiltInRegistries",
+        "net.minecraft.resources.ResourceLocation",
+    )
+
+    def _empty_register(self, w) -> None:
         w.line()
-        w.open_block(f"public class {cls_name}Blocks")
-        for block in project.blocks:
-            props = f"AbstractBlock.Settings.create().strength({block.hardness}f, {block.resistance}f)"
-            if block.luminance:
-                props += f".luminance(state -> {block.luminance})"
-            if block.no_collision:
-                props += ".noCollision()"
-            if block.requires_tool:
-                props += ".requiresTool()"
-            w.field(
-                "public static final", "Block", block.java_constant,
-                f"new Block({props})",
-            )
-        w.line()
+        w.comment("Loading this class is what registers its fields")
         w.open_block("public static void register()")
-        for block in project.blocks:
-            rl = f'Identifier.of({cls_name}.MOD_ID, "{block.block_id}")'
-            w.line(f"Registry.register(Registries.BLOCK, {rl}, {block.java_constant});")
+        w.close_block()
+
+    def _write_blocks(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, *self.mc.block_imports())
+        w.open_block(f"public class {self.cls}Blocks")
+        for block in self.project.blocks:
+            name = block.java_constant
+            value = f"new Block({self.mc.block_properties(block, self.mod_id)})"
+            w.field("public static final", "Block", name, self._register_expr("BLOCK", block.block_id, value))
             if block.has_block_item:
-                w.line(f"Registry.register(Registries.ITEM, {rl}, new BlockItem({block.java_constant}, new Item.Settings()));")
+                props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
+                value = f"new BlockItem({name}, {props})"
+                w.field("public static final", "Item", f"{name}_ITEM", self._register_expr("ITEM", block.block_id, value))
+        self._empty_register(w)
         w.close_block()
-        w.close_block()
+        self._write_java(f"{self.cls}Blocks", w.build())
 
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(root / "src" / "main" / "java" / pkg_path / f"{cls_name}Blocks.java", w.build())
-
-    def _write_item_registry(self, root: Path, project: ModProject) -> None:
-        if not project.items:
-            return
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        w = JavaWriter()
-        w.set_package(pkg)
-        w.add_import(
-            "net.minecraft.item.Item",
-            "net.minecraft.registry.Registries",
-            "net.minecraft.registry.Registry",
-            "net.minecraft.util.Identifier",
+    def _write_items(self) -> None:
+        items = self.project.items
+        w = self._writer(
+            *self._REGISTRY_IMPORTS, *self.mc.item_imports(items),
+            "net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents",
+            "net.minecraft.world.item.CreativeModeTabs",
         )
-        if any(i.is_food for i in project.items):
-            w.add_import("net.minecraft.component.type.FoodComponent")
-        w.line()
-        w.open_block(f"public class {cls_name}Items")
-        for item in project.items:
-            settings = "new Item.Settings()"
-            if item.max_stack_size != 64:
-                settings += f".maxCount({item.max_stack_size})"
-            if item.fireproof:
-                settings += ".fireproof()"
-            if item.is_food:
-                food = item.food
-                food_builder = (
-                    f"new FoodComponent.Builder()"
-                    f".nutrition({food.nutrition}).saturationModifier({food.saturation}f)"
-                )
-                if food.is_meat:
-                    food_builder += ".meat()"
-                if food.can_always_eat:
-                    food_builder += ".alwaysEdible()"
-                food_builder += ".build()"
-                settings += f".food({food_builder})"
-            w.field("public static final", "Item", item.java_constant, f"new Item({settings})")
+        w.open_block(f"public class {self.cls}Items")
+        for item in items:
+            value = self.mc.new_item(item, self.mod_id)
+            w.field("public static final", "Item", item.java_constant, self._register_expr("ITEM", item.item_id, value))
         w.line()
         w.open_block("public static void register()")
-        for item in project.items:
-            rl = f'Identifier.of({cls_name}.MOD_ID, "{item.item_id}")'
-            w.line(f"Registry.register(Registries.ITEM, {rl}, {item.java_constant});")
+        for item in items:
+            tab = f"CreativeModeTabs.{item.creative_tab.name}"
+            w.line(f"ItemGroupEvents.modifyEntriesEvent({tab}).register(entries -> entries.accept({item.java_constant}));")
         w.close_block()
         w.close_block()
+        self._write_java(f"{self.cls}Items", w.build())
 
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(root / "src" / "main" / "java" / pkg_path / f"{cls_name}Items.java", w.build())
-
-    def _write_creative_tab(self, root: Path, project: ModProject) -> None:
-        if not project.blocks and not project.items:
-            return
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        tab_label = project.creative_tab_label or project.name
-        w = JavaWriter()
-        w.set_package(pkg)
-        w.add_import("net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup")
-        w.add_import("net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents")
-        w.add_import("net.minecraft.core.Registry")
-        w.add_import("net.minecraft.core.registries.BuiltInRegistries")
-        w.add_import("net.minecraft.network.chat.Component")
-        w.add_import("net.minecraft.resources.ResourceLocation")
-        w.add_import("net.minecraft.world.item.CreativeModeTab")
-        w.add_import("net.minecraft.world.item.ItemStack")
-        w.line()
-        w.open_block(f"public class {cls_name}CreativeTab")
-        w.field("public static final", "ResourceLocation", "TAB_ID",
-                f'ResourceLocation.fromNamespaceAndPath({cls_name}.MOD_ID, "creative_tab")')
-        w.line()
-        w.open_block("public static void register()")
-        w.line(f"CreativeModeTab tab = FabricItemGroup.builder()")
-        w.line(f'    .title(Component.translatable("itemGroup.{project.mod_id}"))')
-        # Use first block or item as icon
-        if project.blocks:
-            w.line(f"    .icon(() -> new ItemStack({cls_name}Blocks.{project.blocks[0].java_constant}))")
-        elif project.items:
-            w.line(f"    .icon(() -> new ItemStack({cls_name}Items.{project.items[0].java_constant}))")
-        w.line("    .displayItems((params, output) -> {")
-        for block in project.blocks:
-            w.line(f"        output.accept({cls_name}Blocks.{block.java_constant});")
-        for item in project.items:
-            w.line(f"        output.accept({cls_name}Items.{item.java_constant});")
-        w.line("    })")
-        w.line("    .build();")
-        w.line("Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, TAB_ID, tab);")
-        w.close_block()
-        w.close_block()
-
-        pkg_path = pkg.replace(".", "/")
-        self._write_file(root / "src" / "main" / "java" / pkg_path / f"{cls_name}CreativeTab.java", w.build())
-
-        # Add lang entry for the tab
-        # (handled by _generate_lang if we add it there, but we also add to mod class)
-
-    def _write_worldgen(self, root: Path, project: ModProject) -> None:
-        if not project.biomes:
-            return
-        from mcstudio.codegen.worldgen import (
-            generate_biome_json,
-            generate_configured_feature_json,
-            generate_placed_feature_json,
-            generate_fabric_biome_modifications,
-        )
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        pkg_path = pkg.replace(".", "/")
-        data = root / "src" / "main" / "resources" / "data" / project.mod_id
-
-        for biome in project.biomes:
-            self._write_json(
-                data / "worldgen" / "biome" / f"{biome.biome_id}.json",
-                generate_biome_json(biome, project.mod_id),
-            )
-            for feature in biome.features:
-                self._write_json(
-                    data / "worldgen" / "configured_feature" / f"{feature.feature_id}.json",
-                    generate_configured_feature_json(feature, project.mod_id),
-                )
-                self._write_json(
-                    data / "worldgen" / "placed_feature" / f"{feature.feature_id}.json",
-                    generate_placed_feature_json(feature, project.mod_id),
-                )
-            # Fabric biome modifications class
-            code = generate_fabric_biome_modifications(biome, pkg, cls_name)
-            biome_cls = to_pascal_case(biome.biome_id)
-            self._write_file(
-                root / "src" / "main" / "java" / pkg_path / f"{biome_cls}BiomeFeatures.java", code,
-            )
-
-    def _write_entity_registry(self, root: Path, project: ModProject) -> None:
-        if not project.entities:
-            return
-        from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer
-        pkg = project.java_package
-        cls_name = project.java_class_name
-        pkg_path = pkg.replace(".", "/")
-
-        # Write individual entity classes
-        for entity in project.entities:
-            code = generate_entity_class(entity, pkg)
-            self._write_file(
-                root / "src" / "main" / "java" / pkg_path / f"{entity.java_class_name}.java", code,
-            )
-            renderer_code = generate_entity_renderer(entity, pkg, cls_name)
-            self._write_file(
-                root / "src" / "main" / "java" / pkg_path / "client" / f"{entity.java_class_name}Renderer.java",
-                renderer_code,
-            )
-
-        # Write entity registry class
-        w = JavaWriter()
-        w.set_package(pkg)
-        w.add_import(
-            "net.minecraft.core.Registry",
-            "net.minecraft.core.registries.BuiltInRegistries",
-            "net.minecraft.resources.ResourceLocation",
+    def _write_entity_registry(self) -> None:
+        w = self._writer(
+            *self._REGISTRY_IMPORTS, *self.mc.id_imports(),
+            "net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry",
             "net.minecraft.world.entity.EntityType",
             "net.minecraft.world.entity.MobCategory",
-            "net.minecraft.world.item.Item",
-            "net.minecraft.world.item.SpawnEggItem",
         )
-        if any(e.attributes for e in project.entities):
-            w.add_import(
-                "net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry",
-            )
-        w.line()
-        w.open_block(f"public class {cls_name}Entities")
-        for entity in project.entities:
-            cat = entity.spawn_rules.category.value.upper() if entity.spawn_rules else "CREATURE"
-            builder = (
-                f'EntityType.Builder.of({entity.java_class_name}::new, MobCategory.{cat})'
-                f'.sized({entity.width}f, {entity.height}f)'
-            )
-            if entity.fireproof:
-                builder += ".fireImmune()"
+        w.open_block(f"public class {self.cls}Entities")
+        for entity in self.project.entities:
+            name = entity.java_constant
             w.field(
-                "public static final", f"EntityType<{entity.java_class_name}>",
-                entity.java_constant,
-                f'{builder}.build()',
+                "public static final", f"EntityType<{entity.java_class_name}>", name,
+                self._register_expr("ENTITY_TYPE", entity.entity_id, self.mc.entity_type(entity, self.mod_id)),
             )
+            if is_mob(entity):
+                w.add_import("net.minecraft.world.item.Item", "net.minecraft.world.item.SpawnEggItem")
+                egg = f"new SpawnEggItem({self.mc.spawn_egg_args(entity, name, self.mod_id)})"
+                w.field(
+                    "public static final", "Item", f"{name}_SPAWN_EGG",
+                    self._register_expr("ITEM", f"{entity.entity_id}_spawn_egg", egg),
+                )
         w.line()
         w.open_block("public static void register()")
-        for entity in project.entities:
-            rl = f'ResourceLocation.fromNamespaceAndPath({cls_name}.MOD_ID, "{entity.entity_id}")'
-            w.line(f"Registry.register(BuiltInRegistries.ENTITY_TYPE, {rl}, {entity.java_constant});")
-            # Spawn egg
-            w.line(f'Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath({cls_name}.MOD_ID, "{entity.entity_id}_spawn_egg"), new SpawnEggItem({entity.java_constant}, 0x333333, 0x999999, new Item.Properties()));')
-            # Attributes
-            if entity.attributes:
-                w.line(f"FabricDefaultAttributeRegistry.register({entity.java_constant}, {entity.java_class_name}.createAttributes());")
+        for entity in self.project.entities:
+            attributes, attributes_import = default_attributes(entity, self.mc)
+            if attributes_import:
+                w.add_import(attributes_import)
+            w.line(f"FabricDefaultAttributeRegistry.register({entity.java_constant}, {attributes});")
+        for entity in self._spawning_mobs():
+            self._write_spawning(w, entity)
         w.close_block()
         w.close_block()
+        self._write_java(f"{self.cls}Entities", w.build())
 
-        self._write_file(
-            root / "src" / "main" / "java" / pkg_path / f"{cls_name}Entities.java", w.build(),
+    def _write_spawning(self, w, entity: EntityType) -> None:
+        placement, rule_import, rule = spawn_placement(entity)
+        type_expr, type_import = self.mc.spawn_placement_type(placement)
+        w.add_import(
+            "net.fabricmc.fabric.api.biome.v1.BiomeModifications",
+            "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
+            "net.minecraft.world.entity.SpawnPlacements",
+            "net.minecraft.world.level.levelgen.Heightmap",
+            type_import, rule_import,
+        )
+        name, rules = entity.java_constant, entity.spawn_rules
+        w.line(
+            f"SpawnPlacements.register({name}, {type_expr}, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, "
+            f"{rule_import.rsplit('.', 1)[-1]}::{rule});"
+        )
+        selectors = []
+        biomes = self._spawn_biomes(entity)
+        if not biomes:
+            selectors.append("BiomeSelectors.foundInOverworld()")
+        for biome in biomes:
+            w.add_import("net.minecraft.core.registries.Registries")
+            location = self.mc.full_location(biome.removeprefix("#"))
+            if biome.startswith("#"):
+                w.add_import("net.minecraft.tags.TagKey")
+                selectors.append(f"BiomeSelectors.tag(TagKey.create(Registries.BIOME, {location}))")
+            else:
+                w.add_import("net.minecraft.resources.ResourceKey")
+                selectors.append(f"BiomeSelectors.includeByKey(ResourceKey.create(Registries.BIOME, {location}))")
+        selector = selectors[0] + "".join(f".or({s})" for s in selectors[1:])
+        w.line(
+            f"BiomeModifications.addSpawn({selector}, MobCategory.{rules.category.name}, {name}, "
+            f"{rules.weight}, {rules.min_group}, {rules.max_group});"
         )
 
-    def _write_recipes(self, root: Path, project: ModProject) -> None:
-        for recipe in project.recipes:
-            data_path = (
-                root / "src" / "main" / "resources" / "data"
-                / project.mod_id / "recipe" / f"{recipe.recipe_id}.json"
+    def _write_client_class(self) -> None:
+        w = self._writer(
+            "net.fabricmc.api.ClientModInitializer",
+            sub_package="client",
+        )
+        blocks = self._transparent_blocks()
+        if self.project.entities:
+            w.add_import(
+                "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry", f"{self.pkg}.{self.cls}Entities",
             )
-            self._write_json(data_path, self._recipe_to_json(recipe))
+        if blocks:
+            w.add_import(
+                "net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap",
+                "net.minecraft.client.renderer.RenderType", f"{self.pkg}.{self.cls}Blocks",
+            )
+        w.open_block(f"public class {self.cls}Client implements ClientModInitializer")
+        w.annotation("Override")
+        w.open_block("public void onInitializeClient()")
+        for block in blocks:
+            w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
+        for entity in self.project.entities:
+            w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}Client", w.build(), "client")
 
-    def _write_loot_tables(self, root: Path, project: ModProject) -> None:
-        for lt in project.loot_tables:
-            data_path = (
-                root / "src" / "main" / "resources" / "data"
-                / project.mod_id / "loot_table" / f"{lt.table_id}.json"
-            )
-            self._write_json(data_path, self._loot_table_to_json(lt, project.mod_id))
+    def _write_creative_tab(self) -> None:
+        entries = self._tab_entries()
+        w = self._writer(
+            *self._REGISTRY_IMPORTS,
+            "net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup",
+            "net.minecraft.network.chat.Component",
+            "net.minecraft.world.item.CreativeModeTab",
+            "net.minecraft.world.item.ItemStack",
+        )
+        w.open_block(f"public class {self.cls}CreativeTab")
+        w.line(f"public static final CreativeModeTab TAB = FabricItemGroup.builder()")
+        w.line(f'    .title(Component.translatable("itemGroup.{self.project.mod_id}"))')
+        w.line(f"    .icon(() -> new ItemStack({entries[0]}))")
+        w.line("    .displayItems((params, output) -> {")
+        for entry in entries:
+            w.line(f"        output.accept({entry});")
+        w.line("    })")
+        w.line("    .build();")
+        w.line()
+        w.open_block("public static void register()")
+        w.line(f"{self._register_expr('CREATIVE_MODE_TAB', 'creative_tab', 'TAB')};")
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}CreativeTab", w.build())
 
-    def _write_blockstate_models(self, root: Path, project: ModProject) -> None:
-        res = root / "src" / "main" / "resources"
-        for block in project.blocks:
-            # Blockstate JSON
-            blockstate = {
-                "variants": {
-                    "": {"model": f"{project.mod_id}:block/{block.block_id}"}
-                }
-            }
-            self._write_json(
-                res / "assets" / project.mod_id / "blockstates" / f"{block.block_id}.json",
-                blockstate,
-            )
-            # Block model JSON (simple cube)
-            block_model = {
-                "parent": "minecraft:block/cube_all",
-                "textures": {
-                    "all": f"{project.mod_id}:block/{block.block_id}"
-                }
-            }
-            self._write_json(
-                res / "assets" / project.mod_id / "models" / "block" / f"{block.block_id}.json",
-                block_model,
-            )
-            # Block item model
-            if block.has_block_item:
-                item_model = {
-                    "parent": f"{project.mod_id}:block/{block.block_id}"
-                }
-                self._write_json(
-                    res / "assets" / project.mod_id / "models" / "item" / f"{block.block_id}.json",
-                    item_model,
-                )
-        # Item models
-        for item in project.items:
-            item_model = {
-                "parent": "minecraft:item/generated",
-                "textures": {
-                    "layer0": f"{project.mod_id}:item/{item.item_id}"
-                }
-            }
-            self._write_json(
-                res / "assets" / project.mod_id / "models" / "item" / f"{item.item_id}.json",
-                item_model,
+    def _write_biome_changes(self) -> None:
+        new = {f.feature_id for f in unique_features(self.project.biomes)}
+        for biome in self.project.biomes:
+            if not biome.features:
+                continue
+            # A feature that several biomes share is added to the Overworld once
+            features = [f for f in biome.features if f.feature_id in new]
+            new -= {f.feature_id for f in features}
+            self._write_java(
+                f"{to_pascal_case(biome.biome_id)}BiomeFeatures",
+                generate_fabric_biome_modifications(biome, self.pkg, self.cls, self.mc, features),
             )

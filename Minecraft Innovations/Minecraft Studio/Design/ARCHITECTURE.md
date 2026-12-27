@@ -202,9 +202,9 @@ Each exporter generates a complete, buildable project:
 | Target | Build System | Key Patterns |
 |--------|-------------|--------------|
 | Forge (`src/export/forge/`) | Forge Gradle | `@Mod`, `DeferredRegister`, Forge event bus |
-| NeoForge (`src/export/neoforge/`) | NeoForge Gradle | `@Mod`, NeoForge registry, NeoForge events |
+| NeoForge (`src/export/neoforge/`) | ModDevGradle | `@Mod`, NeoForge registry, NeoForge events |
 | Fabric (`src/export/fabric/`) | Fabric Loom | `ModInitializer`, `Registry.register`, Fabric callbacks |
-| Quilt (`src/export/quilt/`) | Quilt Loom | Quilt `ModInitializer`, Quilt registry, Quilt API |
+| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`, Fabric API on Quilt Loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
 | Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides |
 
@@ -283,7 +283,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Project Model -- Serialization | JSON save/load with full round-trip | Done |
 | Export Engine -- Fabric | Complete Fabric Loom project generation | Done |
 | Export Engine -- Forge | Complete Forge Gradle project generation | Done |
-| Export Engine -- NeoForge | Complete NeoForge Gradle project generation | Done |
+| Export Engine -- NeoForge | Complete ModDevGradle project generation | Done |
 | Export Engine -- Data Pack | Vanilla data pack generation | Done |
 | Export Engine -- Quilt | Quilt Loom project generation | Done |
 | Export Engine -- Resource Pack | Standalone resource pack generation | Done |
@@ -302,7 +302,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt) plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-219 passing tests. Zero external dependencies.
+399 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 
