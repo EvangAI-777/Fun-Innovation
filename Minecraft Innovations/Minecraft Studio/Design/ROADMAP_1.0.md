@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.4.0)
 
-Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, vanilla data pack, or resource pack. 399 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 6 export targets, checked by building one mod that uses everything on all 13 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, vanilla data pack, or resource pack. 556 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 6 export targets, checked by building one mod that uses everything on all 13 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 7 types), loot tables, entities (8 base classes, 15 AI goals), biomes/world gen (11 feature types), advancements, event handlers (14 event types), mod configs (typed entries with ranges)
@@ -19,7 +19,8 @@ Layers 1-2 are complete. The Python testing phase proves the core abstraction: d
 - Resource pack export: pack.mcmeta, blockstate/model JSONs, lang file, textures, sounds.json
 - Placeholder texture generation (stdlib-only PNG writer)
 - Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
-- CLI: new, add-block, add-item, export, info, loaders
+- Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
+- CLI: new, add-block, add-item, validate, export, info, loaders
 
 ## The Layers to 1.0
 
@@ -58,7 +59,7 @@ Build the editor logic as Python APIs that manipulate the model programmatically
 | World gen editor API (biome parameter conflict detection, feature preview data) | Medium | High |
 | Block property editor API (material presets, property templates) | Small | Medium |
 | Item property editor API (food/tool templates, enchantability presets) | Small | Medium |
-| Validation engine (cross-reference checking: recipes reference valid items, loot tables reference valid blocks, etc.) | Medium | High |
+| Validation engine (cross-reference checking: recipes reference valid items, loot tables reference valid blocks, etc.) | Medium | **Done** (`mcstudio.validate`) |
 | Undo/redo system for model mutations | Medium | High |
 
 **Exit criteria:** Every visual editor described in ARCHITECTURE.md has a programmatic API that can be driven from tests. A comprehensive validation pass catches dangling references, invalid IDs, and impossible configurations.
@@ -187,7 +188,7 @@ The hardest problems on the path to 1.0, in order of risk:
 Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
-- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, Quilt and resource pack exporters. 6 export targets, 399 tests.
+- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, Quilt and resource pack exporters. 6 export targets, 556 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.

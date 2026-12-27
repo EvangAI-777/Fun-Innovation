@@ -439,3 +439,10 @@ class TestCli:
         assert "--force" in capsys.readouterr().err and not out.exists()
         assert self.run(monkeypatch, "export", broken, loader, "-o", out, "--force") == 0
         assert out.exists()
+
+    def test_forcing_something_impossible_is_a_message(self, monkeypatch, capsys, tmp_path):
+        p = project()
+        p.add_entity(EntityType("beast", goals=[AIGoal(AIGoalType.PANIC, 1, {"speed": "fast"})]))
+        path = p.save(tmp_path / "demo.json")
+        assert self.run(monkeypatch, "export", path, "fabric", "-o", tmp_path, "--force") == 1
+        assert "mcstudio: can't multiply" in capsys.readouterr().err

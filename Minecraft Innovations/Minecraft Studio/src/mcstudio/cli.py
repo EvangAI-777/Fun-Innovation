@@ -97,7 +97,7 @@ def cmd_export(args: argparse.Namespace) -> None:
     loader = args.loader
     try:
         path = export_project(project, loader, output_dir)
-    except ValueError as error:
+    except (TypeError, ValueError) as error:
         sys.exit(f"mcstudio: {error}")
     print(f"Exported {project.name} for {loader}: {path}")
 

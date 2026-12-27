@@ -290,7 +290,8 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Export Engine -- Multiloader | Architectury project generation | Not started |
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
 | Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
-| CLI | 6 commands: new, add-block, add-item, export, info, loaders | Done |
+| Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
+| CLI | 7 commands: new, add-block, add-item, validate, export, info, loaders | Done |
 | Explorer Panel | -- | Not started (Layer 4) |
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
@@ -302,7 +303,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt) plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-399 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+556 passing tests, plus a build and server check on all 13 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 
