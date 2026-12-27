@@ -2,7 +2,7 @@
 
 Mathematics across universes, creative tools born from the same philosophy, and anything else that treats "omniversal" as a design principle -- meaning it works everywhere, for everyone, with zero dependencies.
 
-Three projects so far. One defines a formal mathematical notation for describing transformations across dimensional spaces. One implements nine mathematical universes in a single calculator. One is a creative writing tool with built-in AI collaboration. What they share: each is a single file, each runs in any browser, each does something that previously required specialized software -- and each does it with genuine depth, not a toy demo.
+Four projects so far. One defines a formal mathematical notation for describing transformations across dimensional spaces. One implements nine mathematical universes in a single calculator. One is a creative writing tool with built-in AI collaboration. One is an interactive study of leadership under uncertainty. What they share: each is a single file, each runs in any browser, each does something that previously required specialized software -- and each does it with genuine depth, not a toy demo.
 
 ## What Belongs Here
 
@@ -27,11 +27,12 @@ Projects that require package managers, build steps, external services, or API k
 | Omniversal Mathematics | `Omniversal Mathematics/` | -- | Specification complete | Formal notation system for transformations across dimensional spaces -- 14 fundamental operations, traversal state model, expression grammar. See [`MATHME.md`](./Omniversal%20Mathematics/MATHME.md) for the full spec. |
 | Omniversal Calculator | `Omniversal Calculator/` | v1.4.0 | Built | Nine mathematical universes in a single browser-based interface -- real, complex, modular, matrix, quaternion, boolean, tropical, dual, and omnidirectional. 171 tests |
 | Omni Writer | `Omni Writer/` | v2.1.0 | Built | Creative writing tool with AI Mode -- rich text editing, multi-chapter management, story library, export to .txt/.md/.html, AI continuation/enhancement/generation with 3 providers (Gemini, OpenAI, Anthropic) plus experimental Perchance (perchance.org only), Ideas panel, directive steering, purple prose guard, paragraph undo and ratings. 122 tests |
+| The Loop of Resolution | `The Loop of Resolution/` | v1.0.0 | Built | Interactive study of authentic leadership -- three branching scenarios with hidden stances, a live 32-agent simulation with four sliders and four presets, and field notes. Saves progress locally. See [`LOOPME.md`](./The%20Loop%20of%20Resolution/LOOPME.md). 50 tests |
 
 ## Adding a Project
 
 1. Create a subdirectory with a clear project name
-2. Add a markdown file inside it describing the project, its current state, and how to run it (follow the `*ME.md` naming pattern -- `CALCULATEME.md`, `WRITEME.md`, `MATHME.md`, `SOLVEME.md`, whatever fits)
+2. Add a markdown file inside it describing the project, its current state, and how to run it (follow the `*ME.md` naming pattern -- `CALCULATEME.md`, `WRITEME.md`, `MATHME.md`, `LOOPME.md`, `SOLVEME.md`, whatever fits)
 3. Add a row to the project table above
 4. Update the root `README.md` with a bullet point under the OMNI INNOVATIONS section
 
