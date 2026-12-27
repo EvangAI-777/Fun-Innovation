@@ -10,16 +10,16 @@ from full_project import make_full_project
 from mcstudio import cli
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import default_attributes, generate_entity_class
-from mcstudio.codegen.worldgen import generate_placed_feature_json, generate_worldgen_files
+from mcstudio.codegen.worldgen import generate_dimension_json, generate_placed_feature_json, generate_worldgen_files
 from mcstudio.export.base import export_project
 from mcstudio.export.fabric import FabricExporter
 from mcstudio.export.forge import ForgeExporter
 from mcstudio.export.neoforge import NeoForgeExporter
 from mcstudio.export.quilt import QuiltExporter
 from mcstudio.model.block import Block
-from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType
+from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, SpawnRules
 from mcstudio.model.project import ModProject
-from mcstudio.model.worldgen import FeatureType, PlacedFeature
+from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 EXPORTERS = {
     "fabric": FabricExporter, "quilt": QuiltExporter, "forge": ForgeExporter, "neoforge": NeoForgeExporter,
@@ -177,7 +177,7 @@ class TestWorldgen:
         files = generate_worldgen_files(project, McVersion(version))
         names = {Path(path).stem for path in files if "placed_feature" in str(path)}
         biomes = [data for path, data in files.items() if "/biome/" in str(path)]
-        assert len(biomes) == 2
+        assert len(biomes) == 3
         for biome in biomes:
             own = [f for step in biome["features"] for f in step if f.startswith("fullmod:")]
             assert own and {f.split(":")[1] for f in own} <= names
@@ -199,6 +199,31 @@ class TestWorldgen:
             modifiers = _json(exports["fabric", version], path)["placement"]
             spread = next(m["xz_spread"] for m in modifiers if "xz_spread" in m)
             assert ("value" in spread) == nested and ("min_inclusive" in spread) != nested
+
+    @pytest.mark.parametrize("weirdness", [0.0, 2.0, -2.0])
+    def test_same_climate_still_gives_each_biome_a_place(self, weirdness):
+        """Of two biomes on one climate point the game only ever generates one."""
+        biomes = [Biome(f"b{i}", weirdness=weirdness) for i in range(60)] + [Biome("own", weirdness=0.2)]
+        source = generate_dimension_json(biomes, "m")["generator"]["biome_source"]["biomes"]
+        points = [tuple(entry["parameters"].values()) for entry in source]
+        assert len(set(points)) == len(biomes)
+        assert all(-2.0 <= value <= 2.0 for point in points for value in point)
+        assert source[0]["parameters"]["weirdness"] == weirdness
+
+    @pytest.mark.parametrize("kind", HeightRangeType)
+    def test_chosen_height_distribution_is_kept_on_the_surface(self, kind):
+        feature = PlacedFeature("f", FeatureType.FLOWER, placement=PlacementConfig(height_range_type=kind))
+        used = {m["type"].removeprefix("minecraft:") for m in generate_placed_feature_json(feature, "m")["placement"]}
+        expected = "heightmap" if kind == HeightRangeType.UNIFORM else "height_range"
+        assert used & {"heightmap", "height_range"} == {expected}
+
+    def test_only_mobs_are_listed_to_spawn(self):
+        project = ModProject(mod_id="mm", name="M")
+        project.add_biome(Biome("here"))
+        for name, base in (("statue", EntityBase.LIVING_ENTITY), ("beast", EntityBase.MONSTER)):
+            project.add_entity(EntityType(name, base, spawn_rules=SpawnRules(biomes=["mm:here"])))
+        text = json.dumps(generate_worldgen_files(project, MODERN)["worldgen/biome/here.json"]["spawners"])
+        assert "mm:beast" in text and "mm:statue" not in text
 
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))

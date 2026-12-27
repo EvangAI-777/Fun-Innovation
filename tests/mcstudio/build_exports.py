@@ -84,6 +84,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "RECIPES": ids(r.recipe_id for r in project.recipes),
         "LOOT": ids([t.table_id for t in project.loot_tables] + ["blocks/magic_ore", "entities/shadow_beast"]),
         "ADVANCEMENTS": ids(a.advancement_id for a in project.advancements),
+        "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
+from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
@@ -71,14 +72,31 @@ def generate_biome_json(
     }
 
 
+def _climate_points(biomes: list[Biome]) -> list[dict[str, float]]:
+    """Where each biome sits among the climate noises.
+
+    When two biomes share a point the game only ever picks one, so later ones move aside in weirdness.
+    """
+    names = ("temperature", "humidity", "continentalness", "erosion", "depth", "weirdness")
+    points: list[dict[str, float]] = []
+    for biome in biomes:
+        point = {name: max(-2.0, min(2.0, getattr(biome, name))) for name in names}
+        start, tries = point["weirdness"], 0
+        while point in points:
+            tries += 1
+            # 0.2 up, 0.2 down, 0.4 up and so on, then in finer steps once those are used up
+            step = 0.2 / (1 + tries // 40)
+            shift = step * ((tries % 40 + 1) // 2) * (1 if tries % 2 else -1)
+            point["weirdness"] = round(max(-2.0, min(2.0, start + shift)), 4)
+        points.append(point)
+    return points
+
+
 def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
     """An overworld-like dimension made of the mod's biomes, laid out by their climate values.
 
     A biome only generates where a dimension uses it. This is that place: ``/execute in <mod>:<mod>``.
     """
-
-    def climate(value: float) -> float:
-        return max(-2.0, min(2.0, value))
 
     return {
         "type": "minecraft:overworld",
@@ -90,17 +108,9 @@ def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
                 "biomes": [
                     {
                         "biome": f"{mod_id}:{b.biome_id}",
-                        "parameters": {
-                            "temperature": climate(b.temperature),
-                            "humidity": climate(b.humidity),
-                            "continentalness": climate(b.continentalness),
-                            "erosion": climate(b.erosion),
-                            "depth": climate(b.depth),
-                            "weirdness": climate(b.weirdness),
-                            "offset": 0.0,
-                        },
+                        "parameters": {**point, "offset": 0.0},
                     }
-                    for b in biomes
+                    for b, point in zip(biomes, _climate_points(biomes))
                 ],
             },
         },
@@ -305,7 +315,9 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: M
         modifiers.append({"type": "minecraft:in_square"})
 
     default = PlacementConfig()
-    default_height = (placement.height_min, placement.height_max) == (default.height_min, default.height_max)
+    default_height = all(
+        getattr(placement, name) == getattr(default, name) for name in ("height_min", "height_max", "height_range_type")
+    )
     if feature.feature_type in _SURFACE_FEATURES and default_height:
         modifiers.append({"type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE_WG"})
     else:
@@ -337,7 +349,7 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
         return files
     for biome in project.biomes:
         spawners: dict[str, list] = {}
-        for entity in project.entities:
+        for entity in filter(is_mob, project.entities):  # the game only spawns mobs
             rules = entity.spawn_rules
             if rules and f"{project.mod_id}:{biome.biome_id}" in rules.biomes:
                 spawners.setdefault(rules.category.value, []).append({

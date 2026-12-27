@@ -127,6 +127,7 @@ def _worldgen(p: ModProject) -> None:
     p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
                       foliage_color="#11FF11", features=features))
     p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:3]))
+    p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
 
 
 def _data(p: ModProject) -> None:
