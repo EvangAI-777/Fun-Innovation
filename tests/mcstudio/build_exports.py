@@ -33,14 +33,21 @@ TARGETS = [
 ]
 
 
-# The exports --look can play. It uses Fabric's client tests, which began with this version
-LOOKS = ["fabric-1.21.4", "architectury-1.21.4"]
-
 # Log lines that mean the game rejected something, whatever the checks say
 REJECTED = re.compile(
     r"Couldn't (?:parse|load)|Parsing error|Failed to (?:parse|load) (?!properties|eula)|Unbound values|Unknown registry key"
     r"|Mixin apply .* failed|Ignoring .*(?:recipe|loot|advancement)|Feature order cycle"
 )
+
+# No questions on the first start, no sound, and no pausing when another window is in front
+OPTIONS = """onboardAccessibility:false
+tutorialStep:none
+pauseOnLostFocus:false
+soundCategory_master:0.0
+renderDistance:4
+simulationDistance:5
+guiScale:2
+"""
 
 # How each loader starts Minecraft's test server
 RUNS = {
@@ -265,7 +272,7 @@ def serve(root: Path, log: Path, loader: str, prefix: str = "") -> str | None:
     """Start the test server of a project that has the checks in it."""
     gradle(root, log, prefix + ("runGametest" if loader in ("fabric", "quilt") else "runGameTestServer"))
     text = log.read_text(errors="replace")
-    if rejected := sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line)}):
+    if rejected := sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line) and "/DEBUG]" not in line}):
         return "\n     ".join(["the game rejected:", *rejected[:12]])
     return None if "SERVER CHECKS PASSED" in text else f"checks failed, see {log}"
 
@@ -273,28 +280,47 @@ def serve(root: Path, log: Path, loader: str, prefix: str = "") -> str | None:
 def look(target: str, out: Path) -> str | None:
     """Play one export in the real game window. Returns what went wrong, if anything."""
     loader, version = target.split("-")
+    project, mc = make_full_project(version), McVersion(version)
     root = out / "client" / version / f"fullmod-{loader}"
-    module = root / "fabric" if loader == "architectury" else root
-    for old in ("src", "run-client"):
-        shutil.rmtree(module / old, ignore_errors=True)
-    project = make_full_project(version)
+    for old in ("src", "run"):
+        for folder in (root / old, *root.glob(f"*/{old}")):
+            shutil.rmtree(folder, ignore_errors=True)
     export_project(project, loader, out / "client" / version)
-    code = Path(__file__).with_name("ClientChecks.java").read_text()
-    for key, names in (
-        ("MOBS", [e.entity_id for e in project.entities if is_mob(e)]), ("BLOCKS", [b.block_id for b in project.blocks]),
-    ):
-        code = code.replace(f"/*{key}*/", ", ".join(f'"fullmod:{name}"' for name in names[:10]))
-    (module / "src/main/java/com/fullmod/fullmod/ClientChecks.java").write_text(code)
-    mod_json = module / "src/main/resources/fabric.mod.json"
-    metadata = json.loads(mod_json.read_text())
-    metadata["entrypoints"]["fabric-client-gametest"] = ["com.fullmod.fullmod.ClientChecks"]
-    mod_json.write_text(json.dumps(metadata))
-    with (module / "build.gradle").open("a") as f:
-        f.write("\nloom.runs { look { client(); vmArg '-Dfabric.client.gametest'; runDir 'run-client' } }\n")
-    log = out / f"{target}-client.log"
-    gradle(root, log, ":fabric:runLook" if module != root else "runLook")
-    print(f"     pictures are in {module / 'run-client' / 'screenshots'}")
-    return None if "CLIENT CHECKS PASSED" in log.read_text(errors="replace") else f"checks failed, see {log}"
+
+    java = (root / "common" if loader == "architectury" else root) / "src/main/java/com/fullmod/fullmod"
+    registry = "lookupOrThrow" if mc.modern else "registryOrThrow"
+    fill = {
+        "MOBS": ", ".join(f'"fullmod:{e.entity_id}"' for e in [e for e in project.entities if is_mob(e)][:10]),
+        "BLOCKS": ", ".join(f'"fullmod:{b.block_id}"' for b in project.blocks[:10]),
+        "GAME_RULES": "WorldDataConfiguration.DEFAULT.enabledFeatures()" if mc.modern else "",
+        "FLAT_WORLD": f"{registry}(Registries.WORLD_PRESET).{'getOrThrow' if mc.modern else 'getHolderOrThrow'}(WorldPresets.FLAT)",
+        "LAST_SCREEN": "" if version == "1.20.1" else ", client.screen",
+    }
+    for name in ("ClientChecks.java", "GameWindow.java"):
+        code = Path(__file__).with_name(name).read_text()
+        for key, value in fill.items():
+            code = code.replace(f"/*{key}*/", value)
+        (java / name).write_text(code)
+    main_class = java / "Fullmod.java"
+    code, found = re.subn(r"( +)(LOGGER\.info\(\"Initializing.*\n)", r"\1\2\1ClientChecks.start();\n", main_class.read_text())
+    assert found == 1, "the mod's class doesn't start the way it used to"
+    main_class.write_text(code)
+
+    problems = []
+    for module in modules(root):
+        (module / "run").mkdir(exist_ok=True)
+        (module / "run/options.txt").write_text(OPTIONS)
+        name = module.name if module != root else ""
+        log = out / f"{target}{'-' * bool(name)}{name}-client.log"
+        gradle(root, log, f":{name}:runClient" if name else "runClient")
+        text = log.read_text(errors="replace")
+        rejected = sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line) and "/DEBUG]" not in line})
+        if rejected:
+            problems.append("\n     ".join(["the game rejected:", *rejected[:12]]))
+        if "CLIENT CHECKS PASSED" not in text:
+            problems.append(f"checks failed, see {log}")
+        print(f"     pictures are in {module / 'run/screenshots'}")
+    return "\n     ".join(problems) or None
 
 
 def main() -> int:
@@ -302,12 +328,8 @@ def main() -> int:
     parser.add_argument("targets", nargs="*", default=TARGETS, help=f"any of: {', '.join(TARGETS)}")
     parser.add_argument("--out", type=Path, help="where to put the projects (default: a temporary folder)")
     parser.add_argument("--run", action="store_true", help="also run the server checks")
-    parser.add_argument("--look", action="store_true", help=f"only play in the game window: {' or '.join(LOOKS)} (needs a display)")
+    parser.add_argument("--look", action="store_true", help="only play in the game window (needs a display)")
     args = parser.parse_args()
-    if args.look:
-        args.targets = [t for t in args.targets if t in LOOKS]
-        if not args.targets:
-            parser.error(f"--look can only play {' or '.join(LOOKS)}")
     out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
 
     failed = False
