@@ -197,6 +197,18 @@ Each layer is a usable product on its own:
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
 
+## For Later: What Needs a Person and a PC
+
+The exports are built and tested automatically, in real Minecraft servers and in the real game window. Three things can't be checked that way. They're outside the scope of the proof of concept, and saved here for when more people join in.
+
+| Not checked yet | What was checked instead | How to check it |
+|---|---|---|
+| **Sound** -- the test machine has no audio, so nobody has heard the mods' sounds | The sounds are registered, and each has its file (a placeholder beep until a modder adds their own) | Join a world, run `/playsound`, and listen to a mob |
+| **Multiplayer** -- no player has joined a separate server | The game window plays on the server inside the game, with packets going both ways | Start a server with the mod, and join it from another copy of the game |
+| **A normal install** -- the game runs from the project, the way a modder pressing Run would | What's inside the finished jars | Build the jar, put it in the `mods` folder of a normal Minecraft with the loader installed, and start the game |
+
+One evening covers all three: build one jar, put it in the `mods` folder of a server and of a normal game, join with a real Minecraft Java account, and turn the sound up. The loader and Minecraft version have to match on both sides. Fabric and Quilt mods also need Fabric API in both `mods` folders, and Architectury mods need Architectury API.
+
 ## Distribution Strategy
 
 1. **Near-term: `mcstudio.exe` (desktop IDE, Python-based)** — PyInstaller/Nuitka, GitHub Actions CI. Roblox Studio-inspired panel UX wrapping the Layers 1-3 export engine. Visual project management, export to all loaders, editor APIs. Ships as a GitHub Release artifact on tagged versions.
