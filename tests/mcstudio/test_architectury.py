@@ -65,6 +65,11 @@ class TestEveryVersion:
             assert data == (set() if loader == "fabric" else {"biome_modifier"})
             assert not (root / loader / "src/main/resources/assets").exists()
 
+    def test_forge_server_runs_leave_out_the_native_libraries(self, exports, version):
+        for loader in _loaders(version):
+            gradle = (exports[version] / loader / "build.gradle").read_text()
+            assert ("ClientRuntimeLibraries.extendsFrom configurations.minecraftNatives" in gradle) == (loader == "forge")
+
     def test_biomes_change_the_same_way_everywhere(self, exports, version):
         """Architectury's own API for this does nothing on NeoForge, so each loader's module has to do it."""
         root, mod = exports[version], make_full_project(version)

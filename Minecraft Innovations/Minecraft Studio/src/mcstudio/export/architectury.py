@@ -203,7 +203,10 @@ class _ForgeModule(_LoaderModule, ForgeExporter):
     label = "Forge"
 
     def _build_gradle(self) -> str:
-        return self._module_gradle([f"forge 'net.minecraftforge:forge:{self.project.mc_version}-{self.pins['forge']}'"])
+        return self._module_gradle([f"forge 'net.minecraftforge:forge:{self.project.mc_version}-{self.pins['forge']}'"], """
+// Loom leaves the client's libraries out of server runs, but not their native halves, which Forge can't start with
+configurations.minecraftClientRuntimeLibraries.extendsFrom configurations.minecraftNatives
+""")
 
     def _write_mod_class(self) -> None:
         w = self._open_mod_class(
