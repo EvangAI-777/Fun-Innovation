@@ -333,5 +333,7 @@ class TestCli:
     def test_unsupported_version_is_a_message(self, monkeypatch, tmp_path):
         path = str(tmp_path / "old.json")
         self._run(monkeypatch, "new", "old", "--mc-version", "1.12.2", "-o", path)
-        with pytest.raises(SystemExit, match="doesn't support Minecraft 1.12.2"):
+        with pytest.raises(SystemExit, match="has 1 error"):
             self._run(monkeypatch, "export", path, "forge", "-o", str(tmp_path))
+        with pytest.raises(SystemExit, match="doesn't support Minecraft 1.12.2"):
+            self._run(monkeypatch, "export", path, "forge", "-o", str(tmp_path), "--force")

@@ -48,6 +48,7 @@ _ATTRIBUTE_MAP = {
     "follow_range": "Attributes.FOLLOW_RANGE",
     "attack_speed": "Attributes.ATTACK_SPEED",
     "attack_knockback": "Attributes.ATTACK_KNOCKBACK",
+    "spawn_reinforcements": "Attributes.SPAWN_REINFORCEMENTS_CHANCE",
 }
 
 

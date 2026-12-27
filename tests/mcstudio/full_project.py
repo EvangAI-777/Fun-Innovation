@@ -101,6 +101,7 @@ def _entities(p: ModProject) -> None:
         attributes=[
             EntityAttribute("max_health", 30.0), EntityAttribute("attack_damage", 5.0),
             EntityAttribute("movement_speed", 0.25), EntityAttribute("follow_range", 40.0),
+            EntityAttribute("spawn_reinforcements", 0.1),
         ],
         spawn_rules=SpawnRules(
             MobCategory.MONSTER, 20, 1, 2, ["minecraft:plains", "fullmod:crystal_caves", "#minecraft:is_forest"],
@@ -155,6 +156,11 @@ def _data(p: ModProject) -> None:
     p.add_loot_table(LootTable("blocks/ghost", "block", [LootPool(entries=[LootEntry(
         "magic_gem", conditions=[c for c in LootCondition if c != LootCondition.RANDOM_CHANCE],
         condition_params={"match_tool": {"items": ["minecraft:shears", "magic_hoe"]}},
+    )])]))
+
+    p.add_loot_table(LootTable("blocks/odd_tagged", "block", [LootPool(entries=[LootEntry(
+        "magic_gem", conditions=[LootCondition.MATCH_TOOL],
+        condition_params={"match_tool": {"items": "#minecraft:axes"}},
     )])]))
 
     def show(icon: str, frame: AdvancementFrame) -> AdvancementDisplay:

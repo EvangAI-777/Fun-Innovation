@@ -274,7 +274,12 @@ class Exporter(ABC):
                 }
             case LootCondition.MATCH_TOOL:
                 items = (params or {}).get("items", [])
-                return {"condition": "minecraft:match_tool", "predicate": {"items": items} if items else {}}
+                if len(items) == 1 and items[0].startswith("#"):
+                    # A tag stands alone, not in a list
+                    predicate = {"items": items[0]} if version.at_least("1.20.5") else {"tag": items[0][1:]}
+                else:
+                    predicate = {"items": items} if items else {}
+                return {"condition": "minecraft:match_tool", "predicate": predicate}
         return {"condition": f"minecraft:{condition.value}"}
 
     def _function_to_json(self, function: LootFunction, version: McVersion) -> dict:

@@ -12,6 +12,7 @@ from mcstudio.model.item import Item, FoodProperties, CreativeTab
 from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmeltingRecipe
 from mcstudio.model.loot import LootTable
 from mcstudio.export.base import export_project, EXPORTERS
+from mcstudio.validate import ERROR, Problem, validate
 
 
 def cmd_new(args: argparse.Namespace) -> None:
@@ -63,9 +64,35 @@ def cmd_add_item(args: argparse.Namespace) -> None:
     print(f"Added item: {item.item_id}")
 
 
+def _count(problems: list[Problem]) -> str:
+    errors = sum(p.severity == ERROR for p in problems)
+    amounts = ((errors, "error"), (len(problems) - errors, "warning"))
+    return " and ".join(f"{n} {word}{'' if n == 1 else 's'}" for n, word in amounts if n)
+
+
+def cmd_validate(args: argparse.Namespace) -> None:
+    """Look for mistakes in a project. Exits with 1 when there are errors."""
+    try:
+        project = ModProject.load(args.project)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        reason = f"{error} is missing" if isinstance(error, KeyError) else error
+        sys.exit(f"mcstudio: can't read {args.project}: {reason}")
+    problems = validate(project)
+    for problem in problems:
+        print(problem)
+    print(f"\n{project.name}: {_count(problems)}" if problems else f"{project.name}: no problems found")
+    if any(p.severity == ERROR for p in problems):
+        sys.exit(1)
+
+
 def cmd_export(args: argparse.Namespace) -> None:
     """Export a project to a modloader-specific Gradle project."""
     project = ModProject.load(args.project)
+    problems = validate(project)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if any(p.severity == ERROR for p in problems) and not args.force:
+        sys.exit(f"mcstudio: {project.name} has {_count(problems)}. Fix the errors, or export anyway with --force")
     output_dir = Path(args.output or ".")
     loader = args.loader
     try:
@@ -144,6 +171,11 @@ def main() -> None:
     p_export.add_argument("project", help="Project JSON file")
     p_export.add_argument("loader", help=f"Target loader ({', '.join(sorted(EXPORTERS))})")
     p_export.add_argument("--output", "-o", help="Output directory")
+    p_export.add_argument("--force", action="store_true", help="Export even if the project has errors")
+
+    # validate
+    p_validate = sub.add_parser("validate", help="Check a project for mistakes")
+    p_validate.add_argument("project", help="Project JSON file")
 
     # info
     p_info = sub.add_parser("info", help="Show project information")
@@ -162,6 +194,7 @@ def main() -> None:
         "add-block": cmd_add_block,
         "add-item": cmd_add_item,
         "export": cmd_export,
+        "validate": cmd_validate,
         "info": cmd_info,
         "loaders": cmd_loaders,
     }
