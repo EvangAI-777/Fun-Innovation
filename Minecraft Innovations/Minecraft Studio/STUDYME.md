@@ -171,6 +171,14 @@ python tests/mcstudio/build_exports.py --run                 # everything
 python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
 ```
 
+### The lake that ended the world
+
+Our favorite find so far is a crash in Minecraft's own code. When the game places a water lake, it checks each spot for frost, up to 15 blocks away from where the lake starts. If the lake starts on the last row or column of a chunk, that check reaches into a chunk that isn't loaded yet, and the server crashes with `Requested chunk unavailable during world generation`.
+
+Vanilla Minecraft never runs into it, because the only lakes it still generates are lava, and those skip the frost check. A mod with a water lake can. It compiled fine, and only showed up once a real server started generating the test mod's world.
+
+The fix: Minecraft Studio's water lakes never start on that last row or column. Lava lakes can still go anywhere.
+
 ### What the testing phase proves
 
 The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
