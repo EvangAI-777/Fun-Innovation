@@ -67,6 +67,8 @@ class JavaModExporter(Exporter):
             self._write_items()
         if project.entities:
             self._write_entities()
+        if self._has_client_class():
+            self._write_client_class()
         if self._tab_entries():
             self._write_creative_tab()
         if project.event_handlers:
@@ -127,6 +129,9 @@ class JavaModExporter(Exporter):
 
     # --- Shared pieces ---
 
+    def _has_client_class(self) -> bool:
+        return bool(self.project.entities)
+
     def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
         folder = self.root / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
         self._write_file(folder / f"{name}.java", code)
@@ -144,7 +149,6 @@ class JavaModExporter(Exporter):
             self._write_java(name, generate_entity_class(entity, self.pkg, self.mc))
             self._write_java(f"{name}Renderer", generate_entity_renderer(entity, self.pkg, self.cls, self.mc), "client")
         self._write_entity_registry()
-        self._write_client_class()
 
     def _mobs(self) -> list[EntityType]:
         return [e for e in self.project.entities if is_mob(e)]

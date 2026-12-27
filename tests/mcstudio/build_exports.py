@@ -70,6 +70,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     """Put ServerChecks.java into an exported project, filled in for its loader and version."""
     project, mc = make_full_project(version), McVersion(version)
     fabric = loader in ("fabric", "quilt")
+    new_forge = loader == "forge" and mc.modern
 
     def ids(names) -> str:
         return ", ".join(f'"fullmod:{n}"' for n in names)
@@ -89,7 +90,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",
         "CONFIG_FILE": "fullmod.json" if fabric else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
-        "TEMPLATE": "fullmod:empty" if fabric else "empty",
+        "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
         "HAS_RECIPE": "server.getRecipeManager().getRecipes().stream().anyMatch(r -> "
                       + ("r.id().location()" if mc.modern else old_recipe) + ".equals(id(recipe)))",
         "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
@@ -109,9 +110,11 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
     if not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
-        dont_prefix = "GameTestDontPrefix" if loader == "forge" and mc.modern else "PrefixGameTestTemplate"
-        imports += [f"{package}.GameTestHolder", f"{package}.{dont_prefix}"]
-        annotations = f'@GameTestHolder("fullmod")\n@{dont_prefix}' + ("" if "Dont" in dont_prefix else "(false)")
+        imports.append(f"{package}.GameTestHolder")
+        annotations = '@GameTestHolder("fullmod")'
+        if not new_forge:
+            imports.append(f"{package}.PrefixGameTestTemplate")
+            annotations += "\n@PrefixGameTestTemplate(false)"
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
     (root / "src/main/java/com/fullmod/fullmod/ServerChecks.java").write_text(code)
 

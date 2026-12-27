@@ -75,9 +75,15 @@ tasks.withType(JavaCompile).configureEach {{
 rootProject.name = '{self.project.mod_id}'
 """
 
+    def _transparent_blocks(self) -> list[str]:
+        return [b.java_constant for b in self.project.blocks if b.transparent]
+
+    def _has_client_class(self) -> bool:
+        return bool(self.project.entities or self._transparent_blocks())
+
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
-        if self.project.entities:
+        if self._has_client_class():
             points["client"] = [f"{self.pkg}.client.{self.cls}Client"]
         return points
 
@@ -252,13 +258,23 @@ rootProject.name = '{self.project.mod_id}'
     def _write_client_class(self) -> None:
         w = self._writer(
             "net.fabricmc.api.ClientModInitializer",
-            "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry",
-            f"{self.pkg}.{self.cls}Entities",
             sub_package="client",
         )
+        blocks = self._transparent_blocks()
+        if self.project.entities:
+            w.add_import(
+                "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry", f"{self.pkg}.{self.cls}Entities",
+            )
+        if blocks:
+            w.add_import(
+                "net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap",
+                "net.minecraft.client.renderer.RenderType", f"{self.pkg}.{self.cls}Blocks",
+            )
         w.open_block(f"public class {self.cls}Client implements ClientModInitializer")
         w.annotation("Override")
         w.open_block("public void onInitializeClient()")
+        for block in blocks:
+            w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
             w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
         w.close_block()

@@ -1,0 +1,201 @@
+"""Fast checks for what real builds and a real server taught us. build_exports.py is the slow, full version."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from full_project import make_full_project
+from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.entity import default_attributes, generate_entity_class
+from mcstudio.codegen.worldgen import generate_placed_feature_json, generate_worldgen_files
+from mcstudio.export.base import export_project
+from mcstudio.export.fabric import FabricExporter
+from mcstudio.export.forge import ForgeExporter
+from mcstudio.export.neoforge import NeoForgeExporter
+from mcstudio.export.quilt import QuiltExporter
+from mcstudio.model.block import Block
+from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType
+from mcstudio.model.project import ModProject
+from mcstudio.model.worldgen import FeatureType, PlacedFeature
+
+EXPORTERS = {
+    "fabric": FabricExporter, "quilt": QuiltExporter, "forge": ForgeExporter, "neoforge": NeoForgeExporter,
+}
+TARGETS = [(loader, version) for loader, exporter in EXPORTERS.items() for version in exporter.versions]
+MODERN, LEGACY = McVersion("1.21.4"), McVersion("1.20.4")
+
+
+@pytest.fixture(scope="module")
+def exports(tmp_path_factory):
+    """The full test mod, exported once for every loader and version."""
+    out = tmp_path_factory.mktemp("exports")
+    return {
+        (loader, version): export_project(make_full_project(version), loader, out / version)
+        for loader, version in TARGETS
+    }
+
+
+def _json(root: Path, path: str) -> dict:
+    return json.loads((root / "src/main/resources" / path).read_text())
+
+
+def _java(root: Path, name: str) -> str:
+    return next(root.rglob(f"{name}.java")).read_text()
+
+
+@pytest.mark.parametrize("target", TARGETS, ids="-".join)
+class TestEveryTarget:
+    def test_java_is_balanced_and_imports_are_unique(self, exports, target):
+        for path in exports[target].rglob("*.java"):
+            code = path.read_text()
+            bare = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
+            assert bare.count("{") == bare.count("}") and bare.count("(") == bare.count(")"), path.name
+            imports = re.findall(r"^import (.+);$", code, re.M)
+            assert len(imports) == len(set(imports)), path.name
+            assert not re.search(r"\bNone\b", bare), path.name
+
+    def test_all_json_parses(self, exports, target):
+        files = [*exports[target].rglob("*.json"), *exports[target].rglob("*.mcmeta")]
+        assert len(files) > 100
+        for path in files:
+            json.loads(path.read_text())
+
+    def test_folder_names_fit_the_version(self, exports, target):
+        """1.21 made the data folders singular. The game ignores the other spelling without a word."""
+        data = exports[target] / "src/main/resources/data/fullmod"
+        singular = McVersion(target[1]).at_least("1.21")
+        for name in ("recipe", "loot_table", "advancement"):
+            assert (data / name).is_dir() == singular, name
+            assert (data / f"{name}s").is_dir() != singular, name
+
+    def test_item_definitions_only_where_read(self, exports, target):
+        items = exports[target] / "src/main/resources/assets/fullmod/items"
+        assert items.is_dir() == McVersion(target[1]).at_least("1.21.4")
+
+    def test_java_release(self, exports, target):
+        expected = "21" if target[1].startswith("1.21") else "17"
+        build = (exports[target] / "build.gradle").read_text()
+        assert re.search(rf"(release = |of\(){expected}\b", build)
+
+    def test_registry_keys_only_in_new_versions(self, exports, target):
+        """From 1.21.2 a block or item without its ID set crashes the game, before that there is no such method."""
+        blocks = _java(exports[target], "FullmodBlocks")
+        assert (".setId(" in blocks) == McVersion(target[1]).modern
+
+    def test_transparent_block_is_cut_out(self, exports, target):
+        root = exports[target]
+        model = _json(root, "assets/fullmod/models/block/slick/ice-block.2.json")
+        if target[0] in ("fabric", "quilt"):
+            assert "render_type" not in model
+            assert re.search(r"putBlock\(FullmodBlocks\.SLICK_ICE_BLOCK_2, RenderType\.cutout\(\)\)",
+                             _java(root, "FullmodClient"))
+        else:
+            assert model["render_type"] == "minecraft:cutout"
+        assert "render_type" not in _json(root, "assets/fullmod/models/block/magic_ore.json")
+
+
+class TestVersions:
+    @pytest.mark.parametrize("loader", EXPORTERS)
+    def test_unsupported_version_is_refused(self, loader, tmp_path):
+        project = ModProject(mod_id="old", name="Old", mc_version="1.12.2")
+        with pytest.raises(ValueError, match="1.12.2.*Supported: .*1.21.4"):
+            export_project(project, loader, tmp_path)
+        assert not list(tmp_path.iterdir())
+
+    @pytest.mark.parametrize("version", ["1.20.4", "1.21.3"])
+    def test_fabric_and_quilt_use_the_same_library(self, version):
+        assert QuiltExporter.versions[version]["fabric_api"] == FabricExporter.versions[version]["fabric_api"]
+
+    @pytest.mark.parametrize("older,newer", [("1.20.4", "1.20.10"), ("1.9", "1.21"), ("1.21", "1.21.1")])
+    def test_versions_compare_as_numbers(self, older, newer):
+        assert McVersion(newer).at_least(older) and not McVersion(older).at_least(newer)
+
+    def test_forge_1_20_1_registers_its_config_through_the_loading_context(self, exports):
+        assert "ModLoadingContext.get().registerConfig(" in _java(exports["forge", "1.20.1"], "Fullmod")
+        assert "context.registerConfig(" in _java(exports["forge", "1.21.4"], "Fullmod")
+
+    def test_neoforge_spawn_egg_class(self, exports):
+        """NeoForge dropped its own class with 1.21.2's registry keys."""
+        assert "DeferredSpawnEggItem" in _java(exports["neoforge", "1.20.4"], "FullmodEntities")
+        for version in ("1.21.3", "1.21.4"):
+            assert "DeferredSpawnEggItem" not in _java(exports["neoforge", version], "FullmodEntities")
+
+
+class TestQuiltMetadata:
+    def test_license_is_an_object(self, exports):
+        """Quilt Loader refuses to start over a plain "All Rights Reserved"."""
+        metadata = _json(exports["quilt", "1.21.4"], "quilt.mod.json")["quilt_loader"]["metadata"]
+        assert set(metadata["license"]) == {"name", "id", "url", "description"}
+
+
+class TestEntityAttributes:
+    """The game crashes when a goal reads an attribute the mob doesn't have."""
+
+    @staticmethod
+    def _mob(base: EntityBase, goal: AIGoalType, *attributes: EntityAttribute) -> EntityType:
+        return EntityType("thing", base, goals=[AIGoal(goal, 1)], attributes=list(attributes))
+
+    def test_tempt_range(self):
+        mob = self._mob(EntityBase.PATH_FINDER_MOB, AIGoalType.TEMPT)
+        assert "Attributes.TEMPT_RANGE, 10.0" in generate_entity_class(mob, "com.x", MODERN)
+        assert "TEMPT_RANGE" not in generate_entity_class(mob, "com.x", LEGACY)
+        assert default_attributes(mob, MODERN) == ("Thing.createAttributes()", None)
+
+    def test_animals_get_it_from_vanilla(self):
+        mob = self._mob(EntityBase.ANIMAL, AIGoalType.TEMPT)
+        assert default_attributes(mob, MODERN)[0] == "Animal.createAnimalAttributes()"
+        assert default_attributes(mob, LEGACY)[0] == "Mob.createMobAttributes()"
+
+    def test_melee_needs_attack_damage(self):
+        mob = self._mob(EntityBase.ANIMAL, AIGoalType.MELEE_ATTACK)
+        assert "Attributes.ATTACK_DAMAGE, 2.0" in generate_entity_class(mob, "com.x", MODERN)
+
+    def test_own_value_wins(self):
+        mob = self._mob(EntityBase.ANIMAL, AIGoalType.MELEE_ATTACK, EntityAttribute("attack_damage", 7.0))
+        code = generate_entity_class(mob, "com.x", MODERN)
+        assert code.count("Attributes.ATTACK_DAMAGE") == 1 and "Attributes.ATTACK_DAMAGE, 7.0" in code
+
+    def test_monsters_already_have_it(self):
+        mob = self._mob(EntityBase.MONSTER, AIGoalType.MELEE_ATTACK)
+        assert default_attributes(mob, MODERN)[0] == "Monster.createMonsterAttributes()"
+
+
+class TestWorldgen:
+    @pytest.mark.parametrize("version", ["1.20.1", "1.20.4", "1.21.3", "1.21.4"])
+    def test_every_feature_a_biome_lists_exists(self, version):
+        project = make_full_project(version)
+        files = generate_worldgen_files(project, McVersion(version))
+        names = {Path(path).stem for path in files if "placed_feature" in str(path)}
+        biomes = [data for path, data in files.items() if "/biome/" in str(path)]
+        assert len(biomes) == 2
+        for biome in biomes:
+            own = [f for step in biome["features"] for f in step if f.startswith("fullmod:")]
+            assert own and {f.split(":")[1] for f in own} <= names
+
+    def test_water_lake_stays_inside_the_loaded_chunks(self):
+        """A water lake on a chunk's last column checks for frost in a chunk that isn't loaded, a server crash."""
+        def modifiers(block: str) -> list[dict]:
+            feature = PlacedFeature("lake", FeatureType.LAKE, block)
+            return generate_placed_feature_json(feature, "m")["placement"]
+        offset = next(m for m in modifiers("minecraft:mud") if m["type"] == "minecraft:random_offset")
+        assert offset["xz_spread"]["max_inclusive"] == 14
+        assert {"type": "minecraft:in_square"} not in modifiers("minecraft:mud")
+        assert {"type": "minecraft:in_square"} in modifiers("minecraft:lava")
+
+    def test_shared_features_reach_the_overworld_once(self, exports):
+        code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))
+        assert code.count('"some_ore"') == 1
+
+
+class TestClientClass:
+    @pytest.mark.parametrize("transparent", [True, False])
+    def test_fabric_writes_it_only_when_needed(self, transparent, tmp_path):
+        project = ModProject(mod_id="glassy", name="Glassy")
+        project.add_block(Block("pane", transparent=transparent))
+        root = export_project(project, "fabric", tmp_path)
+        assert bool(list(root.rglob("GlassyClient.java"))) == transparent
+        assert ("client" in _json(root, "fabric.mod.json")["entrypoints"]) == transparent
+        if transparent:
+            assert "EntityRendererRegistry" not in _java(root, "GlassyClient")

@@ -38,7 +38,8 @@ class QuiltExporter(FabricExporter):
                     "name": project.name,
                     "description": project.description,
                     "contributors": {a: "Owner" for a in project.authors},
-                    "license": project.license,
+                    # As plain text Quilt only takes SPDX identifiers, and "All Rights Reserved" isn't one
+                    "license": {"name": project.license, "id": project.license, "url": "", "description": ""},
                 },
                 "intermediate_mappings": "net.fabricmc:intermediary",
                 "entrypoints": self._entrypoints(),

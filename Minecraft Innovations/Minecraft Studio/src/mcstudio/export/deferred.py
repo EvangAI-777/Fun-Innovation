@@ -7,6 +7,7 @@ from abc import abstractmethod
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
+from mcstudio.model.block import Block
 
 from .java_mod import JavaModExporter
 
@@ -44,6 +45,12 @@ class DeferredExporter(JavaModExporter):
     @abstractmethod
     def _constructor(self, w: JavaWriter) -> str:
         """Open the mod constructor so that ``modEventBus`` is in scope. Returns the config registration line."""
+
+    def _block_model(self, block: Block, mod_id: str) -> dict:
+        model = super()._block_model(block, mod_id)
+        if block.transparent:
+            model["render_type"] = "minecraft:cutout"
+        return model
 
     # --- Mod class ---
 
