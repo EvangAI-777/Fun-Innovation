@@ -112,7 +112,7 @@ All in Lights On.
 - **Added** -- picking knives up off the floor.
 - **Changed** -- hands and shoes are sculpted instead of built from boxes, and the door at the top of the stairs opens.
 - **Added** -- the shift is saved, with START OVER.
-- **Fixed** -- saving and START OVER work inside a Claude artifact too.
+- **Fixed** -- saving and START OVER work inside a Claude artifact too. The newest save always wins, so a shift you let go of can't come back.
 
 ### [v0.2.0] - 2026-12-27
 
