@@ -6,6 +6,7 @@ import re
 import pytest
 from full_project import make_full_project
 from mcstudio.codegen.java import USED_CLASSES
+from mcstudio.codegen.worldgen import unique_features
 from mcstudio.export.architectury import ArchitecturyExporter
 from mcstudio.export.base import export_project
 from mcstudio.model.block import Block
@@ -56,12 +57,28 @@ class TestEveryVersion:
         for loader, label in zip(_loaders(version), ("Fabric", "NeoForge", "Forge")):
             names = {p.name for p in (root / loader).rglob("*.java")}
             assert names == {f"Fullmod{label}.java", "FullmodAttachmentsImpl.java"} | (
-                {"FullmodFabricClient.java"} if loader == "fabric" else set()
+                {"FullmodFabricClient.java", "FullmodFabricBiomes.java"} if loader == "fabric" else set()
             )
             code = (root / loader / PACKAGE / loader / f"Fullmod{label}.java").read_text()
             assert "Fullmod.init();" in code
-            assert not (root / loader / "src/main/resources/data").exists()
+            data = {p.parent.name for p in (root / loader / "src/main/resources/data").rglob("*.json")}
+            assert data == (set() if loader == "fabric" else {"biome_modifier"})
             assert not (root / loader / "src/main/resources/assets").exists()
+
+    def test_biomes_change_the_same_way_everywhere(self, exports, version):
+        """Architectury's own API for this does nothing on NeoForge, so each loader's module has to do it."""
+        root, mod = exports[version], make_full_project(version)
+        code = (root / "fabric" / PACKAGE / "fabric/FullmodFabricBiomes.java").read_text()
+        features = {f.feature_id for f in unique_features(mod.biomes)}
+        spawning = {e.entity_id for e in mod.entities if e.spawn_rules}
+        assert features and set(re.findall(r'MOD_ID, "(\w+)"', code)) == features
+        assert spawning and {m.lower() for m in re.findall(r"FullmodEntities\.(\w+)\.get", code)} == spawning
+        for loader in _loaders(version)[1:]:
+            # A mob with both biomes and tags takes two files
+            names = {p.stem.removesuffix("_2") for p in (root / loader).rglob("biome_modifier/*.json")}
+            assert names == {f"add_{f}" for f in features} | {f"spawn_{e}" for e in spawning}
+        for path in root.rglob("*.java"):
+            assert "dev.architectury.registry.level.biome" not in path.read_text()
 
     def test_each_attachment_has_its_other_half(self, exports, version):
         getter = re.compile(r"public static \w+ (get\w+\(\w+ target\))")

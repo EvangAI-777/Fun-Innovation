@@ -291,18 +291,21 @@ rootProject.name = '{self.project.mod_id}'
         placement, rule_import, rule = spawn_placement(entity)
         type_expr, type_import = self.mc.spawn_placement_type(placement)
         w.add_import(
-            "net.fabricmc.fabric.api.biome.v1.BiomeModifications",
-            "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
-            "net.minecraft.world.entity.SpawnPlacements",
-            "net.minecraft.world.level.levelgen.Heightmap",
+            "net.minecraft.world.entity.SpawnPlacements", "net.minecraft.world.level.levelgen.Heightmap",
             type_import, rule_import,
         )
-        name, rules = entity.java_constant, entity.spawn_rules
+        name = entity.java_constant
         w.line(
             f"SpawnPlacements.register({name}, {type_expr}, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, "
             f"{rule_import.rsplit('.', 1)[-1]}::{rule});"
         )
-        selectors = []
+        self._write_biome_spawn(w, entity, name)
+
+    def _write_biome_spawn(self, w, entity: EntityType, name: str) -> None:
+        w.add_import(
+            "net.fabricmc.fabric.api.biome.v1.BiomeModifications", "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
+        )
+        selectors, rules = [], entity.spawn_rules
         biomes = self._spawn_biomes(entity)
         if not biomes:
             selectors.append("BiomeSelectors.foundInOverworld()")

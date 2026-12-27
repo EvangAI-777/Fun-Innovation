@@ -273,9 +273,9 @@ public class ServerChecks {
             if (entity == null) continue;
             if (entity instanceof NibblerEntity mob) checkFood(mob, FullmodItems.STEAK_2/*GET*/);
             if (entity instanceof ShadowBeastEntity mob) {
-                check(mob.getAmbientSound() == FullmodSounds.ENTITY_SHADOW_BEAST_GROWL/*GET*/
-                    && mob.getHurtSound(level.damageSources().generic()) == FullmodSounds.BELL/*GET*/
-                    && mob.getDeathSound() == SoundEvents.WOLF_DEATH, "mob sounds");
+                check(MobSounds.of(mob, level.damageSources().generic()).equals(List.of(
+                    FullmodSounds.ENTITY_SHADOW_BEAST_GROWL/*GET*/, FullmodSounds.BELL/*GET*/, SoundEvents.WOLF_DEATH
+                )), "mob sounds");
             }
             if (entity instanceof OreEaterEntity mob) checkFood(mob, FullmodBlocks.MAGIC_ORE/*GET*/.asItem());
             if (entity instanceof PlankEaterEntity mob) checkFood(mob, Items.OAK_PLANKS);

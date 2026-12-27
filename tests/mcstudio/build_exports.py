@@ -57,19 +57,29 @@ minecraft.runs { gameTestServer {
 }
 RUNS["quilt"] = RUNS["fabric"]
 # Architectury has its own Gradle plugin for all of them
-SHARED_RUNS = {
-    "fabric": RUNS["fabric"],
-    "neoforge": """
-loom.runs { gameTestServer {
-    environment 'gameTestServer'; runDir 'run'; property 'neoforge.enabledGameTestNamespaces', 'fullmod'
-} }
-""",
-    "forge": """
-loom.runs { gameTestServer {
-    environment 'gameTestServer'; runDir 'run'; property 'forge.enabledGameTestNamespaces', 'fullmod'
-} }
-""",
+SHARED_RUNS = {"fabric": RUNS["fabric"]}
+for name in ("forge", "neoforge"):
+    SHARED_RUNS[name] = f"""
+loom.runs {{ gameTestServer {{
+    server(); runDir 'run'; property '{name}.gameTestServer', 'true'; property '{name}.enableGameTest', 'true'
+    property '{name}.enabledGameTestNamespaces', 'fullmod'
+}} }}
+"""
+
+
+# Minecraft only lets the mob's own package ask for these
+MOB_SOUNDS = """package com.fullmod.fullmod;
+
+import java.util.List;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
+
+public class MobSounds {
+    public static List<SoundEvent> of(ShadowBeastEntity mob, DamageSource hurt) {
+        return List.of(mob.getAmbientSound(), mob.getHurtSound(hurt), mob.getDeathSound());
+    }
 }
+"""
 
 
 def empty_structure() -> bytes:
@@ -168,9 +178,14 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
             imports.append(f"{package}.PrefixGameTestTemplate")
             annotations += "\n@PrefixGameTestTemplate(false)"
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
-    folder = root / "src/main/java/com/fullmod/fullmod"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "ServerChecks.java").write_text(code)
+    package = "com.fullmod.fullmod"
+    java = "src/main/java/com/fullmod/fullmod"
+    ((shared or root) / java / "MobSounds.java").write_text(MOB_SOUNDS)
+    if shared:
+        # Forge and NeoForge don't let two modules have the same package
+        code = code.replace(f"package {package};\n", f"package {package}.{loader};\n\nimport {package}.*;", 1)
+        package, java = f"{package}.{loader}", f"{java}/{loader}"
+    (root / java / "ServerChecks.java").write_text(code)
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
@@ -188,7 +203,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     if fabric:
         path = root / f"src/main/resources/{loader}.mod.json"
         data = json.loads(path.read_text())
-        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = ["com.fullmod.fullmod.ServerChecks"]
+        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = [f"{package}.ServerChecks"]
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
         f.write((SHARED_RUNS if shared else RUNS)[loader])

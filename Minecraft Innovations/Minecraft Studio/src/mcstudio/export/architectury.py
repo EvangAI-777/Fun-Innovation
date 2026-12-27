@@ -1,7 +1,8 @@
 """Architectury exporter -- one project whose shared code builds into a mod for each loader.
 
 The ``common`` module has the content, written against the Architectury API. The ``fabric``, ``neoforge`` and
-``forge`` modules only start it, and keep the data attachments, which Architectury has no shared way for.
+``forge`` modules start it, and have what Architectury has no working way to share: data attachments, and the features and
+mobs that go into biomes.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ class _LoaderModule(JavaModExporter):
         self._write_file(self.root / "build.gradle", self._build_gradle())
         self._write_metadata()
         self._write_mod_class()
+        self._write_biome_changes()
         if self.project.attachments:
             self._write_java(f"{self.cls}AttachmentsImpl", generate_attachments_class(
                 self.project.attachments, self.pkg, self.cls, self.loader_name(), self.mc, shared=True,
@@ -133,6 +135,8 @@ class _FabricModule(_LoaderModule, FabricExporter):
         lines = [f"{self.cls}.init();"]
         if self.project.attachments:
             lines.append(f"{self.cls}AttachmentsImpl.register();")
+        if self._changes_biomes():
+            lines.append(f"{self.cls}FabricBiomes.register();")
         parts = [("", "ModInitializer", "onInitialize", f"{self.pkg}.{self.cls}", lines)]
         if self.shared._has_client_class():
             client = f"{self.cls}Client"
@@ -150,6 +154,32 @@ class _FabricModule(_LoaderModule, FabricExporter):
             w.close_block()
             w.close_block()
             self._write_java(name, w.build(), "fabric")
+
+
+    def _changes_biomes(self) -> bool:
+        return bool(unique_features(self.project.biomes) or self._spawning_mobs())
+
+    def _write_biome_changes(self) -> None:
+        if not self._changes_biomes():
+            return
+        w = self._writer("net.fabricmc.fabric.api.biome.v1.BiomeModifications", sub_package="fabric")
+        w.open_block(f"public class {self.cls}FabricBiomes")
+        w.open_block("public static void register()")
+        for feature in unique_features(self.project.biomes):
+            w.add_import(
+                f"{self.pkg}.{self.cls}", "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
+                "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey",
+                "net.minecraft.resources.ResourceLocation", "net.minecraft.world.level.levelgen.GenerationStep",
+            )
+            step = _feature_to_generation_step(feature.feature_type)
+            key = self.mc.key_expr("PLACED_FEATURE", self.mod_id, feature.feature_id)
+            w.line(f"BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.{step}, {key});")
+        for entity in self._spawning_mobs():
+            w.add_import(f"{self.pkg}.{self.cls}Entities", "net.minecraft.world.entity.MobCategory")
+            self._write_biome_spawn(w, entity, f"{self.cls}Entities.{entity.java_constant}.get()")
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}FabricBiomes", w.build(), "fabric")
 
 
 class _NeoForgeModule(_LoaderModule, NeoForgeExporter):
@@ -348,7 +378,6 @@ dependencies {{
             (project.screens, "Screens"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
-            (self._changes_biomes(), "BiomeChanges"),
             (project.event_handlers, "Events"),
             (project.commands, "Commands"),
         ):
@@ -457,52 +486,5 @@ dependencies {{
             )
         return lines
 
-    # --- Features and spawns in biomes ---
-
-    def _changes_biomes(self) -> bool:
-        return bool(unique_features(self.project.biomes) or self._spawning_mobs())
-
     def _write_biome_changes(self) -> None:
-        if not self._changes_biomes():
-            return
-        w = self._writer("dev.architectury.registry.level.biome.BiomeModifications")
-        w.open_block(f"public class {self.cls}BiomeChanges")
-        w.open_block("public static void register()")
-        features = unique_features(self.project.biomes)
-        if features:
-            w.add_import(
-                "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey",
-                "net.minecraft.resources.ResourceLocation", "net.minecraft.tags.BiomeTags",
-                "net.minecraft.world.level.levelgen.GenerationStep",
-            )
-            w.open_block(
-                "BiomeModifications.addProperties(biome -> biome.hasTag(BiomeTags.IS_OVERWORLD), (biome, properties) ->"
-            )
-            for feature in features:
-                step = _feature_to_generation_step(feature.feature_type)
-                key = self.mc.key_expr("PLACED_FEATURE", self.mod_id, feature.feature_id)
-                w.line(f"properties.getGenerationProperties().addFeature(GenerationStep.Decoration.{step}, {key});")
-            w.close_block(");")
-        for entity in self._spawning_mobs():
-            w.add_import("net.minecraft.world.entity.MobCategory", "net.minecraft.world.level.biome.MobSpawnSettings")
-            rules, conditions = entity.spawn_rules, []
-            for biome in self._spawn_biomes(entity):
-                w.add_import("net.minecraft.resources.ResourceLocation")
-                location = self.mc.full_location(biome.removeprefix("#"))
-                if biome.startswith("#"):
-                    w.add_import("net.minecraft.core.registries.Registries", "net.minecraft.tags.TagKey")
-                    conditions.append(f"biome.hasTag(TagKey.create(Registries.BIOME, {location}))")
-                else:
-                    conditions.append(f"{location}.equals(biome.getKey().orElse(null))")
-            if not conditions:
-                w.add_import("net.minecraft.tags.BiomeTags")
-                conditions.append("biome.hasTag(BiomeTags.IS_OVERWORLD)")
-            w.line(f"BiomeModifications.addProperties(biome -> {' || '.join(conditions)},")
-            w.line(f"    (biome, properties) -> properties.getSpawnProperties().addSpawn(MobCategory.{rules.category.name},")
-            w.line(
-                f"        new MobSpawnSettings.SpawnerData({self.cls}Entities.{entity.java_constant}.get(), "
-                f"{rules.weight}, {rules.min_group}, {rules.max_group})));"
-            )
-        w.close_block()
-        w.close_block()
-        self._write_java(f"{self.cls}BiomeChanges", w.build())
+        """Left to the loaders' modules. Architectury has an API for it, but that does nothing on NeoForge."""
