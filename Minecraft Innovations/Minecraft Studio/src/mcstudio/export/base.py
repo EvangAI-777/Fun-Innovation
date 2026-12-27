@@ -285,7 +285,7 @@ class Exporter(ABC):
         """Convert a recipe model to vanilla Minecraft recipe JSON."""
         from mcstudio.model.recipe import (
             ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
-            SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
+            SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe,
         )
         components = version.at_least("1.20.5")
 
@@ -311,11 +311,12 @@ class Exporter(ABC):
                 "ingredients": [ingredient(i) for i in recipe.ingredients],
                 "result": result(recipe.count),
             }
-        if isinstance(recipe, (SmeltingRecipe, BlastingRecipe, SmokingRecipe)):
+        if isinstance(recipe, (SmeltingRecipe, BlastingRecipe, SmokingRecipe, CampfireRecipe)):
             type_map = {
                 SmeltingRecipe: "minecraft:smelting",
                 BlastingRecipe: "minecraft:blasting",
                 SmokingRecipe: "minecraft:smoking",
+                CampfireRecipe: "minecraft:campfire_cooking",
             }
             return {
                 "type": type_map[type(recipe)],

@@ -103,7 +103,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine done |
+| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and recipe editor done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -124,7 +124,7 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `project` | Complete mod project container with JSON save/load, registry management, Java class/package name generation, creative tab label, duplicate ID enforcement across all registries |
 | `block` | Block definitions -- 14 material types, hardness, resistance, luminance, tool requirements, drops, collision, transparency, tags. Resource location ID validation |
 | `item` | Item definitions -- stack sizes, creative tabs, food properties (nutrition, saturation, meat, always-edible), tool properties (tier, damage, speed, durability), tags. Resource location ID validation |
-| `recipe` | All 7 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, stonecutting, smithing transform |
+| `recipe` | All 8 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, campfire cooking, stonecutting, smithing transform |
 | `loot` | Loot tables with pools, weighted entries, all 6 condition types (silk touch, without silk touch, match tool, explosion, player kill, random chance with configurable probability), functions (set count, enchant, looting) |
 | `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 15 AI goal types, entity attributes, spawn rules with biome targeting and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
@@ -171,7 +171,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-969 passing tests across 13 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1010 passing tests across 15 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -201,6 +201,27 @@ It checks that every value has the right type, every reference (recipes, drops, 
 The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/mcstudio/update_vanilla_ids.py`](../../tests/mcstudio/update_vanilla_ids.py) rebuilds that list.
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
+
+### Layer 3: Undo and the recipe editor (done)
+
+The visual editors get their brains first and their windows later. Everything goes through an `EditSession`, so everything can be undone:
+
+```python
+from mcstudio.visual import EditSession, RecipeEditor
+
+session = EditSession(project)
+editor = RecipeEditor(session, "ruby_sword")
+editor.place(1, "ruby")              # slots 0 to 8, like the crafting grid
+editor.place(4, "ruby")
+editor.place(7, "minecraft:stick")
+editor.set_result("ruby_sword")
+editor.problems()                    # what the validation engine thinks of it
+editor.save()                        # one step
+session.undo()
+```
+
+- **Undo and redo** work on the whole project. A change that goes wrong halfway never happened, a dragged slider is one step, and the session knows whether there is anything to save.
+- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all eight recipe types.
 
 ### The lake that ended the world
 

@@ -18,7 +18,7 @@ from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool
 from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
-    BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
+    BlastingRecipe, CampfireRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.screen import Screen, Widget, WidgetType
 from mcstudio.model.sound import Sound, SoundVariant
@@ -256,6 +256,7 @@ def _data(p: ModProject) -> None:
     p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7))
     p.add_recipe(BlastingRecipe("blast", ore, gem))
     p.add_recipe(SmokingRecipe("smoke", "minecraft:beef", "fullmod:steak-2"))
+    p.add_recipe(CampfireRecipe("campfire", "minecraft:beef", "fullmod:steak-2", 0.35, 300))
     p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2))
     p.add_recipe(SmithingRecipe(
         "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe",

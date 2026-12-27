@@ -187,6 +187,39 @@ class SmokingRecipe:
 
 
 @dataclass
+class CampfireRecipe:
+    """A campfire recipe. Campfires are slow and give no experience, but Minecraft wants the number anyway."""
+    recipe_id: str
+    ingredient: str
+    result: str
+    experience: float = 0.0
+    cooking_time: int = 600
+
+    def recipe_type(self) -> str:
+        return "campfire_cooking"
+
+    def to_dict(self) -> dict:
+        return {
+            "type": self.recipe_type(),
+            "recipe_id": self.recipe_id,
+            "ingredient": self.ingredient,
+            "result": self.result,
+            "experience": self.experience,
+            "cooking_time": self.cooking_time,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CampfireRecipe:
+        return cls(
+            recipe_id=data["recipe_id"],
+            ingredient=data["ingredient"],
+            result=data["result"],
+            experience=data.get("experience", 0.0),
+            cooking_time=data.get("cooking_time", 600),
+        )
+
+
+@dataclass
 class StonecuttingRecipe:
     """A stonecutter recipe."""
     recipe_id: str
@@ -255,6 +288,7 @@ RECIPE_TYPES = {
     "smelting": SmeltingRecipe,
     "blasting": BlastingRecipe,
     "smoking": SmokingRecipe,
+    "campfire_cooking": CampfireRecipe,
     "stonecutting": StonecuttingRecipe,
     "smithing_transform": SmithingRecipe,
 }

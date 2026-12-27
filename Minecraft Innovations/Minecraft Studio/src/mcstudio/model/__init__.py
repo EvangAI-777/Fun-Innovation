@@ -5,7 +5,7 @@ from .data import DataField, DataType
 from .item import Item, FoodProperties, ToolProperties, ToolTier, CreativeTab
 from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
-    SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
+    SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe,
 )
 from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
@@ -27,6 +27,6 @@ __all__ = [
     "Sound", "SoundVariant",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
-    "SmokingRecipe", "StonecuttingRecipe", "SmithingRecipe",
+    "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe",
     "LootTable", "LootPool", "LootEntry", "LootCondition", "LootFunction",
 ]
