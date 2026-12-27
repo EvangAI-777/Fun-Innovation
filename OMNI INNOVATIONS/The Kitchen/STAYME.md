@@ -1,7 +1,7 @@
 ---
 title: The Kitchen
 subtitle: A horror game that takes a working kitchen as its map
-version: 0.2.0
+version: 0.3.0
 status: Playable prototype (two levels)
 theme: OMNI INNOVATIONS
 type: First-person 3D game (HTML, browser-based)
@@ -52,17 +52,20 @@ In Lights On, look down. You are there.
 
 **No hitbox.** Nothing is triggered by a radius around the player. In Lights On each foot is planted on the real floor mesh, the body stops against the real surfaces, and a hand only affects what it actually reaches. Night Corridor is the earlier build, with simpler movement limits and no visible body.
 
+**Walking.** Sidestepping is its own step: one foot goes out and the other closes up beside it. On the stairs, each step is one tread.
+
+**Saving.** Lights On keeps your shift in this browser's `localStorage` under `theKitchen.lightsOn.v1`, so you can close the tab and come back to the same spot. **START OVER** on the title screen clears it, and so does walking out. Nothing is sent anywhere.
+
 **Everything is drawn by code.** There are no image, model or sound files. Textures are painted onto canvases when the page opens, and sound is synthesized.
 
 **Slow devices.** Lights On lowers its own resolution if it cannot keep up.
 
 ## Known Gaps
 
-- The leg passes through the apron on the stairs.
-- Legs stretch on stairs and when moving sideways. There is no real sidestep yet.
 - The shift has nothing to do in it yet except walk and touch things.
 - Nobody else is in the building. Yet.
-- Nothing is saved between visits.
+- Hands and shoes are blocky.
+- Spinning or changing direction sharply while you walk can still cross the feet, or show a leg through the apron for a moment.
 
 ## Working on It
 
@@ -75,6 +78,15 @@ Each level is one HTML file. Both expose `window.__dbg` in the browser console. 
 **To run the tests,** use `make test-omniversal` from the repo root. They check structure, self-containment and the shift's logic as text. They don't run the 3D scene, so play a level after changing it.
 
 ## Changelog
+
+### [v0.3.0] - 2026-12-27
+
+All in Lights On, from the December 17 playtest.
+
+- **Fixed** -- the leg no longer cuts through the apron on the stairs. The whole leg pushes the cloth now, not just the thigh.
+- **Fixed** -- legs that looked stretched. The bones were never stretching; planted shoes were sliding and feet were crossing.
+- **Added** -- a real sidestep.
+- **Added** -- the shift is saved, with START OVER.
 
 ### [v0.2.0] - 2026-12-27
 

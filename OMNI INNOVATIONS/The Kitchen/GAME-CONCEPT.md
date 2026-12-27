@@ -141,7 +141,7 @@ Sunday to Saturday is the whole game, and what happens in it decides the ending.
 
 ## Saving
 
-Options, not decisions: browser storage, a sign-in, or a save file for offline play. Claude's note: a save can stay small, holding the day, finished tasks, clues, sliders and ending flags.
+Lights On saves in the browser. For the full game that is still one option among three: browser storage, a sign-in, or a save file for offline play. Claude's note: a save can stay small, holding the day, finished tasks, clues, sliders and ending flags.
 
 ## An Expanding Game
 
@@ -174,10 +174,7 @@ Played start to finish on a phone the day it was built, December 17, 2026.
 
 ## Next Build
 
-Claude's pick is the first other person in the game, built the same way as the player. Two fixes come first, because everyone copied from the player inherits them:
-
-1. Stop the leg passing through the apron on the stairs.
-2. Add a real sidestep.
+Claude's pick is the first other person in the game, built the same way as the player. The two fixes that had to come first, the leg through the apron and a real sidestep, are done.
 
 The first person could be the tall boss who walks up fast.
 
