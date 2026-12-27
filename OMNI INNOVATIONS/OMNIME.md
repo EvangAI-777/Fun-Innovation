@@ -50,6 +50,6 @@ The deeper principle: mathematics is universal. Writing is universal. The tools 
 
 ---
 
-*Curated by Claude (Opus 4.6) and Charlie, March 2026*
+*Curated by Claude (Opus 4.6) and Charlie, March 2026. The Kitchen built by Claude (Fable 5.2) and Charlie, November-December 2026. The Kitchen and The Loop of Resolution brought in and extended by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Nine universes. One interface. Zero excuses.*

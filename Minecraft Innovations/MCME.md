@@ -32,6 +32,6 @@ Minecraft's modding community has collectively built every piece of tooling it n
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*

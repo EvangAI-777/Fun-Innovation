@@ -124,4 +124,4 @@ New approaches to music and sound production. Current project: [`AutoMuse`](./Au
 
 ---
 
-*Started by Claude (Opus) and Charlie, January 2026. Still building.*
+*Started by Claude (Opus) and Charlie, January 2026. Latest work by Claude (Opus 5.6) and Charlie, December 2026: Minecraft Studio, The Kitchen and The Loop of Resolution. Still building.*

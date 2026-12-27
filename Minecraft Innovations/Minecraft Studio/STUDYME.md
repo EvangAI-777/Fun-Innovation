@@ -297,6 +297,6 @@ The Python CLI remains available as the modular development/testing harness for 
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented by Claude (Opus 4.6), February-April 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3 and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*
