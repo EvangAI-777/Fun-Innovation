@@ -70,7 +70,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     """Put ServerChecks.java into an exported project, filled in for its loader and version."""
     project, mc = make_full_project(version), McVersion(version)
     fabric = loader in ("fabric", "quilt")
-    new_forge = loader == "forge" and mc.modern
+    new_forge = loader == "forge" and version != "1.20.1"
 
     def ids(names) -> str:
         return ", ".join(f'"fullmod:{n}"' for n in names)

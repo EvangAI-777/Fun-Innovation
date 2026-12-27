@@ -113,9 +113,16 @@ class TestVersions:
     def test_versions_compare_as_numbers(self, older, newer):
         assert McVersion(newer).at_least(older) and not McVersion(older).at_least(newer)
 
-    def test_forge_1_20_1_registers_its_config_through_the_loading_context(self, exports):
-        assert "ModLoadingContext.get().registerConfig(" in _java(exports["forge", "1.20.1"], "Fullmod")
-        assert "context.registerConfig(" in _java(exports["forge", "1.21.4"], "Fullmod")
+    @pytest.mark.parametrize("version", ForgeExporter.versions)
+    def test_forge_mod_constructor(self, exports, version):
+        """Forge 1.20.1 can only create a mod whose constructor takes nothing."""
+        code = _java(exports["forge", version], "Fullmod")
+        if McVersion(version).modern:
+            assert "public Fullmod(FMLJavaModLoadingContext context)" in code
+            assert " context.registerConfig(" in code
+        else:
+            assert "public Fullmod() {" in code
+            assert "ModLoadingContext.get().registerConfig(" in code
 
     def test_neoforge_spawn_egg_class(self, exports):
         """NeoForge dropped its own class with 1.21.2's registry keys."""

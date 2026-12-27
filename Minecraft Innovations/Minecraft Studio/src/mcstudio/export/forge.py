@@ -121,11 +121,14 @@ rootProject.name = '{self.project.mod_id}'
         w.add_import("net.minecraftforge.fml.common.Mod", "net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext")
         if self.project.config:
             w.add_import("net.minecraftforge.fml.config.ModConfig")
-        w.open_block(f"public {self.cls}(FMLJavaModLoadingContext context)")
-        w.line("IEventBus modEventBus = context.getModEventBus();")
-        # The context only registers configs itself in newer versions
-        owner = "context"
-        if not self.mc.modern:
+        if self.mc.modern:
+            w.open_block(f"public {self.cls}(FMLJavaModLoadingContext context)")
+            w.line("IEventBus modEventBus = context.getModEventBus();")
+            owner = "context"
+        else:
+            # Older versions can't pass the context in, and it doesn't register configs itself yet
+            w.open_block(f"public {self.cls}()")
+            w.line("IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();")
             owner = "ModLoadingContext.get()"
             if self.project.config:
                 w.add_import("net.minecraftforge.fml.ModLoadingContext")
