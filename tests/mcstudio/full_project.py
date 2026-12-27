@@ -189,7 +189,8 @@ def _screens(p: ModProject) -> None:
     ]))
     p.add_screen(Screen("welcome", "Hello!", width=200, height=80, show_player_inventory=False, widgets=[
         Widget(WidgetType.LABEL, 8, 24, text='A screen with no "block"'),
-        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"]),
+        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"], packet="cast_spell",
+               packet_values=["true", "7", "8", "1.5", '"clicked"', "minecraft.player.blockPosition()"]),
     ]))
 
 

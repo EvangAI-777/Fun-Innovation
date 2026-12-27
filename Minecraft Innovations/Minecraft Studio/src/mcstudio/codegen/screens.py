@@ -190,8 +190,15 @@ def _write_buttons(w: JavaWriter, buttons: list[Widget]) -> None:
     w.close_block()
 
 
+def _java_value(field: DataField, value: str) -> str:
+    """A plain number with the ending Java wants for it. Anything else is Java already."""
+    if re.fullmatch(r"-?\d+(\.\d+)?", value.strip()):
+        return value.strip() + {DataType.DECIMAL: "f", DataType.LONG: "L"}.get(field.data_type, "")
+    return value
+
+
 def generate_screen_class(
-    screen: Screen, block: Block | None, pkg: str, cls_name: str, version: McVersion,
+    screen: Screen, block: Block | None, pkg: str, cls_name: str, version: McVersion, packets: list[Packet] | None = None,
 ) -> str:
     name, menu = screen.screen_class_name, screen.menu_class_name
     fields = {f.name: f for f in block.block_entity.fields} if block else {}
@@ -229,8 +236,16 @@ def generate_screen_class(
         w.line("super.init();")
         for number, b in enumerate(buttons):
             w.add_import("net.minecraft.client.gui.components.Button")
+            packet = next((p for p in packets or [] if p.packet_id == b.packet), None)
+            clicks = []
+            if b.body_lines or not packet:
+                clicks.append(f"minecraft.gameMode.handleInventoryButtonClick(menu.containerId, {number})")
+            if packet:
+                w.add_import(f"{pkg}.{packet.java_class_name}")
+                values = ", ".join(_java_value(f, v) for f, v in zip(packet.fields, b.packet_values))
+                clicks.append(f"{cls_name}ClientNetwork.sendToServer(new {packet.java_class_name}({values}))")
             w.line(f"addRenderableWidget(Button.builder(Component.literal({to_java_string(b.text)}), button ->")
-            w.line(f"    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, {number}))")
+            w.line(f"    {clicks[0]})" if len(clicks) == 1 else f"    {{ {' '.join(c + ';' for c in clicks)} }})")
             w.line(f"    .bounds(leftPos + {b.x}, topPos + {b.y}, {b.width}, {b.height}).build());")
         for number, t in enumerate(text_fields):
             w.add_import(f"{pkg}.SetScreenTextPacket")

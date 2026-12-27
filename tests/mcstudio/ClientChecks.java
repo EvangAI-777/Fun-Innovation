@@ -117,6 +117,7 @@ public class ClientChecks {
         window.takeScreenshot("welcome");
         window.click(200, 80, 100, 56);
         check(window.onServer(s -> player(s).getHealth() >= 9), "the button of a screen without a block");
+        check(window.onServer(s -> FullmodAttachments.getMana(player(s)).getSomeInteger() == 7), "the packet a button sends");
         window.closeScreen();
 
         // To the server and back

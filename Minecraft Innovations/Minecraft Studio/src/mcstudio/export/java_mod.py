@@ -96,7 +96,7 @@ class JavaModExporter(Exporter):
             block = block_of(project, screen)
             self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get))
             self._write_java(
-                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc), "client",
+                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc, self.project.packets), "client",
             )
         if project.screens:
             self._write_screen_registry()

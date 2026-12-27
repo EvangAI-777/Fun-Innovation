@@ -33,6 +33,7 @@ from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategor
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+from mcstudio.model.packet import PacketDirection
 from mcstudio.model.screen import Screen, Widget, WidgetType
 
 ERROR, WARNING = "error", "warning"
@@ -981,8 +982,17 @@ class _Validator:
             has = f"has {entity.inventory_size} slots, counted from 0" if entity.inventory_size else "has no inventory"
             self.error(where, f"{name} shows slot {widget.slot}, but its block {has}")
         if kind == WidgetType.BUTTON:
-            if not widget.body_lines:
-                self.warn(where, f"{name} does nothing. Give it body_lines")
+            if not widget.body_lines and not widget.packet:
+                self.warn(where, f"{name} does nothing. Give it body_lines or a packet")
+            if widget.packet:
+                packet = next((p for p in self.project.packets if p.packet_id == widget.packet), None)
+                if packet is None:
+                    self.error(where, f"{name} sends {widget.packet!r}, which isn't one of the mod's packets")
+                elif packet.direction != PacketDirection.TO_SERVER:
+                    self.error(where, f"{name} sends {widget.packet!r}, but that packet goes to players, not to the server")
+                elif len(packet.fields) != len(widget.packet_values):
+                    self.error(where, f"{name} needs a value for each field of {widget.packet!r}: "
+                                      f"{', '.join(f.name for f in packet.fields) or 'none'}")
             if not widget.text:
                 self.warn(where, f"{name} has no text")
         if kind == WidgetType.LABEL:

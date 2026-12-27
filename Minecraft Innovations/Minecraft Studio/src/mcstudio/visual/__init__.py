@@ -1,10 +1,11 @@
 """The brains of the visual editors: everything they do to a project, without any windows."""
 
 from .entity import EntityEditor
+from .gui import ScreenEditor
 from .loot import LootTableEditor
 from .properties import BlockEditor, ItemEditor
 from .recipe import RecipeEditor, find_items
 from .session import EditSession
 from .worldgen import WorldgenEditor
 
-__all__ = ["BlockEditor", "EditSession", "EntityEditor", "ItemEditor", "LootTableEditor", "RecipeEditor", "WorldgenEditor", "find_items"]
+__all__ = ["BlockEditor", "EditSession", "EntityEditor", "ItemEditor", "LootTableEditor", "RecipeEditor", "ScreenEditor", "WorldgenEditor", "find_items"]
