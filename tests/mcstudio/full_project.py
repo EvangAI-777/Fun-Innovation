@@ -17,7 +17,9 @@ from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolPropertie
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
+from mcstudio.model.potion import Potion, PotionEffect
 from mcstudio.model.recipe import (
+    BrewingRecipe,
     BlastingRecipe, CampfireRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.screen import Screen, Widget, WidgetType
@@ -280,6 +282,10 @@ def _worldgen(p: ModProject) -> None:
 
 def _data(p: ModProject) -> None:
     gem, ore = "fullmod:magic_gem", "fullmod:magic_ore"
+    p.add_potion(Potion("focus", [PotionEffect("minecraft:speed", 1200, 1), PotionEffect("night_vision", 600)]))
+    p.add_potion(Potion("deep/focus-2", [PotionEffect("minecraft:regeneration", 200)], "Deep Focus"))
+    p.add_recipe(BrewingRecipe("brew_focus", "magic_gem", "focus"))
+    p.add_recipe(BrewingRecipe("brew_deep", "minecraft:redstone", "fullmod:deep/focus-2", "focus"))
     p.add_recipe(ShapedRecipe("ore_block", ["GG", "PP"], {"G": gem, "P": "#minecraft:planks"}, ore, 2))
     p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4))
     p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7))

@@ -282,6 +282,35 @@ class SmithingRecipe:
         )
 
 
+@dataclass
+class BrewingRecipe:
+    """A brewing stand recipe, which turns bottles of one potion into another.
+
+    ``base`` and ``result`` are potions, not items: a splash potion of the base becomes a splash potion of the result.
+    Data packs can't have these, only mods.
+    """
+    recipe_id: str
+    ingredient: str
+    result: str
+    base: str = "minecraft:awkward"
+
+    def recipe_type(self) -> str:
+        return "brewing"
+
+    def to_dict(self) -> dict:
+        return {
+            "type": self.recipe_type(),
+            "recipe_id": self.recipe_id,
+            "ingredient": self.ingredient,
+            "result": self.result,
+            "base": self.base,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> BrewingRecipe:
+        return cls(data["recipe_id"], data["ingredient"], data["result"], data.get("base", "minecraft:awkward"))
+
+
 RECIPE_TYPES = {
     "crafting_shaped": ShapedRecipe,
     "crafting_shapeless": ShapelessRecipe,
@@ -291,6 +320,7 @@ RECIPE_TYPES = {
     "campfire_cooking": CampfireRecipe,
     "stonecutting": StonecuttingRecipe,
     "smithing_transform": SmithingRecipe,
+    "brewing": BrewingRecipe,
 }
 
 

@@ -121,7 +121,7 @@ class TestTypes:
         (lambda p: setattr(p, "blocks", None), "error: blocks must be a list, got None"),
         (lambda p: setattr(p, "blocks", [Item("gem")]), f"error: block 1: must be a Block, got {Item('gem')!r}"),
         (lambda p: p.recipes.append("x"), "error: recipe 1: must be one of ShapedRecipe, ShapelessRecipe, "
-         "SmeltingRecipe, BlastingRecipe, SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, got 'x'"),
+         "SmeltingRecipe, BlastingRecipe, SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, BrewingRecipe, got 'x'"),
         (lambda p: setattr(p.blocks[0], "hardness", 10**400), f"error: block 'ore': hardness must be a number, got 1{'0' * 59}..."),
         (lambda p: setattr(p.blocks[0], "hardness", 10**9000), "error: block 'ore': hardness must be a number, got a huge number"),
         (lambda p: setattr(p.blocks[0], "hardness", 1e39), "error: block 'ore': hardness must be a number, got 1e+39"),

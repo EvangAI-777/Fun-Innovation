@@ -7,9 +7,9 @@ import pytest
 from full_project import make_full_project
 from mcstudio.export.base import EXPORTERS
 from mcstudio.codegen.compat import McVersion
-from mcstudio.model import Item, ModProject, ShapedRecipe
+from mcstudio.model import Item, ModProject, Potion, PotionEffect, ShapedRecipe
 from mcstudio.model.recipe import RECIPE_TYPES
-from mcstudio.visual import EditSession, RecipeEditor, find_items
+from mcstudio.visual import EditSession, RecipeEditor, find_items, find_potions
 from mcstudio.visual.recipe import slots_of
 
 STICK, IRON = "minecraft:stick", "minecraft:iron_ingot"
@@ -102,8 +102,8 @@ class TestKinds:
         for kind in RECIPE_TYPES:
             editor = RecipeEditor(session, kind, kind)
             for slot in slots_of(kind)[:3]:
-                editor.place(slot, IRON)
-            editor.set_result("ruby")
+                editor.place(slot, "minecraft:thick" if slot == "base" and kind == "brewing" else IRON)
+            editor.set_result("luck" if kind == "brewing" else "ruby")
             assert editor.save().recipe_type() == kind
             assert not [p for p in editor.problems() if p.severity == "error"]
         assert len(session.project.recipes) == len(RECIPE_TYPES)
@@ -122,6 +122,23 @@ class TestKinds:
         assert editor.options["cooking_time"] == 42
         editor.change_kind("crafting_shaped")
         assert editor.slots == {4: "ruby"} and editor.build().pattern == ["R"]
+
+
+    def test_brewing(self, session):
+        session.project.add_potion(Potion("focus", [PotionEffect("speed")]))
+        editor = RecipeEditor(session, "brew", "brewing")
+        editor.place("ingredient", "ruby")
+        editor.set_result("focus")
+        with pytest.raises(ValueError, match="no base"):
+            editor.build()
+        editor.place("base", "minecraft:awkward")
+        editor.save()
+        assert editor.problems() == [] and editor.options == {}
+        assert find_potions(session, "fo") == ["gems:focus"] and "minecraft:long_swiftness" in find_potions(session, "long")
+        editor.change_kind("crafting_shaped")
+        assert editor.slots == {4: "ruby"} and editor.result == ""
+        editor.change_kind("brewing")
+        assert editor.slots == {"ingredient": "ruby"}
 
 
 class TestSaving:
@@ -178,6 +195,8 @@ class TestSaving:
             project, exporter, mc = session.project, EXPORTERS["datapack"](), McVersion(version)
 
             def placed(recipe):
+                if recipe.recipe_type() == "brewing":
+                    return recipe.to_dict()  # there is no JSON for these
                 data = exporter._recipe_to_json(recipe, project, mc)
                 if isinstance(recipe, ShapedRecipe):
                     key = data.pop("key")

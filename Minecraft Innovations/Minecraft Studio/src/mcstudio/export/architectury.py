@@ -41,6 +41,7 @@ class _LoaderModule(JavaModExporter):
         self._write_metadata()
         self._write_mod_class()
         self._write_biome_changes()
+        self._write_brewing(self.loader_name())
         if self.project.attachments:
             self._write_java(f"{self.cls}AttachmentsImpl", generate_attachments_class(
                 self.project.attachments, self.pkg, self.cls, self.loader_name(), self.mc, shared=True,
@@ -98,6 +99,8 @@ remapJar {{
         w.line(f"{self.cls}.init();")
         if self.project.attachments:
             w.line(f"{self.cls}AttachmentsImpl.register(modEventBus);")
+        if self._brews():
+            w.line(self._start_brewing())
         if self.shared._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register();")
@@ -138,6 +141,8 @@ class _FabricModule(_LoaderModule, FabricExporter):
             lines.append(f"{self.cls}AttachmentsImpl.register();")
         if self._changes_biomes():
             lines.append(f"{self.cls}FabricBiomes.register();")
+        if self._brews():
+            lines.append(f"{self.cls}Brewing.register();")
         parts = [("", "ModInitializer", "onInitialize", f"{self.pkg}.{self.cls}", lines)]
         if self.shared._has_client_class():
             client = f"{self.cls}Client"
@@ -379,6 +384,7 @@ dependencies {{
             (project.items, "Items"),
             (project.sounds, "Sounds"),
             (project.particles, "Particles"),
+            (project.potions, "Potions"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -498,6 +504,9 @@ dependencies {{
                 f"Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, {rule_import.rsplit('.', 1)[-1]}::{rule});"
             )
         return lines
+
+    def _write_brewing(self, sub_package: str = "") -> None:
+        """Left to the loaders' modules, because Architectury has nothing for it."""
 
     def _write_biome_changes(self) -> None:
         """Left to the loaders' modules. Architectury has an API for it, but that does nothing on NeoForge."""

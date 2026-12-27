@@ -24,7 +24,7 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
-from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.export.base import EXPORTERS, full_potion_id, leaves_folder
 from mcstudio.model.attachment import AttachmentTarget
 from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
@@ -32,7 +32,9 @@ from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
-from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+from mcstudio.model.recipe import (
+    RECIPE_TYPES, BrewingRecipe, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe,
+)
 from mcstudio.model.packet import PacketDirection
 from mcstudio.model.screen import Screen, Widget, WidgetType
 
@@ -247,6 +249,7 @@ class _Validator:
             "item_tag": self._own_tags(project.items),
             "block_tag": self._own_tags(project.blocks),
             "sound": {s.sound_id for s in project.sounds},
+            "potion": {p.potion_id for p in project.potions},
         }
 
     def _own_tags(self, things: list) -> set[str]:
@@ -259,7 +262,7 @@ class _Validator:
         self._java_names()
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
+            self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
             self._config,
         ):
             check()
@@ -363,6 +366,7 @@ class _Validator:
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
             "particle": [p.particle_id for p in project.particles],
+            "potion": [p.potion_id for p in project.potions],
             "attachment": [a.attachment_id for a in project.attachments],
             "packet": [p.packet_id for p in project.packets],
             "screen": [s.screen_id for s in project.screens],
@@ -400,6 +404,7 @@ class _Validator:
             + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)],
             "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
             "particle": [("PARTICLES", "")] + [(p.java_constant, p.particle_id) for p in project.particles],
+            "potion": [("POTIONS", "")] + [(p.java_constant, p.potion_id) for p in project.potions],
             "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
             "screen": [("MENUS", "")] + [(s.java_constant, s.screen_id) for s in project.screens],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
@@ -643,6 +648,9 @@ class _Validator:
                 ingredients = recipe.ingredients
             elif isinstance(recipe, SmithingRecipe):
                 ingredients = [recipe.template, recipe.base, recipe.addition]
+            elif isinstance(recipe, BrewingRecipe):
+                self._brewing(where, recipe, makes)
+                continue
             else:
                 ingredients = [recipe.ingredient]
             for ingredient in dict.fromkeys(ingredients):
@@ -667,6 +675,29 @@ class _Validator:
             other = makes.setdefault((recipe.recipe_type(), uses), recipe.recipe_id)
             if other != recipe.recipe_id:
                 self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _brewing(self, where: str, recipe: BrewingRecipe, makes: dict) -> None:
+        self._reference(where, recipe.ingredient, "item", what="ingredient", air=False)
+        for what in ("base", "result"):
+            self._reference(where, getattr(recipe, what), "potion", what=what)
+        base, item, result = (full_potion_id(self.project, recipe.base), self._full_id(recipe.ingredient),
+                              full_potion_id(self.project, recipe.result))
+        if base == result:
+            self.warn(where, "brews a potion into itself")
+        other = makes.setdefault(("brewing", base, item), recipe.recipe_id)
+        if other != recipe.recipe_id:
+            self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _potions(self) -> None:
+        brewed = {full_potion_id(self.project, r.result) for r in self.project.recipes if isinstance(r, BrewingRecipe)}
+        for potion in self.project.potions:
+            where = f"potion {potion.potion_id!r}"
+            for effect in potion.effects:
+                self._reference(where, effect.effect, "effect", what="effect")
+            for repeat in _repeated(e.effect.removeprefix("minecraft:") for e in potion.effects):
+                self.warn(where, f"has effect {repeat!r} more than once, and players only get the strongest one")
+            if f"{self.project.mod_id}:{potion.potion_id}" not in brewed:
+                self.warn(where, "no brewing recipe makes it, so players only find it in creative mode or by commands")
 
     def _pattern(self, where: str, recipe: ShapedRecipe) -> None:
         used = set("".join(recipe.pattern)) - {" "}

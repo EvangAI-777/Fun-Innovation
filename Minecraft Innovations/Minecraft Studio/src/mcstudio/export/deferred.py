@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.potions import new_potion, write_effect_lookup
 from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
@@ -78,6 +79,7 @@ class DeferredExporter(JavaModExporter):
             (project.items, "Items"),
             (project.sounds, "Sounds"),
             (project.particles, "Particles"),
+            (project.potions, "Potions"),
             (project.attachments, "Attachments"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -85,6 +87,8 @@ class DeferredExporter(JavaModExporter):
         ):
             if present:
                 w.line(f"{self.cls}{part}.register(modEventBus);")
+        if self._brews():
+            w.line(self._start_brewing())
         if self.packets:
             w.line(f"{self.cls}Network.register({'modEventBus' if self.loader_name() == 'neoforge' else ''});")
         if self._has_client_class():
@@ -103,6 +107,9 @@ class DeferredExporter(JavaModExporter):
         w.close_block()
         w.close_block()
         self._write_java(self.cls, w.build())
+
+    def _start_brewing(self) -> str:
+        return f"{self.cls}Brewing.register({'' if self.mc.modern else 'modEventBus'});"
 
     # --- Registries ---
 
@@ -235,6 +242,19 @@ class DeferredExporter(JavaModExporter):
             )
         write_bursts(w, self.project.particles, ".get()")
         self._close_registry(w, "Particles", [f"PARTICLES.register({self.bus});"])
+
+    def _write_potion_registry(self) -> None:
+        w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.item.alchemy.Potion")
+        self._open_registry(w, "Potions")
+        w.field("public static final", "DeferredRegister<Potion>", "POTIONS", self._create_register("POTION"))
+        w.line()
+        for potion in self.project.potions:
+            w.field(
+                "public static final", self._holder("Potion", "Potion"), potion.java_constant,
+                f'POTIONS.register("{potion.potion_id}", () -> {new_potion(self.project, potion)})',
+            )
+        write_effect_lookup(w, self.mc)
+        self._close_registry(w, "Potions", [f"POTIONS.register({self.bus});"])
 
     def _write_screen_registry(self) -> None:
         w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.inventory.MenuType")

@@ -15,6 +15,7 @@ from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.particles import generate_particle_class
+from mcstudio.codegen.potions import generate_brewing_class
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
@@ -24,6 +25,7 @@ from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
 from mcstudio.model.packet import Packet
+from mcstudio.model.recipe import BrewingRecipe
 from mcstudio.model.project import ModProject
 
 from .base import Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
@@ -75,6 +77,9 @@ class JavaModExporter(Exporter):
             self._write_items()
         if project.sounds:
             self._write_sound_registry()
+        if project.potions:
+            self._write_potion_registry()
+        self._write_brewing()
         if project.particles:
             self._write_particle_registry()
             for particle in project.particles:
@@ -176,6 +181,9 @@ class JavaModExporter(Exporter):
     def _write_particle_registry(self) -> None: ...
 
     @abstractmethod
+    def _write_potion_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_screen_registry(self) -> None: ...
 
     @abstractmethod
@@ -192,6 +200,17 @@ class JavaModExporter(Exporter):
         """Add the project's features and mob spawns to existing biomes."""
 
     # --- Shared pieces ---
+
+    def _brews(self) -> bool:
+        return any(isinstance(r, BrewingRecipe) for r in self.project.recipes)
+
+    def _write_brewing(self, sub_package: str = "") -> None:
+        """Every loader has its own way to add brewing recipes."""
+        if self._brews():
+            package = f"{self.pkg}.{sub_package}" if sub_package else self.pkg
+            self._write_java(f"{self.cls}Brewing", generate_brewing_class(
+                self.project, self.mc, package, f"{self.cls}Brewing", self.loader_name(),
+            ), sub_package)
 
     def _has_client_class(self) -> bool:
         return bool(self.project.entities or self.project.screens or self.project.particles)

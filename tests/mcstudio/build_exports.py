@@ -147,12 +147,20 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
                      + [f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)]),
-        "RECIPES": ids(r.recipe_id for r in project.recipes),
+        "RECIPES": ids(r.recipe_id for r in project.recipes if r.recipe_type() != "brewing"),
         "LOOT": ids([t.table_id for t in project.loot_tables] + ["blocks/magic_ore", "entities/shadow_beast"]),
         "ADVANCEMENTS": ids(a.advancement_id for a in project.advancements),
         "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
         "SOUNDS": ids(s.sound_id for s in project.sounds),
+        "POTIONS": ids(p.potion_id for p in project.potions),
+        "GET_ITEM": "getValue" if mc.modern else "get",
+        "BOTTLE": "PotionContents.createItemStack(item, BuiltInRegistries.POTION.get(id(potion)).orElseThrow())" if mc.modern
+        else "PotionUtils.setPotion(new ItemStack(item), BuiltInRegistries.POTION.get(id(potion)))",
+        # Forge's own brewing for 1.21.3 and 1.21.4 deletes bottles that no recipe fits, whatever mods there are
+        "KEEPS_BOTTLES": "stand.getItem(2).isEmpty()" if loader == "forge" and mc.modern else 'potionOf(stand.getItem(2)).equals("minecraft:water")',
+        "POTION_OF": "stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().map(p -> p.getRegisteredName()).orElse(\"none\")"
+        if mc.modern else "BuiltInRegistries.POTION.getKey(PotionUtils.getPotion(stack)).toString()",
         "PARTICLES": ids(p.particle_id for p in project.particles),
         "BLOCK_ENTITIES": ids(b.block_id for b in project.blocks if b.block_entity),
         "REGISTRIES": "helper.getLevel().registryAccess()" if mc.modern else "",
@@ -194,6 +202,8 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     code = re.sub(r"(FullmodConfig\.\w+)/\*GET\*/", r"\1" if json_config else r"\1.get()", code)
     code = code.replace("/*GET*/", get)
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
+    alchemy = "net.minecraft.world.item.alchemy"
+    imports += [f"{alchemy}.PotionContents", "net.minecraft.core.component.DataComponents"] if mc.modern else [f"{alchemy}.PotionUtils"]
     if not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
         imports.append(f"{package}.GameTestHolder")

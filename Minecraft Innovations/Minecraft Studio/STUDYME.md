@@ -171,7 +171,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1171 passing tests across 21 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1193 passing tests across 22 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -221,7 +221,7 @@ session.undo()
 ```
 
 - **Undo and redo** work on the whole project. A change that goes wrong halfway never happened, a dragged slider is one step, and the session knows whether there is anything to save.
-- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all eight recipe types.
+- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all nine recipe types, including brewing: mods can add their own potions, and every loader gets the code that teaches a brewing stand to make them.
 
 - **The loot table editor** (`LootTableEditor`) shows a table as a tree of pools and entries. Drag an entry's chance to 25% and it works out the weights, and `average_drops()` tells you what a chest really gives, luck, random chances and tables inside tables included.
 
@@ -246,6 +246,10 @@ Our favorite find so far is a crash in Minecraft's own code. When the game place
 Vanilla Minecraft never runs into it, because the only lakes it still generates are lava, and those skip the frost check. A mod with a water lake can. It compiled fine, and only showed up once a real server started generating the test mod's world.
 
 The fix: Minecraft Studio's water lakes never start on that last row or column. Lava lakes can still go anywhere.
+
+### The brewing stand that eats bottles
+
+Mods can add their own potions now, so the check brews one in a real brewing stand, next to a bottle of plain water that should be left alone. On Forge for 1.21.3 and 1.21.4 the water vanished, bottle and all. That's Forge's own bug in the versions we build with (53.1.0 and 54.1.0): when no recipe fits a bottle, its brewing code hands back nothing instead of the bottle. It happens whatever mods are installed.
 
 ### The server that started and tested nothing
 

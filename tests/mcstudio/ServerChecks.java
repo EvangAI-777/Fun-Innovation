@@ -43,6 +43,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -157,6 +158,11 @@ public class ServerChecks {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         String table = "fullmod:chests/surprise";
+        // Some test servers make a random world, and this loot depends on the biome. Biomes blur into the ones next to them
+        BlockPos chest = helper.absolutePos(BlockPos.ZERO), from = chest.offset(-8, -4, -8), to = chest.offset(8, 8, 8);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), String.format(
+            "fillbiome %d %d %d %d %d %d minecraft:plains", from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ()));
+        check(level.getBiome(chest).is(id("minecraft:plains")), "filling in the plains");
         LootParams params = new LootParams.Builder(level)
             .withParameter(LootContextParams.ORIGIN, helper.absolutePos(BlockPos.ZERO).getCenter()).create(LootContextParamSets.CHEST);
         List<ItemStack> loot = /*LOOT_TABLE*/.getRandomItems(params);
@@ -165,6 +171,37 @@ public class ServerChecks {
         check(loot.get(0).is(ItemTags.PLANKS) && loot.get(0).getCount() == 3, "loot from a tag, got " + loot.get(0));
         check(loot.get(1).is(FullmodItems.MAGIC_GEM/*GET*/), "loot from another table, got " + loot.get(1));
         check(loot.get(2).is(Items.STICK) && String.valueOf(/*LOOT_NBT*/).contains("Charge:5"), "loot with NBT, got " + loot.get(2));
+    }
+
+    private static ItemStack bottle(Item item, String potion) {
+        return /*BOTTLE*/;
+    }
+
+    private static String potionOf(ItemStack stack) {
+        return /*POTION_OF*/;
+    }
+
+    /** Brews in a real brewing stand: a bottle, a splash potion and one that doesn't fit. */
+    private static void checkBrewing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 1, 3));
+        level.setBlockAndUpdate(pos, Blocks.BREWING_STAND.defaultBlockState());
+        BrewingStandBlockEntity stand = (BrewingStandBlockEntity) level.getBlockEntity(pos);
+        stand.setItem(4, new ItemStack(Items.BLAZE_POWDER, 2));
+        stand.setItem(0, bottle(Items.POTION, "minecraft:awkward"));
+        stand.setItem(1, bottle(Items.SPLASH_POTION, "minecraft:awkward"));
+        stand.setItem(2, bottle(Items.POTION, "minecraft:water"));
+        stand.setItem(3, new ItemStack(BuiltInRegistries.ITEM./*GET_ITEM*/(id("fullmod:magic_gem"))));
+        for (int i = 0; i < 402; i++) BrewingStandBlockEntity.serverTick(level, pos, level.getBlockState(pos), stand);
+        check(potionOf(stand.getItem(0)).equals("fullmod:focus") && stand.getItem(0).is(Items.POTION), "brewing, got " + potionOf(stand.getItem(0)));
+        check(potionOf(stand.getItem(1)).equals("fullmod:focus") && stand.getItem(1).is(Items.SPLASH_POTION), "brewing a splash potion");
+        check(/*KEEPS_BOTTLES*/, "leaving water alone, got " + stand.getItem(2));
+        check(stand.getItem(3).isEmpty(), "using up the ingredient, left " + stand.getItem(3));
+        stand.setItem(3, new ItemStack(Items.REDSTONE));
+        for (int i = 0; i < 402; i++) BrewingStandBlockEntity.serverTick(level, pos, level.getBlockState(pos), stand);
+        check(potionOf(stand.getItem(0)).equals("fullmod:deep/focus-2"), "brewing the mod's own potion further");
+        check(stand.getItem(0).getHoverName().toString().contains("effect.fullmod.deep.focus-2"), "name of a potion, got " + stand.getItem(0).getHoverName());
+        level.removeBlock(pos, false);
     }
 
     private static void checkScreens(GameTestHelper helper) {
@@ -313,6 +350,7 @@ public class ServerChecks {
         for (String type : new String[] {/*BLOCK_ENTITIES*/}) check(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(id(type)), "block entity " + type);
         for (String sound : new String[] {/*SOUNDS*/}) check(BuiltInRegistries.SOUND_EVENT.containsKey(id(sound)), "sound " + sound);
         for (String particle : new String[] {/*PARTICLES*/}) check(BuiltInRegistries.PARTICLE_TYPE.containsKey(id(particle)), "particle " + particle);
+        for (String potion : new String[] {/*POTIONS*/}) check(BuiltInRegistries.POTION.containsKey(id(potion)), "potion " + potion);
 
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");
@@ -331,6 +369,7 @@ public class ServerChecks {
         checkAttachments(helper);
         checkPackets(helper);
         checkScreens(helper);
+        checkBrewing(helper);
         checkLoot(helper);
         checkHound(helper);
 

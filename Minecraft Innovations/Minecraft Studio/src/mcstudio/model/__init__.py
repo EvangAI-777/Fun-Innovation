@@ -1,12 +1,13 @@
 from .packet import Packet, PacketDirection
 from .particle import Particle, ParticleShape
+from .potion import Potion, PotionEffect
 from .project import ModProject
 from .block import Block, BlockEntity, BlockMaterial, BlockDrop
 from .data import DataField, DataType
 from .item import Item, FoodProperties, ToolProperties, ToolTier, CreativeTab
 from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
-    SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe,
+    SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, BrewingRecipe,
 )
 from .loot import LootTable, LootPool, LootEntry, LootEntryType, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
@@ -29,6 +30,7 @@ __all__ = [
     "Particle", "ParticleShape",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
-    "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe",
+    "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe", "BrewingRecipe",
+    "Potion", "PotionEffect",
     "LootTable", "LootPool", "LootEntry", "LootEntryType", "LootCondition", "LootFunction",
 ]

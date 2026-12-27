@@ -19,7 +19,7 @@ TARGET = Path(__file__).parents[2] / "Minecraft Innovations/Minecraft Studio/src
 
 REGISTRIES = {
     "item": "item", "block": "block", "entity": "entity_type", "attribute": "attribute", "trigger": "trigger_type",
-    "sound": "sound_event",
+    "sound": "sound_event", "effect": "mob_effect", "potion": "potion",
 }
 # Folders under data/minecraft. Before 1.21 the tag folders had an s
 FOLDERS = {

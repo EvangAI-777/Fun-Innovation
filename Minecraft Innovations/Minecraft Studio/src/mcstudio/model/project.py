@@ -20,6 +20,7 @@ from .attachment import Attachment
 from .command import Command
 from .packet import Packet
 from .particle import Particle
+from .potion import Potion
 from .screen import Screen
 from .sound import Sound
 
@@ -58,6 +59,7 @@ class ModProject:
     event_handlers: list[EventHandler] = field(default_factory=list)
     sounds: list[Sound] = field(default_factory=list)
     particles: list[Particle] = field(default_factory=list)
+    potions: list[Potion] = field(default_factory=list)
     commands: list[Command] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
     packets: list[Packet] = field(default_factory=list)
@@ -130,6 +132,12 @@ class ModProject:
             raise ValueError(f"Duplicate particle ID: {particle.particle_id!r}")
         self.particles.append(particle)
         return particle
+
+    def add_potion(self, potion: Potion) -> Potion:
+        if any(p.potion_id == potion.potion_id for p in self.potions):
+            raise ValueError(f"Duplicate potion ID: {potion.potion_id!r}")
+        self.potions.append(potion)
+        return potion
 
     def add_command(self, command: Command) -> Command:
         if any(c.name == command.name for c in self.commands):
@@ -226,6 +234,7 @@ class ModProject:
             "event_handlers": [h.to_dict() for h in self.event_handlers],
             "sounds": [s.to_dict() for s in self.sounds],
             "particles": [p.to_dict() for p in self.particles],
+            "potions": [p.to_dict() for p in self.potions],
             "commands": [c.to_dict() for c in self.commands],
             "attachments": [a.to_dict() for a in self.attachments],
             "packets": [p.to_dict() for p in self.packets],
@@ -275,6 +284,8 @@ class ModProject:
             project.add_sound(Sound.from_dict(sd))
         for pd in data.get("particles", []):
             project.add_particle(Particle.from_dict(pd))
+        for pd in data.get("potions", []):
+            project.add_potion(Potion.from_dict(pd))
         for cd in data.get("commands", []):
             project.add_command(Command.from_dict(cd))
         for ad in data.get("attachments", []):

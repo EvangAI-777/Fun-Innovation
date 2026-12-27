@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.potions import new_potion, write_effect_lookup
 from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
@@ -134,6 +135,8 @@ rootProject.name = '{self.project.mod_id}'
             (project.items, "Items"),
             (project.sounds, "Sounds"),
             (project.particles, "Particles"),
+            (project.potions, "Potions"),
+            (self._brews(), "Brewing"),
             (project.attachments, "Attachments"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
@@ -242,6 +245,19 @@ rootProject.name = '{self.project.mod_id}'
         self._empty_register(w)
         w.close_block()
         self._write_java(f"{self.cls}Particles", w.build())
+
+    def _write_potion_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.item.alchemy.Potion")
+        w.open_block(f"public class {self.cls}Potions")
+        for potion in self.project.potions:
+            w.field(
+                "public static final", "Potion", potion.java_constant,
+                self._register_expr("POTION", potion.potion_id, new_potion(self.project, potion)),
+            )
+        write_effect_lookup(w, self.mc)
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Potions", w.build())
 
     def _write_screen_registry(self) -> None:
         w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.inventory.MenuType")

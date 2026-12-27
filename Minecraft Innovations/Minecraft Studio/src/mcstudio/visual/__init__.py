@@ -5,8 +5,8 @@ from .gui import ScreenEditor
 from .loot import LootTableEditor
 from .properties import BlockEditor, ItemEditor
 from .particle import ParticleEditor
-from .recipe import RecipeEditor, find_items
+from .recipe import RecipeEditor, find_items, find_potions
 from .session import EditSession
 from .worldgen import WorldgenEditor
 
-__all__ = ["BlockEditor", "EditSession", "EntityEditor", "ItemEditor", "LootTableEditor", "ParticleEditor", "RecipeEditor", "ScreenEditor", "WorldgenEditor", "find_items"]
+__all__ = ["BlockEditor", "EditSession", "EntityEditor", "ItemEditor", "LootTableEditor", "ParticleEditor", "RecipeEditor", "ScreenEditor", "WorldgenEditor", "find_items", "find_potions"]

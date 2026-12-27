@@ -36,7 +36,7 @@ def slots_of(kind: str) -> tuple[Slot, ...]:
         raise ValueError(f"Unknown kind of recipe: {kind!r}. Available: {', '.join(RECIPE_TYPES)}")
     if kind in GRID_KINDS:
         return _GRID
-    return ("template", "base", "addition") if kind == "smithing_transform" else ("ingredient",)
+    return {"smithing_transform": ("template", "base", "addition"), "brewing": ("base", "ingredient")}.get(kind, ("ingredient",))
 
 
 def options_of(kind: str) -> dict[str, int | float]:
@@ -120,7 +120,12 @@ class RecipeEditor:
     def change_kind(self, kind: str) -> None:
         """Turn this into another kind of recipe, and keep whatever still fits."""
         old, new = slots_of(self.kind), slots_of(kind)
-        if (self.kind in GRID_KINDS) != (kind in GRID_KINDS) or len(old) != len(new):
+        if self.kind != kind and "brewing" in (self.kind, kind):
+            # A brewing stand turns potions into potions, so only the item in the middle means the same elsewhere
+            item = self.slots.get("ingredient") or next((self.slots[s] for s in old if s in self.slots), None)
+            self.slots = {} if item is None else {4 if new == _GRID else new[0] if kind != "brewing" else "ingredient": item}
+            self.result = ""
+        elif (self.kind in GRID_KINDS) != (kind in GRID_KINDS) or len(old) != len(new):
             first = [self.slots[s] for s in old if s in self.slots]
             # One ingredient goes in the middle of an empty grid, which is where people put it
             order = [4, *(s for s in new if s != 4)] if new == _GRID and len(first) == 1 else new
@@ -211,6 +216,15 @@ def _symbols(item_id: str) -> Iterator[str]:
     """Letters to try for an item, best first: iron_ingot is I, or else R, O, N..."""
     yield from (c for c in item_id.rpartition(":")[2].upper() if c.isascii() and c.isalnum())
     yield from "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def find_potions(session: EditSession, search: str = "") -> list[str]:
+    """The potions to pick from for a brewing recipe: the mod's own first, then Minecraft's."""
+    project = session.project
+    own = [f"{project.mod_id}:{p.potion_id}" for p in project.potions]
+    vanilla = [f"minecraft:{name}" for name in sorted(vanilla_names("potion", project.mc_version) - {"empty"})]
+    words = search.lower().replace("_", " ").split()
+    return [p for p in own + vanilla if all(w in p.replace("_", " ") for w in words)]
 
 
 def find_items(session: EditSession, search: str = "", limit: int = 100) -> list[str]:

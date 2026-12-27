@@ -11,6 +11,8 @@ from pathlib import Path
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
+from mcstudio.codegen.potions import potion_name
+from mcstudio.model.recipe import BrewingRecipe
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
@@ -39,6 +41,13 @@ def full_item_id(project: ModProject, item_id: str) -> str:
     own = {i.item_id for i in project.items} | {b.block_id for b in project.blocks if b.has_block_item}
     own |= {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)}
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
+
+
+def full_potion_id(project: ModProject, potion_id: str) -> str:
+    """Give one of the project's own potions its namespace, and Minecraft's theirs."""
+    if ":" in potion_id:
+        return potion_id
+    return f"{project.mod_id if any(p.potion_id == potion_id for p in project.potions) else 'minecraft'}:{potion_id}"
 
 
 def full_block_id(project: ModProject, block_id: str) -> str:
@@ -87,7 +96,7 @@ def _check_paths(project: ModProject) -> None:
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
         *(a.attachment_id for a in project.attachments),
-        *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(s.screen_id for s in project.screens),
+        *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(p.potion_id for p in project.potions), *(s.screen_id for s in project.screens),
         *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
@@ -143,6 +152,10 @@ class Exporter(ABC):
                 lang[subtitle_key(project, sound)] = sound.subtitle
         for screen in project.screens:
             lang[title_key(mid, screen)] = screen.title
+        for potion in project.potions:
+            for item, name in (("potion", "Potion of"), ("splash_potion", "Splash Potion of"),
+                               ("lingering_potion", "Lingering Potion of"), ("tipped_arrow", "Arrow of")):
+                lang[f"item.minecraft.{item}.effect.{potion_name(project, potion)}"] = f"{name} {potion.display_name}"
         if lang:
             tab_label = project.creative_tab_label or project.name
             lang[f"itemGroup.{mid}"] = tab_label
@@ -177,6 +190,8 @@ class Exporter(ABC):
         """Write recipes, loot tables, advancements and tags under ``data/``."""
         mod_dir = data_dir / project.mod_id
         for recipe in project.recipes:
+            if isinstance(recipe, BrewingRecipe):
+                continue  # Minecraft has no file for these, so mods add them in Java
             path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
             self._write_json(path, self._recipe_to_json(recipe, project, version))
         for table in self._loot_tables(project):
