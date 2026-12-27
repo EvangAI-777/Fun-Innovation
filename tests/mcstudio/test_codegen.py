@@ -397,7 +397,8 @@ class TestConfigCodegen:
     def test_neoforge_config(self):
         config = self._make_config()
         code = generate_config_class(config, "com.test.mod", "TestMod", "testmod", "neoforge")
-        assert "ForgeConfigSpec" in code
+        assert "net.neoforged.neoforge.common.ModConfigSpec" in code
+        assert "ForgeConfigSpec" not in code
         assert "TestModConfig" in code
 
     def test_fabric_config(self):

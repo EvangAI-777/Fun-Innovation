@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from mcstudio.model.config import ModConfig, ConfigSection, ConfigEntry
 from mcstudio.codegen.java import JavaWriter, to_java_string, to_pascal_case
@@ -28,7 +29,7 @@ def generate_config_class(
         Java source code string.
     """
     if loader in ("forge", "neoforge"):
-        return _generate_forge_config(config, pkg, cls_name, mod_id)
+        return _generate_spec_config(config, pkg, cls_name, loader)
     elif loader in ("fabric", "quilt"):
         return _generate_fabric_config(config, pkg, cls_name, mod_id)
     else:
@@ -61,51 +62,70 @@ def _java_default(entry: ConfigEntry) -> str:
         return str(entry.default)
 
 
-def _generate_forge_config(
-    config: ModConfig, pkg: str, cls_name: str, mod_id: str,
-) -> str:
-    """Generate a ForgeConfigSpec-based config class."""
-    config_cls = f"{cls_name}Config"
+def _constants(config: ModConfig) -> dict[tuple[str, str], str]:
+    """Java constant for each (section, key). A key used in two sections gets its section as a prefix."""
+    keys = [e.key for s in config.sections for e in s.entries]
+
+    def constant(text: str) -> str:
+        name = re.sub(r"\W+", "_", text).upper()
+        return f"_{name}" if name[:1].isdigit() else name
+
+    return {
+        (s.name, e.key): constant(f"{s.name}_{e.key}" if keys.count(e.key) > 1 else e.key)
+        for s in config.sections for e in s.entries
+    }
+
+
+def _limits(entry: ConfigEntry) -> tuple[str, str] | None:
+    """Java min and max for a number, or None when it has neither."""
+    if entry.value_type not in ("int", "float") or (entry.min_value is None and entry.max_value is None):
+        return None
+    low, high = ("Integer.MIN_VALUE", "Integer.MAX_VALUE") if entry.value_type == "int" else ("-Double.MAX_VALUE", "Double.MAX_VALUE")
+    return (
+        low if entry.min_value is None else str(entry.min_value),
+        high if entry.max_value is None else str(entry.max_value),
+    )
+
+
+def _generate_spec_config(config: ModConfig, pkg: str, cls_name: str, loader: str) -> str:
+    """Generate a config spec class: ForgeConfigSpec on Forge, ModConfigSpec on NeoForge."""
+    spec, spec_import = {
+        "forge": ("ForgeConfigSpec", "net.minecraftforge.common.ForgeConfigSpec"),
+        "neoforge": ("ModConfigSpec", "net.neoforged.neoforge.common.ModConfigSpec"),
+    }[loader]
+    names = _constants(config)
     w = JavaWriter()
     w.set_package(pkg)
-    w.add_import(
-        "net.minecraftforge.common.ForgeConfigSpec",
-    )
+    w.add_import(spec_import)
     w.line()
-    w.open_block(f"public class {config_cls}")
+    w.open_block(f"public class {cls_name}Config")
 
-    w.field("public static final", "ForgeConfigSpec", "SPEC")
+    w.field("public static final", spec, "SPEC")
     w.line()
-
-    # Declare config value fields
     for section in config.sections:
-        if section.comment:
-            w.comment(section.comment)
         for entry in section.entries:
-            forge_type = _forge_value_type(entry.value_type)
-            w.field("public static final", f"ForgeConfigSpec.{forge_type}", entry.key.upper())
+            w.field("public static final", f"{spec}.{_spec_value_type(entry.value_type)}", names[section.name, entry.key])
 
     w.line()
-    # Static initializer block
     w.open_block("static")
-    w.line("ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();")
-
+    w.line(f"{spec}.Builder builder = new {spec}.Builder();")
     for section in config.sections:
-        w.line(f'builder.push("{section.name}");')
         if section.comment:
-            w.line(f'builder.comment({to_java_string(section.comment)});')
+            w.line(f"builder.comment({to_java_string(section.comment)});")
+        w.line(f"builder.push({to_java_string(section.name)});")
         for entry in section.entries:
             if entry.comment:
-                w.line(f'builder.comment({to_java_string(entry.comment)});')
-            default = _java_default(entry)
-            if entry.value_type == "int" and entry.min_value is not None and entry.max_value is not None:
-                w.line(f'{entry.key.upper()} = builder.defineInRange("{entry.key}", {default}, {entry.min_value}, {entry.max_value});')
-            elif entry.value_type == "float" and entry.min_value is not None and entry.max_value is not None:
-                w.line(f'{entry.key.upper()} = builder.defineInRange("{entry.key}", {default}, {entry.min_value}, {entry.max_value});')
-            else:
-                w.line(f'{entry.key.upper()} = builder.define("{entry.key}", {default});')
+                w.line(f"builder.comment({to_java_string(entry.comment)});")
+            args = [to_java_string(entry.key), _java_default(entry)]
+            method = "define"
+            if entry.value_type in ("int", "float"):
+                method = "defineInRange"
+                args += _limits(entry) or (
+                    ("Integer.MIN_VALUE", "Integer.MAX_VALUE") if entry.value_type == "int"
+                    else ("-Double.MAX_VALUE", "Double.MAX_VALUE")
+                )
+            w.line(f"{names[section.name, entry.key]} = builder.{method}({', '.join(args)});")
         w.line("builder.pop();")
-
     w.line("SPEC = builder.build();")
     w.close_block()
 
@@ -113,7 +133,7 @@ def _generate_forge_config(
     return w.build()
 
 
-def _forge_value_type(value_type: str) -> str:
+def _spec_value_type(value_type: str) -> str:
     return {
         "bool": "BooleanValue",
         "int": "IntValue",
@@ -125,77 +145,77 @@ def _forge_value_type(value_type: str) -> str:
 def _generate_fabric_config(
     config: ModConfig, pkg: str, cls_name: str, mod_id: str,
 ) -> str:
-    """Generate a simple JSON config loader class for Fabric/Quilt."""
-    config_cls = f"{cls_name}Config"
+    """Generate a JSON config class for Fabric/Quilt. Gson ships with Minecraft, so it adds no dependency."""
+    names = _constants(config)
     w = JavaWriter()
     w.set_package(pkg)
     w.add_import(
         "java.io.IOException",
+        "java.io.Reader",
         "java.nio.file.Files",
         "java.nio.file.Path",
+        "com.google.gson.GsonBuilder",
+        "com.google.gson.JsonObject",
+        "com.google.gson.JsonParser",
     )
     w.line()
-    w.open_block(f"public class {config_cls}")
+    w.open_block(f"public class {cls_name}Config")
 
-    # Fields for each config entry
     for section in config.sections:
         if section.comment:
-            w.comment(section.comment)
+            w.comment(section.comment.replace("\n", " "))
         for entry in section.entries:
-            jtype = _java_type(entry.value_type)
-            w.field("public static", jtype, entry.key.upper(), _java_default(entry))
+            if entry.comment:
+                w.comment(entry.comment.replace("\n", " "))
+            w.field("public static", _java_type(entry.value_type), names[section.name, entry.key], _java_default(entry))
 
     w.line()
-    w.field("private static final", "Path", "CONFIG_PATH",
-            f'Path.of("config", "{mod_id}.json")')
+    w.field("private static final", "Path", "CONFIG_PATH", f'Path.of("config", "{mod_id}.json")')
 
     w.line()
+    w.comment("Reads the file, or writes one with the defaults if there is none yet")
     w.open_block("public static void load()")
-    w.line("if (!Files.exists(CONFIG_PATH)) {")
-    w.line("    save();")
-    w.line("    return;")
-    w.line("}")
-    w.comment("JSON parsing would go here (requires a JSON library)")
+    w.open_block("if (!Files.exists(CONFIG_PATH))")
+    w.line("save();")
+    w.line("return;")
+    w.close_block()
+    w.open_block("try (Reader reader = Files.newBufferedReader(CONFIG_PATH))")
+    w.line("JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();")
+    w.line("JsonObject section;")
+    for section in config.sections:
+        name = to_java_string(section.name)
+        w.line(f"section = root.has({name}) ? root.getAsJsonObject({name}) : new JsonObject();")
+        for entry in section.entries:
+            key = to_java_string(entry.key)
+            getter = {"bool": "Boolean", "int": "Int", "float": "Double", "string": "String"}[entry.value_type]
+            value = f"section.get({key}).getAs{getter}()"
+            limits = _limits(entry)
+            if limits:
+                value = f"Math.max({limits[0]}, Math.min({limits[1]}, {value}))"
+            w.line(f"if (section.has({key})) {names[section.name, entry.key]} = {value};")
+    w._indent -= 1
+    w.open_block("} catch (IOException | RuntimeException e)")
+    w.line(f'{cls_name}.LOGGER.error("Could not read config, keeping the defaults for the rest", e);')
+    w.close_block()
     w.close_block()
 
     w.line()
     w.open_block("public static void save()")
-    w.line("try {")
-    w.line("    Files.createDirectories(CONFIG_PATH.getParent());")
-    w.line(f'    Files.writeString(CONFIG_PATH, getDefaultJson());')
-    w.line("} catch (IOException e) {")
-    w.line(f'    {cls_name}.LOGGER.error("Failed to save config", e);')
-    w.line("}")
+    w.line("JsonObject root = new JsonObject();")
+    w.line("JsonObject section;")
+    for section in config.sections:
+        w.line("section = new JsonObject();")
+        for entry in section.entries:
+            w.line(f"section.addProperty({to_java_string(entry.key)}, {names[section.name, entry.key]});")
+        w.line(f"root.add({to_java_string(section.name)}, section);")
+    w.open_block("try")
+    w.line("Files.createDirectories(CONFIG_PATH.getParent());")
+    w.line("Files.writeString(CONFIG_PATH, new GsonBuilder().setPrettyPrinting().create().toJson(root));")
+    w._indent -= 1
+    w.open_block("} catch (IOException e)")
+    w.line(f'{cls_name}.LOGGER.error("Could not save config", e);')
     w.close_block()
-
-    w.line()
-    w.open_block("private static String getDefaultJson()")
-    # Build a simple JSON string
-    w.line('StringBuilder sb = new StringBuilder();')
-    w.line('sb.append("{\\n");')
-    for si, section in enumerate(config.sections):
-        w.line(f'sb.append("  \\"{section.name}\\": {{\\n");')
-        for ei, entry in enumerate(section.entries):
-            default = _json_default_java(entry)
-            comma = "," if ei < len(section.entries) - 1 else ""
-            w.line(f'sb.append("    \\"{entry.key}\\": {default}{comma}\\n");')
-        s_comma = "," if si < len(config.sections) - 1 else ""
-        w.line(f'sb.append("  }}{s_comma}\\n");')
-    w.line('sb.append("}\\n");')
-    w.line("return sb.toString();")
     w.close_block()
 
     w.close_block()
     return w.build()
-
-
-def _json_default_java(entry: ConfigEntry) -> str:
-    """Return a Java string fragment representing the JSON default value."""
-    if entry.value_type == "bool":
-        return "true" if entry.default else "false"
-    elif entry.value_type == "string":
-        return f'\\\\\\"{entry.default}\\\\\\"'
-    elif entry.value_type == "float":
-        return str(entry.default)
-    else:
-        return str(entry.default)

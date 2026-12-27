@@ -16,11 +16,11 @@ from mcstudio.codegen.java import JavaWriter, to_java_string, to_pascal_case
 from .base import Exporter, _register
 
 _QUILT_VERSIONS = {
-    "1.21.4": {"qsl": "10.0.0-alpha.1+1.21.4", "hashed": "1.21.4+build.8", "loader": "0.26.4", "loom": "1.9-SNAPSHOT"},
-    "1.21.3": {"qsl": "9.2.0+1.21.3", "hashed": "1.21.3+build.4", "loader": "0.26.3", "loom": "1.9-SNAPSHOT"},
-    "1.20.4": {"qsl": "7.1.0+1.20.4", "hashed": "1.20.4+build.3", "loader": "0.25.0", "loom": "1.7-SNAPSHOT"},
+    "1.21.4": {"qsl": "10.0.0-alpha.1+1.21.4", "loader": "0.26.4", "loom": "1.9-SNAPSHOT"},
+    "1.21.3": {"qsl": "9.2.0+1.21.3", "loader": "0.26.3", "loom": "1.9-SNAPSHOT"},
+    "1.20.4": {"qsl": "7.1.0+1.20.4", "loader": "0.25.0", "loom": "1.7-SNAPSHOT"},
 }
-_DEFAULT_VERSIONS = {"qsl": "10.0.0-alpha.1+1.21.4", "hashed": "1.21.4+build.8", "loader": "0.26.4", "loom": "1.9-SNAPSHOT"}
+_DEFAULT_VERSIONS = {"qsl": "10.0.0-alpha.1+1.21.4", "loader": "0.26.4", "loom": "1.9-SNAPSHOT"}
 
 
 @_register
@@ -76,7 +76,7 @@ repositories {{
 
 dependencies {{
     minecraft "com.mojang:minecraft:${{project.minecraft_version}}"
-    mappings "net.fabricmc:yarn:${{project.yarn_mappings}}:v2"
+    mappings loom.officialMojangMappings()
     modImplementation "org.quiltmc:quilt-loader:${{project.loader_version}}"
     modImplementation "org.quiltmc.quilted-fabric-api:quilted-fabric-api:${{project.qsl_version}}"
 }}
@@ -105,7 +105,6 @@ java {{
     def _write_gradle_properties(self, root: Path, project: ModProject, versions: dict) -> None:
         content = f"""org.gradle.jvmargs=-Xmx1G
 minecraft_version={project.mc_version}
-yarn_mappings={versions["hashed"]}
 loader_version={versions["loader"]}
 mod_version={project.version}
 maven_group=com.{project.mod_id}
@@ -172,6 +171,8 @@ qsl_version={versions["qsl"]}
         for biome in project.biomes:
             biome_cls = to_pascal_case(biome.biome_id)
             w.line(f"{biome_cls}BiomeFeatures.register();")
+        if project.config:
+            w.line(f"{cls_name}Config.load();")
         if project.event_handlers:
             w.line(f"{cls_name}Events.register();")
         w.close_block()
@@ -188,24 +189,24 @@ qsl_version={versions["qsl"]}
         w = JavaWriter()
         w.set_package(pkg)
         w.add_import(
-            "net.minecraft.block.AbstractBlock",
-            "net.minecraft.block.Block",
-            "net.minecraft.item.BlockItem",
-            "net.minecraft.item.Item",
-            "net.minecraft.registry.Registries",
-            "net.minecraft.registry.Registry",
-            "net.minecraft.util.Identifier",
+            "net.minecraft.core.Registry",
+            "net.minecraft.core.registries.BuiltInRegistries",
+            "net.minecraft.resources.ResourceLocation",
+            "net.minecraft.world.item.BlockItem",
+            "net.minecraft.world.item.Item",
+            "net.minecraft.world.level.block.Block",
+            "net.minecraft.world.level.block.state.BlockBehaviour",
         )
         w.line()
         w.open_block(f"public class {cls_name}Blocks")
         for block in project.blocks:
-            props = f"AbstractBlock.Settings.create().strength({block.hardness}f, {block.resistance}f)"
+            props = f"BlockBehaviour.Properties.of().strength({block.hardness}f, {block.resistance}f)"
             if block.luminance:
-                props += f".luminance(state -> {block.luminance})"
+                props += f".lightLevel(state -> {block.luminance})"
             if block.no_collision:
-                props += ".noCollision()"
+                props += ".noCollission()"
             if block.requires_tool:
-                props += ".requiresTool()"
+                props += ".requiresCorrectToolForDrops()"
             w.field(
                 "public static final", "Block", block.java_constant,
                 f"new Block({props})",
@@ -213,10 +214,10 @@ qsl_version={versions["qsl"]}
         w.line()
         w.open_block("public static void register()")
         for block in project.blocks:
-            rl = f'Identifier.of({cls_name}.MOD_ID, "{block.block_id}")'
-            w.line(f"Registry.register(Registries.BLOCK, {rl}, {block.java_constant});")
+            rl = f'ResourceLocation.fromNamespaceAndPath({cls_name}.MOD_ID, "{block.block_id}")'
+            w.line(f"Registry.register(BuiltInRegistries.BLOCK, {rl}, {block.java_constant});")
             if block.has_block_item:
-                w.line(f"Registry.register(Registries.ITEM, {rl}, new BlockItem({block.java_constant}, new Item.Settings()));")
+                w.line(f"Registry.register(BuiltInRegistries.ITEM, {rl}, new BlockItem({block.java_constant}, new Item.Properties()));")
         w.close_block()
         w.close_block()
 
@@ -231,25 +232,25 @@ qsl_version={versions["qsl"]}
         w = JavaWriter()
         w.set_package(pkg)
         w.add_import(
-            "net.minecraft.item.Item",
-            "net.minecraft.registry.Registries",
-            "net.minecraft.registry.Registry",
-            "net.minecraft.util.Identifier",
+            "net.minecraft.core.Registry",
+            "net.minecraft.core.registries.BuiltInRegistries",
+            "net.minecraft.resources.ResourceLocation",
+            "net.minecraft.world.item.Item",
         )
         if any(i.is_food for i in project.items):
-            w.add_import("net.minecraft.component.type.FoodComponent")
+            w.add_import("net.minecraft.world.food.FoodProperties")
         w.line()
         w.open_block(f"public class {cls_name}Items")
         for item in project.items:
-            settings = "new Item.Settings()"
+            settings = "new Item.Properties()"
             if item.max_stack_size != 64:
-                settings += f".maxCount({item.max_stack_size})"
+                settings += f".stacksTo({item.max_stack_size})"
             if item.fireproof:
-                settings += ".fireproof()"
+                settings += ".fireResistant()"
             if item.is_food:
                 food = item.food
                 food_builder = (
-                    f"new FoodComponent.Builder()"
+                    f"new FoodProperties.Builder()"
                     f".nutrition({food.nutrition}).saturationModifier({food.saturation}f)"
                 )
                 if food.is_meat:
@@ -262,8 +263,8 @@ qsl_version={versions["qsl"]}
         w.line()
         w.open_block("public static void register()")
         for item in project.items:
-            rl = f'Identifier.of({cls_name}.MOD_ID, "{item.item_id}")'
-            w.line(f"Registry.register(Registries.ITEM, {rl}, {item.java_constant});")
+            rl = f'ResourceLocation.fromNamespaceAndPath({cls_name}.MOD_ID, "{item.item_id}")'
+            w.line(f"Registry.register(BuiltInRegistries.ITEM, {rl}, {item.java_constant});")
         w.close_block()
         w.close_block()
 

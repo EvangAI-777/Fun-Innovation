@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mcstudio.model.event import EventType, EventHandler
+from mcstudio.model.event import EventType, EventHandler, EventPriority
 from mcstudio.codegen.java import JavaWriter, to_java_string
 
 # Fabric/Quilt: callback-based event registration
@@ -27,13 +27,15 @@ _FABRIC_EVENTS: dict[EventType, dict] = {
         "class": "net.fabricmc.fabric.api.event.player.UseBlockCallback",
         "method": "EVENT",
         "params": "player, world, hand, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        "returns": "InteractionResult.PASS",
+        "import": "net.minecraft.world.InteractionResult",
     },
     EventType.PLAYER_ATTACK_ENTITY: {
         "class": "net.fabricmc.fabric.api.event.player.AttackEntityCallback",
         "method": "EVENT",
         "params": "player, world, hand, entity, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        "returns": "InteractionResult.PASS",
+        "import": "net.minecraft.world.InteractionResult",
     },
     EventType.SERVER_STARTING: {
         "class": "net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents",
@@ -79,7 +81,8 @@ _FABRIC_EVENTS: dict[EventType, dict] = {
         "class": "net.fabricmc.fabric.api.event.player.UseBlockCallback",
         "method": "EVENT",
         "params": "player, world, hand, hitResult",
-        "returns": "net.minecraft.util.ActionResult.PASS",
+        "returns": "InteractionResult.PASS",
+        "import": "net.minecraft.world.InteractionResult",
     },
 }
 
@@ -149,6 +152,12 @@ def generate_event_handler_class(
         raise ValueError(f"Unsupported loader for events: {loader!r}")
 
 
+def _subscribe(handler: EventHandler) -> str:
+    if handler.priority == EventPriority.NORMAL:
+        return "SubscribeEvent"
+    return f"SubscribeEvent(priority = EventPriority.{handler.priority.name})"
+
+
 def _generate_fabric_events(
     handlers: list[EventHandler],
     pkg: str,
@@ -164,6 +173,8 @@ def _generate_fabric_events(
         info = _FABRIC_EVENTS.get(h.event_type)
         if info:
             imports.add(info["class"])
+            if "import" in info:
+                imports.add(info["import"])
     for imp in sorted(imports):
         w.add_import(imp)
 
@@ -186,7 +197,7 @@ def _generate_fabric_events(
         for line in h.body_lines:
             w.line(f"    {line}")
         if returns:
-            w.line(f"    return {returns.rsplit('.', 1)[-1]};")
+            w.line(f"    return {returns};")
         w.line("});")
     w.close_block()
 
@@ -203,6 +214,8 @@ def _generate_forge_events(
     w = JavaWriter()
     w.set_package(pkg)
     w.add_import("net.minecraftforge.eventbus.api.SubscribeEvent")
+    if any(h.priority != EventPriority.NORMAL for h in handlers):
+        w.add_import("net.minecraftforge.eventbus.api.EventPriority")
 
     imports = set()
     for h in handlers:
@@ -225,7 +238,7 @@ def _generate_forge_events(
         if "." in event_simple:
             event_simple = event_simple.replace(".", ".")
         w.line()
-        w.annotation("SubscribeEvent")
+        w.annotation(_subscribe(h))
         w.open_block(f"public static void {h.handler_name}({event_simple} {info['param']})")
         for line in h.body_lines:
             w.line(line)
@@ -244,6 +257,8 @@ def _generate_neoforge_events(
     w = JavaWriter()
     w.set_package(pkg)
     w.add_import("net.neoforged.bus.api.SubscribeEvent")
+    if any(h.priority != EventPriority.NORMAL for h in handlers):
+        w.add_import("net.neoforged.bus.api.EventPriority")
 
     imports = set()
     for h in handlers:
@@ -263,7 +278,7 @@ def _generate_neoforge_events(
             continue
         event_simple = info["class"].rsplit(".", 1)[1]
         w.line()
-        w.annotation("SubscribeEvent")
+        w.annotation(_subscribe(h))
         w.open_block(f"public static void {h.handler_name}({event_simple} {info['param']})")
         for line in h.body_lines:
             w.line(line)

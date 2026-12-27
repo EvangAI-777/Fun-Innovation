@@ -194,6 +194,9 @@ side="BOTH"
         if project.event_handlers:
             w.add_import("net.minecraftforge.common.MinecraftForge")
             w.line(f"MinecraftForge.EVENT_BUS.register({cls_name}Events.class);")
+        if project.config:
+            w.add_import("net.minecraftforge.fml.ModLoadingContext", "net.minecraftforge.fml.config.ModConfig")
+            w.line(f"ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, {cls_name}Config.SPEC);")
         w.line(f'LOGGER.info("Initializing {project.name}");')
         w.close_block()
         w.close_block()
@@ -234,7 +237,7 @@ side="BOTH"
             if block.luminance:
                 props += f".lightLevel(state -> {block.luminance})"
             if block.no_collision:
-                props += ".noCollision()"
+                props += ".noCollission()"
             if block.requires_tool:
                 props += ".requiresCorrectToolForDrops()"
             w.field(

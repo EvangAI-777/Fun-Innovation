@@ -150,6 +150,7 @@ side="BOTH"
         w.set_package(pkg)
         w.add_import(
             "net.neoforged.bus.api.IEventBus",
+            "net.neoforged.fml.ModContainer",
             "net.neoforged.fml.common.Mod",
             "org.slf4j.Logger",
             "com.mojang.logging.LogUtils",
@@ -160,7 +161,7 @@ side="BOTH"
         w.field("public static final", "String", "MOD_ID", to_java_string(project.mod_id))
         w.field("private static final", "Logger", "LOGGER", "LogUtils.getLogger()")
         w.line()
-        w.open_block(f"public {cls_name}(IEventBus modEventBus)")
+        w.open_block(f"public {cls_name}(IEventBus modEventBus, ModContainer modContainer)")
         if project.blocks:
             w.line(f"{cls_name}Blocks.register(modEventBus);")
         if project.items:
@@ -172,6 +173,9 @@ side="BOTH"
         if project.event_handlers:
             w.add_import("net.neoforged.neoforge.common.NeoForge")
             w.line(f"NeoForge.EVENT_BUS.register({cls_name}Events.class);")
+        if project.config:
+            w.add_import("net.neoforged.fml.config.ModConfig")
+            w.line(f"modContainer.registerConfig(ModConfig.Type.COMMON, {cls_name}Config.SPEC);")
         w.line(f'LOGGER.info("Initializing {project.name}");')
         w.close_block()
         w.close_block()
@@ -213,7 +217,7 @@ side="BOTH"
             if block.luminance:
                 props += f".lightLevel(state -> {block.luminance})"
             if block.no_collision:
-                props += ".noCollision()"
+                props += ".noCollission()"
             if block.requires_tool:
                 props += ".requiresCorrectToolForDrops()"
             w.field(

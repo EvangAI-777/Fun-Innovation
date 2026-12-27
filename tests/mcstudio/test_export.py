@@ -123,7 +123,7 @@ class TestFabricExport:
             assert "MAGIC_ORE" in content
             assert "strength(4.0f, 10.0f)" in content
             assert "luminance" in content or "lightLevel" in content
-            assert "requiresTool" in content
+            assert "requiresCorrectToolForDrops" in content
 
     def test_item_registry(self):
         p = _make_project()
@@ -134,7 +134,7 @@ class TestFabricExport:
             content = items_java.read_text()
             assert "MAGIC_GEM" in content
             assert "MAGIC_BERRY" in content
-            assert "FoodComponent" in content
+            assert "FoodProperties" in content
             assert "nutrition(6)" in content
 
     def test_recipe_json(self):
