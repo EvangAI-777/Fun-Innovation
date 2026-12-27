@@ -279,6 +279,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Project Model -- Entity registry | `mcstudio.model.entity` -- 8 base classes, 15 AI goals, spawn rules, per-loader Java codegen | Done |
 | Project Model -- World gen registry | `mcstudio.model.worldgen` -- biomes, features, placement, codegen | Done |
 | Project Model -- Terrain | `mcstudio.model.terrain` -- a graph of 19 kinds of density function nodes, own noises, sea level and blocks | Done |
+| Project Model -- Structures | `mcstudio.model.structure` -- pieces, jigsaws, weighted pools, processors, and where they are built | Done |
 | Project Model -- Advancements | `mcstudio.model.advancement` -- display, criteria, requirements | Done |
 | Project Model -- Events | `mcstudio.model.event` -- 14 event types, per-loader codegen | Done |
 | Project Model -- Configs | `mcstudio.model.config` -- typed entries with ranges, per-loader codegen | Done |
@@ -311,7 +312,7 @@ Layer 2 is complete. The task table is in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1278 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+1342 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 

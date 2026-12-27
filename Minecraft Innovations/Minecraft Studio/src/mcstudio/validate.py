@@ -21,6 +21,7 @@ from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
 from mcstudio.codegen import attachments, network, recipes, screens
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.nbt import write_nbt
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
@@ -29,6 +30,7 @@ from mcstudio.model.attachment import AttachmentTarget
 from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
+from mcstudio.model.structure import OPPOSITE, ProcessorKind, Structure, StructurePiece, parse_state
 from mcstudio.model.terrain import DensityNode, NodeKind
 from mcstudio.model.worldgen import FeatureType
 from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
@@ -271,6 +273,10 @@ class _Validator:
             "block_tag": self._own_tags(project.blocks),
             "sound": {s.sound_id for s in project.sounds},
             "potion": {p.potion_id for p in project.potions},
+            "loot table": {t.table_id for t in project.loot_tables},
+            "structure piece": {p.piece_id for p in project.structure_pieces},
+            "structure pool": {p.pool_id for p in project.structure_pools},
+            "processor list": {p.list_id for p in project.processor_lists},
         }
 
     def _own_tags(self, things: list) -> set[str]:
@@ -282,7 +288,7 @@ class _Validator:
         self._ids()
         self._java_names()
         for check in (
-            self._blocks, self._items, self._entities, self._biomes, self._terrain, self._recipes, self._recipe_types, self._loot_tables,
+            self._blocks, self._items, self._entities, self._biomes, self._terrain, self._structures, self._recipes, self._recipe_types, self._loot_tables,
             self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
             self._config,
         ):
@@ -382,6 +388,10 @@ class _Validator:
             "item": [i.item_id for i in project.items],
             "entity": [e.entity_id for e in project.entities],
             "biome": [b.biome_id for b in project.biomes],
+            "structure": [s.structure_id for s in project.structures],
+            "structure piece": [p.piece_id for p in project.structure_pieces],
+            "structure pool": [p.pool_id for p in project.structure_pools],
+            "processor list": [p.list_id for p in project.processor_lists],
             "recipe": [r.recipe_id for r in project.recipes],
             "recipe type": [t.type_id for t in project.recipe_types],
             "loot table": [t.table_id for t in project.loot_tables],
@@ -707,6 +717,136 @@ class _Validator:
             self.error(where, "points must be a list of [input, output, slope], all numbers")
         elif any(a[0] >= b[0] for a, b in zip(points, points[1:])):
             self.error(where, "the points must go from the lowest input to the highest")
+
+    def _structures(self) -> None:
+        project = self.project
+        for listed in project.processor_lists:
+            where = f"processor list {listed.list_id!r}"
+            for processor in listed.processors:
+                if not 0 <= processor.chance <= 1:
+                    self.error(where, f"chance must be 0 to 1, got {processor.chance}")
+                if processor.kind == ProcessorKind.REPLACE:
+                    self._reference(where, processor.block, "block", what="block")
+                    self._state(where, processor.into)
+        for piece in project.structure_pieces:
+            self._piece(piece)
+        for pool in project.structure_pools:
+            where = f"structure pool {pool.pool_id!r}"
+            if not pool.entries:
+                self.warn(where, "has no pieces, so nothing is ever built from it")
+            self._part(where, pool.fallback, "structure pool", "fallback")
+            for entry in pool.entries:
+                if not 1 <= entry.weight <= 150:
+                    self.error(where, f"the weight of {entry.piece or 'nothing'!r} must be 1 to 150, got {entry.weight}")
+                if entry.piece:
+                    self._part(where, entry.piece, "structure piece", "piece")
+                if entry.processors:
+                    self._part(where, entry.processors, "processor list", "processors")
+        for structure in project.structures:
+            self._structure(structure)
+
+    def _part(self, where: str, name: str, kind: str, what: str) -> None:
+        """One of Minecraft's own or another mod's pools and pieces can't be looked up, so only the short names can."""
+        path = name.removeprefix(f"{self.project.mod_id}:")
+        if ":" in path or path in self.own[kind] or kind == "structure pool" and path == "empty":
+            if not _FULL_ID.fullmatch(name):
+                self.error(where, f"{what} {name!r} isn't a valid ID")
+            return
+        self.error(where, f"{what} {name!r} isn't a {kind} in this mod.{self._suggest(path, self.own[kind], frozenset())}")
+
+    def _state(self, where: str, state: str) -> None:
+        try:
+            block = parse_state(state)[0]
+        except ValueError as error:
+            self.error(where, str(error))
+        else:
+            self._reference(where, block, "block", what="block")
+
+    def _piece(self, piece: StructurePiece) -> None:
+        where = f"structure piece {piece.piece_id!r}"
+        if not all(1 <= side <= 128 for side in piece.size):
+            return self.error(where, f"every side has to be 1 to 128 blocks, and it is {' by '.join(map(str, piece.size))}")
+        for place in dict.fromkeys([*piece.blocks, *piece.block_data]):
+            if not re.fullmatch(r"\d{1,3} \d{1,3} \d{1,3}", place):
+                self.error(where, f"{place!r} isn't a place. Places look like '0 1 2'")
+            elif not piece.contains(*map(int, place.split())):
+                self.error(where, f"the block at {place} is outside of the piece")
+        for state in dict.fromkeys(piece.blocks.values()):
+            self._state(where, state)
+        for place, data in piece.block_data.items():
+            if place not in piece.blocks:
+                self.warn(where, f"has saved data at {place}, where there is no block")
+            table = data.get("LootTable")
+            if table is not None and (not isinstance(table, str) or not _FULL_ID.fullmatch(table)):
+                self.error(where, f"the loot table at {place} isn't a valid ID: {_show(table)}")
+            elif table is not None:
+                self._part(where, table if ":" in table else f"{self.project.mod_id}:{table}", "loot table", "loot table")
+            try:
+                write_nbt(data)
+            except (ValueError, TypeError, AttributeError) as error:
+                self.error(where, f"Minecraft can't save the data at {place}: {error}")
+        for repeat in _repeated((j.x, j.y, j.z) for j in piece.jigsaws):
+            self.error(where, f"has two jigsaws at {' '.join(map(str, repeat))}")
+        for jigsaw in piece.jigsaws:
+            at = f"{jigsaw.x} {jigsaw.y} {jigsaw.z}"
+            if not piece.contains(jigsaw.x, jigsaw.y, jigsaw.z):
+                self.error(where, f"the jigsaw at {at} is outside of the piece")
+            for what in ("name", "target"):
+                if not _FULL_ID.fullmatch(getattr(jigsaw, what)):
+                    self.error(where, f"the {what} of the jigsaw at {at} isn't a valid ID: {getattr(jigsaw, what)!r}")
+            self._state(where, jigsaw.turns_into)
+            self._part(where, jigsaw.pool, "structure pool", f"the jigsaw at {at} has pool")
+            self._can_connect(where, at, jigsaw)
+        return None
+
+    def _can_connect(self, where: str, at: str, jigsaw) -> None:
+        pools = {p.pool_id: p for p in self.project.structure_pools}
+        pieces = {p.piece_id: p for p in self.project.structure_pieces}
+        prefix = f"{self.project.mod_id}:"
+        pool = pools.get(jigsaw.pool.removeprefix(prefix))
+        if pool is None or not any(e.piece for e in pool.entries):
+            return
+        options = [pieces.get(e.piece.removeprefix(prefix)) for e in pool.entries if e.piece]
+        if None in options:
+            return  # one that can't be looked up, or that is reported already
+
+        def fits(other) -> bool:
+            # Pieces turn, so a jigsaw facing sideways can meet any other that does
+            upright = {"up", "down"} & {jigsaw.facing, other.facing}
+            same = jigsaw.target.removeprefix("minecraft:") == other.name.removeprefix("minecraft:")
+            return same and (not upright or jigsaw.facing == OPPOSITE[other.facing])
+
+        if not any(fits(j) for piece in options for j in piece.jigsaws):
+            self.warn(where, f"no piece in {jigsaw.pool!r} has a jigsaw named {jigsaw.target!r} that fits the one at {at}, "
+                             "so nothing is ever built there")
+
+    def _structure(self, structure: Structure) -> None:
+        where = f"structure {structure.structure_id!r}"
+        self._part(where, structure.start_pool, "structure pool", "start_pool")
+        biomes = structure.biomes or [b.biome_id for b in self.project.biomes]
+        if not biomes:
+            self.warn(where, "is in no biome, so it is never built. Give it biomes, such as '#minecraft:is_forest'")
+        for biome in structure.biomes:
+            self._reference(where, biome, "biome", what="biome", tag=True)
+            if biome.startswith("#") and len(structure.biomes) > 1:
+                self.error(where, f"has the tag {biome!r} next to other biomes. A tag has to stand alone")
+        steps = 20 if self.mc.at_least("1.20.3") else 7
+        if not 0 <= structure.steps <= steps:
+            self.error(where, f"steps must be 0 to {steps}, got {structure.steps}")
+        if not 0 <= structure.separation < structure.spacing <= 4096:
+            self.error(where, f"spacing must be above separation and at most 4096, got {structure.spacing} and {structure.separation}")
+        elif structure.spacing < 4:
+            self.warn(where, f"with a spacing of {structure.spacing} there is one almost everywhere, which makes worlds slow to load")
+        # Room for the land around it comes on top
+        reach = 128 if structure.terrain == "none" else 116
+        if not 1 <= structure.max_distance <= reach:
+            self.error(where, f"max_distance must be 1 to {reach}, got {structure.max_distance}")
+        if structure.terrain == "encapsulate" and not self.mc.at_least("1.21"):
+            self.error(where, "terrain 'encapsulate' needs Minecraft 1.21 or newer")
+        if not -2032 <= structure.height <= 2031:
+            self.error(where, f"height must be -2032 to 2031, got {structure.height}")
+        elif structure.underground and not -64 <= structure.height < 320:
+            self.warn(where, f"height {structure.height} is outside of the world, which goes from -64 to 319")
 
     def _feature(self, feature) -> None:
         where, placement = f"feature {feature.feature_id!r}", feature.placement

@@ -23,6 +23,7 @@ from .particle import Particle
 from .potion import Potion
 from .screen import Screen
 from .sound import Sound
+from .structure import ProcessorList, Structure, StructurePiece, StructurePool
 from .terrain import Terrain
 
 
@@ -67,6 +68,10 @@ class ModProject:
     packets: list[Packet] = field(default_factory=list)
     screens: list[Screen] = field(default_factory=list)
     config: ModConfig | None = None
+    structure_pieces: list[StructurePiece] = field(default_factory=list)
+    structure_pools: list[StructurePool] = field(default_factory=list)
+    processor_lists: list[ProcessorList] = field(default_factory=list)
+    structures: list[Structure] = field(default_factory=list)
     terrain: Terrain | None = None  # the land of the mod's own dimension; None = like the Overworld
 
     def __post_init__(self) -> None:
@@ -109,6 +114,42 @@ class ModProject:
             if b.biome_id == biome_id:
                 return b
         return None
+
+    def add_structure_piece(self, structure_piece: StructurePiece) -> StructurePiece:
+        if self.get_structure_piece(structure_piece.piece_id):
+            raise ValueError(f"Duplicate structure piece ID: {structure_piece.piece_id!r}")
+        self.structure_pieces.append(structure_piece)
+        return structure_piece
+
+    def get_structure_piece(self, piece_id: str) -> StructurePiece | None:
+        return next((s for s in self.structure_pieces if s.piece_id == piece_id), None)
+
+    def add_structure_pool(self, structure_pool: StructurePool) -> StructurePool:
+        if self.get_structure_pool(structure_pool.pool_id):
+            raise ValueError(f"Duplicate structure pool ID: {structure_pool.pool_id!r}")
+        self.structure_pools.append(structure_pool)
+        return structure_pool
+
+    def get_structure_pool(self, pool_id: str) -> StructurePool | None:
+        return next((s for s in self.structure_pools if s.pool_id == pool_id), None)
+
+    def add_processor_list(self, processor_list: ProcessorList) -> ProcessorList:
+        if self.get_processor_list(processor_list.list_id):
+            raise ValueError(f"Duplicate processor list ID: {processor_list.list_id!r}")
+        self.processor_lists.append(processor_list)
+        return processor_list
+
+    def get_processor_list(self, list_id: str) -> ProcessorList | None:
+        return next((s for s in self.processor_lists if s.list_id == list_id), None)
+
+    def add_structure(self, structure: Structure) -> Structure:
+        if self.get_structure(structure.structure_id):
+            raise ValueError(f"Duplicate structure ID: {structure.structure_id!r}")
+        self.structures.append(structure)
+        return structure
+
+    def get_structure(self, structure_id: str) -> Structure | None:
+        return next((s for s in self.structures if s.structure_id == structure_id), None)
 
     def add_recipe(self, recipe: Recipe) -> Recipe:
         if any(r.recipe_id == recipe.recipe_id for r in self.recipes):
@@ -254,6 +295,10 @@ class ModProject:
             "packets": [p.to_dict() for p in self.packets],
             "screens": [s.to_dict() for s in self.screens],
             "config": self.config.to_dict() if self.config else None,
+            "structure_pieces": [s.to_dict() for s in self.structure_pieces],
+            "structure_pools": [s.to_dict() for s in self.structure_pools],
+            "processor_lists": [s.to_dict() for s in self.processor_lists],
+            "structures": [s.to_dict() for s in self.structures],
             "terrain": self.terrain.to_dict() if self.terrain else None,
         }
 
@@ -314,6 +359,14 @@ class ModProject:
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)
+        for sd in data.get("structure_pieces", []):
+            project.add_structure_piece(StructurePiece.from_dict(sd))
+        for sd in data.get("structure_pools", []):
+            project.add_structure_pool(StructurePool.from_dict(sd))
+        for sd in data.get("processor_lists", []):
+            project.add_processor_list(ProcessorList.from_dict(sd))
+        for sd in data.get("structures", []):
+            project.add_structure(Structure.from_dict(sd))
         if data.get("terrain"):
             project.terrain = Terrain.from_dict(data["terrain"])
         return project

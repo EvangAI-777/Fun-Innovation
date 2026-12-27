@@ -13,6 +13,7 @@ the tests compare it with what a real server generates, block for block.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import fields
 
 from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
@@ -69,7 +70,7 @@ class TerrainEditor:
         if preset not in PRESETS:
             raise ValueError(f"Unknown terrain: {preset!r}. Available: {', '.join(PRESETS)}")
         with self.session.change(f"Start with {preset}") as project:
-            project.terrain = Terrain.from_dict(_copy(PRESETS[preset].to_dict()))
+            project.terrain = Terrain.from_dict(deepcopy(PRESETS[preset].to_dict()))
         return self.terrain
 
     def clear(self) -> None:
@@ -93,7 +94,7 @@ class TerrainEditor:
             node_id = next(n for n in names if terrain.get_node(n) is None)
         elif terrain.get_node(node_id):
             raise ValueError(f"The terrain already has a node {node_id!r}")
-        node = DensityNode(node_id, kind, {}, _copy(settings))
+        node = DensityNode(node_id, kind, {}, deepcopy(settings))
         with self.session.change(f"Add {node_id}"):
             terrain.nodes.append(node)
         return node
@@ -132,7 +133,7 @@ class TerrainEditor:
         node = self.node(node_id)
         DensityNode(node_id, node.kind, {}, settings)  # checks the names
         with self.session.change(f"Change {node_id}", merge=drag and f"terrain {node_id} {drag}"):
-            node.settings.update(_copy(settings))
+            node.settings.update(deepcopy(settings))
 
     def set_output(self, source: str | float | int) -> None:
         """Choose the node that decides between stone and air."""
@@ -179,17 +180,12 @@ class TerrainEditor:
         return ["".join(c[y - LOWEST] for c in columns) for y in range(HIGHEST, LOWEST - 1, -step)]
 
 
-def _copy(value):
-    if isinstance(value, dict):
-        return {k: _copy(v) for k, v in value.items()}
-    return [_copy(v) for v in value] if isinstance(value, (list, tuple)) else value
-
 
 class TerrainPreview:
     """What a terrain looks like in one world."""
 
     def __init__(self, terrain: Terrain, mod_id: str, seed: int = 0) -> None:
-        self.terrain = Terrain.from_dict(_copy(terrain.to_dict()))
+        self.terrain = Terrain.from_dict(deepcopy(terrain.to_dict()))
         self.mod_id, self.seed = mod_id, seed
         self.terrain.used_by(terrain.output)  # finds a circle now, and not halfway through
         self._nodes = {n.node_id: n for n in self.terrain.nodes}

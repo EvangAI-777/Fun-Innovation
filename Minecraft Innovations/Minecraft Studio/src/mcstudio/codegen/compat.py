@@ -278,7 +278,16 @@ class McVersion:
         if not self.at_least("1.21"):
             return plural
         return {"recipes": "recipe", "loot_tables": "loot_table", "advancements": "advancement",
-                "blocks": "block", "items": "item"}[plural]
+                "blocks": "block", "items": "item", "structures": "structure"}[plural]
+
+    @property
+    def world_version(self) -> int:
+        """The number Minecraft puts in what it saves, to know what to bring up to date. An older one does no harm."""
+        known = {
+            "1.21.4": 4189, "1.21.3": 4082, "1.21.1": 3955, "1.21": 3953, "1.20.6": 3839, "1.20.5": 3837, "1.20.4": 3700,
+            "1.20.2": 3578, "1.20.1": 3465,
+        }
+        return next((number for version, number in known.items() if self.at_least(version)), 3463)
 
     def item(self, item_id: str) -> dict:
         """An item stack in an advancement icon or recipe result."""

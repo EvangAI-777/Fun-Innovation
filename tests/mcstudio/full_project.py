@@ -27,8 +27,10 @@ from mcstudio.model.recipe import (
 from mcstudio.model.screen import Screen, Widget, WidgetType
 from mcstudio.model.particle import Particle, ParticleShape
 from mcstudio.model.sound import Sound, SoundVariant
+from mcstudio.model.structure import Processor, ProcessorKind
 from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
+from mcstudio.visual import EditSession, StructureEditor
 
 FEATURE_BLOCKS = {
     FeatureType.ORE: "fullmod:magic_ore",
@@ -62,6 +64,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     _entities(p)
     _worldgen(p)
     _data(p)
+    _structures(p)
     p.event_handlers = [
         EventHandler(
             event, f"on{i}", list(EventPriority)[i % 5], [f'LOGGER.info("{event.value} is hooked up");']
@@ -312,6 +315,51 @@ def _terrain() -> Terrain:
         DensityNode("smooth", kind.SQUEEZE, {"input": "limits"}),
         DensityNode("land", kind.BLEND, {"input": "smooth"}),
     ], "land", [Noise("lump", -6, [1.0, 0.0, 0.5])], sea_level=60, block="stone_block", under_block="minecraft:coarse_dirt")
+
+
+def _structures(p: ModProject) -> None:
+    """A village of towers and halls, with stairs up, a path over the land, a chest, and some ruin."""
+    editor = StructureEditor(EditSession(p))
+    editor.set_processors(
+        "ruin", Processor(ProcessorKind.REPLACE, 0.3, "stone_bricks", "mossy_stone_bricks"),
+        Processor(ProcessorKind.REPLACE, 0.2, "minecraft:mossy_stone_bricks", "stone_block"), Processor(ProcessorKind.DECAY, 0.05),
+    )
+    editor.create("tower", 7, 6, 7, spacing=12, separation=4, steps=4)
+    editor.fill("tower", (0, 0, 0), (6, 5, 6), "stone_bricks", hollow=True)
+    editor.set_block("tower", 1, 1, 1, "minecraft:chest[facing=east,type=single,waterlogged=false]")
+    editor.set_loot("tower", 1, 1, 1, "chests/gem")
+    editor.set_block("tower", 5, 1, 1, "minecraft:furnace[facing=south,lit=false]")
+    editor.set_block("tower", 1, 1, 5, "stone_block")
+    editor.create_piece("hall", 3, 4, 9)
+    editor.fill("hall", (0, 0, 0), (2, 3, 8), "minecraft:stripped_oak_log[axis=z]", hollow=True)
+    editor.create_piece("roof", 5, 3, 5)
+    editor.fill("roof", (0, 0, 0), (4, 0, 4), "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]")
+    editor.set_block("roof", 2, 2, 2, "minecraft:oak_sign[rotation=3,waterlogged=false]")
+    editor.create_piece("path", 3, 1, 6)
+    editor.fill("path", (0, 0, 0), (2, 0, 5), "minecraft:dirt_path")
+    editor.create_piece("altar", 1, 2, 1)
+    editor.fill("altar", (0, 0, 0), (0, 1, 0), "minecraft:gold_block")
+    editor.join("tower", (3, 1, 0, "north"), "hall", (1, 1, 8, "south"), pool="ways")
+    for x, z, facing in ((6, 3, "east"), (3, 6, "south"), (0, 3, "west")):
+        editor.add_jigsaw("tower", x, 1, z, facing, pool="ways", target="fullmod:ways", turns_into="minecraft:air")
+    editor.join("hall", (1, 1, 0, "north"), "tower", (3, 1, 6, "south"), pool="towers")
+    editor.piece("hall").jigsaws[-1].turns_into = "minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]"
+    editor.piece("tower").jigsaws[-1].pool = "ways"
+    editor.piece("tower").jigsaws[-1].target = "fullmod:ways"
+    editor.join("tower", (3, 5, 3, "up"), "roof", (2, 0, 2, "down"), pool="roofs")
+    editor.piece("tower").jigsaws[-1].rollable = False
+    editor.join("tower", (3, 0, 3, "up"), "altar", (0, 0, 0, "down"), pool="altars")
+    editor.join("tower", (5, 0, 0, "north"), "path", (1, 0, 5, "south"), pool="paths")
+    editor.set_entry("paths", "path", follow_ground=True)
+    editor.set_entry("ways", "", weight=1)
+    editor.set_entry("ways", "hall", weight=4)
+    editor.set_entry("towers", "tower", weight=2, processors="ruin")
+    editor.set_entry("tower", "tower", processors="ruin")
+    editor.pool("towers").fallback = "ends"
+    editor.create_piece("end", 3, 3, 1)
+    editor.fill("end", (0, 0, 0), (2, 2, 0), "minecraft:stone_bricks")
+    editor.add_jigsaw("end", 1, 1, 0, "south", name="fullmod:towers", turns_into="minecraft:stone_bricks")
+    editor.create_pool("ends", "end")
 
 
 def _data(p: ModProject) -> None:

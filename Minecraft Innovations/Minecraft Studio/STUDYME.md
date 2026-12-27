@@ -103,7 +103,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table, entity AI, world gen, terrain, block, item, GUI and particle editors done |
+| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -129,6 +129,7 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 19 AI goal types (with a choice of whom to attack or flee from, and an owner to follow, defend and obey), entity attributes, spawn rules with biomes, light, blocks, height and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
 | `terrain` | The land of the mod's dimension -- a graph of density functions, noises of your own, sea level, and what the ground, the sea and the surface are made of |
+| `structure` | Structures -- pieces made of blocks, jigsaws between them, weighted pools, processors for decay and swapped blocks, and which biomes they are built in, how often and how deep |
 
 ### Layer 2: Abstraction Layer -- v0.4.0 (complete)
 
@@ -172,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1278 passing tests across 25 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1342 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -203,7 +204,7 @@ The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
-### Layer 3: Undo, and the recipe, loot table, entity AI, world gen, terrain, block, item, GUI and particle editors (done)
+### Layer 3: Undo, and the recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors (done)
 
 The visual editors get their brains first and their windows later. Everything goes through an `EditSession`, so everything can be undone:
 
@@ -230,6 +231,7 @@ session.undo()
 
 - **The world gen editor** (`WorldgenEditor`) puts biomes on a climate chart. Drag one, and it shows which biome wins where, which ones sit on top of each other, and which one is so crowded that nobody will ever find it. It also shows where a biome's features will be tried, chunk by chunk and height by height, with the same rules as the exported files.
 - **The terrain editor** (`TerrainEditor`) shapes the land of your dimension by connecting nodes: noise, height, add, spline, clamp and so on. Start from hills, islands or caves, or from nothing. It refuses connections that go round in a circle. Give the preview a seed and it draws a slice through the land that a player with that seed will find, because it does the same math as Minecraft, down to the random numbers. Our test servers compare the two, block for block.
+- **The structure editor** (`StructureEditor`) builds towns out of pieces. Fill and hollow out boxes, put loot in the chests, and join one piece to the next with jigsaws. Pools decide which piece comes next and how often, and processors make a wall crumble or grow moss. Its preview shows what a seed gets: which pieces, which way they turn, and every single block, down to which bricks are missing. Pieces are the files that Minecraft's structure blocks save, so a house you built in the game can come in, and any piece can go out.
 
 - **The block and item editors** (`BlockEditor`, `ItemEditor`) start from templates such as `ore`, `glass`, `bread` or `diamond_axe`, and tell you how many seconds it takes to break your block with each tool. Items can set how good their enchantments get. Making this turned up that an enchanting table on 1.21 refused every tool the Studio exported, because newer versions go by item tags. Exported tools now carry them.
 
@@ -256,6 +258,12 @@ On 1.20, a recipe can't say that its result has extra data, so the Studio gives 
 ### The ground with no ores
 
 The first world with its own terrain looked right, and every block was where the preview said. Then the older check for ores failed: there weren't any. The test mod's ground is made of a block of its own, and Minecraft only puts ores in blocks it knows as stone. Now the export tells it that your ground counts as stone. If your ground is one of Minecraft's other blocks, the Studio warns you instead.
+
+### The village that matched on the first try
+
+To preview a structure, the Studio has to roll the same dice as Minecraft, in the same order, for every jigsaw it tries. One roll too many and everything after it comes out different. So we built a test village of towers, halls, roofs and altars, wrote down every piece and block the preview expected, and had real servers build the same seed. We were ready for a long night of comparing lists. There was nothing to compare: every piece, every turn and every missing brick was the same, on 1.20.1, 1.20.4 and 1.21.4. The only thing that failed was our own check, which used `/locate` on a test server that has structures turned off.
+
+For the importer we used Minecraft's own buildings. It read 1,146 of the 1,201 in 1.21.4 and wrote them back unchanged. The other 55 have villagers, paintings or other entities in them, which a piece can't hold, so the Studio says that instead of dropping them.
 
 ### The brewing stand that eats bottles
 

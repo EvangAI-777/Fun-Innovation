@@ -25,7 +25,7 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import JavaModExporter
-from mcstudio.visual import TerrainPreview
+from mcstudio.visual import EditSession, StructureEditor, TerrainPreview
 from mcstudio.visual.particle import fly
 
 TERRAIN_SEED = 20260
@@ -109,6 +109,26 @@ def empty_structure() -> bytes:
     return gzip.compress(b"\x0a" + name("") + size + lists + version + b"\x00")
 
 
+def built_structures(project) -> str:
+    """What the editor's preview says about the towers of one seed, for the server to compare with its own."""
+    editor, lines = StructureEditor(EditSession(project)), []
+    for square in ((0, 0), (-1, -1), (3, -7), (-100, 250)):
+        chunk = editor.locate("tower", TERRAIN_SEED)[0] if square == (-1, -1) else editor._assembler(TERRAIN_SEED, 0).chunk_in(
+            editor.structure("tower"), *square)
+        built = editor.preview("tower", TERRAIN_SEED, chunk)
+        lines.append(f"chunk {square[0]} {square[1]} {chunk[0]} {chunk[1]}")
+        lines += [" ".join(map(str, ("piece", p.piece_id, p.turns, *p.at, *p.box.low, *p.box.high))) for p in built.pieces]
+        if square == (0, 0):
+            # A path follows the real land, and that depends on the server's own seed, so only its columns are sure
+            paths = [p.box for p in built.pieces if p.entry.follow_ground]
+            lines += [f"path {x} {z}" for b in paths for x in range(b.low[0], b.high[0] + 1) for z in range(b.low[2], b.high[2] + 1)]
+            lines += [
+                f"block {x} {y} {z} {state}" for (x, y, z), state in built.blocks.items()
+                if not any(b.low[0] <= x <= b.high[0] and b.low[2] <= z <= b.high[2] for b in paths)
+            ]
+    return "\n".join(lines) + "\n"
+
+
 def modules(root: Path) -> list[Path]:
     """The folders that become mods: the project itself, or each loader's module of an Architectury one."""
     return [p.parent for p in sorted(root.glob("*/build.gradle")) if p.parent.name != "common"] or [root]
@@ -188,6 +208,9 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
+        "STRUCTURE": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.STRUCTURE)",
+        "STRUCTURE_SET": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.STRUCTURE_SET)",
+        "WHICH": "registry.wrapAsHolder(tower), own.dimension(), " if mc.at_least("1.21.4") else "",
         "SEED": str(TERRAIN_SEED),
         "DENSITIES": ", ".join(f"{{{x}, {y}, {z}, {land.value(x, y, z)!r}}}" for x, y, z in (
             (0, 0, 0), (7, 63, -5), (-133, 80, 250), (1000, 40, 1000), (-29999, -20, 12345), (3, -50, 3), (64, 100, 64), (5000003, 70, -4000001),
@@ -241,6 +264,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
+    (folder.parent / "expected_structures.txt").write_text(built_structures(project))
     (folder / "empty.nbt").write_bytes(empty_structure())
     # The test server ignores a pack's own dimensions, but it does build its world from this preset
     data = root / "src/main/resources/data"

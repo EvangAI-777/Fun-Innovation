@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
+from mcstudio.codegen.structure import structure_files
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
 from mcstudio.codegen.potions import potion_name
@@ -96,6 +97,8 @@ def _check_paths(project: ModProject) -> None:
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
         *(a.attachment_id for a in project.attachments),
+        *(p.piece_id for p in project.structure_pieces), *(p.pool_id for p in project.structure_pools),
+        *(p.list_id for p in project.processor_lists), *(s.structure_id for s in project.structures),
         *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(p.potion_id for p in project.potions), *(s.screen_id for s in project.screens),
         *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
@@ -193,6 +196,11 @@ class Exporter(ABC):
     def _write_data(self, data_dir: Path, project: ModProject, version: McVersion) -> None:
         """Write recipes, loot tables, advancements and tags under ``data/``."""
         mod_dir = data_dir / project.mod_id
+        files, pieces = structure_files(project, version)
+        for path, data in files.items():
+            self._write_json(mod_dir / path, data)
+        for path, content in pieces.items():
+            self._write_bytes(mod_dir / path, content)
         for recipe in project.recipes:
             if isinstance(recipe, BrewingRecipe):
                 continue  # Minecraft has no file for these, so mods add them in Java

@@ -44,6 +44,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
@@ -57,6 +58,11 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -281,6 +287,72 @@ public class ServerChecks {
             check(own.getBlockState(new BlockPos(x, -64, z)).is(Blocks.BEDROCK), "bedrock");
         }
         check(dirt > 50, "dirt on the ground, got " + dirt + " and " + grass + " grass");
+    }
+
+    /** Builds the towers of one seed, and compares every piece and block with what the editor's preview says. */
+    private static void checkStructures(MinecraftServer server) {
+        ServerLevel own = server.getLevel(ResourceKey.create(Registries.DIMENSION, id("fullmod:fullmod")));
+        var generator = own.getChunkSource().getGenerator();
+        RandomState state = RandomState.create(
+            ((NoiseBasedChunkGenerator) generator).generatorSettings().value(), server.registryAccess().lookupOrThrow(Registries.NOISE), /*SEED*/L);
+        var registry = /*STRUCTURE*/;
+        Structure tower = registry./*GET_ITEM*/(id("fullmod:tower"));
+        var placement = (RandomSpreadStructurePlacement) /*STRUCTURE_SET*/./*GET_ITEM*/(id("fullmod:tower")).placement();
+        List<String> lines;
+        try (var file = ServerChecks.class.getResourceAsStream("/data/fullmod/expected_structures.txt")) {
+            lines = new String(file.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().toList();
+        } catch (java.io.IOException error) {
+            throw new RuntimeException(error);
+        }
+        List<String> real = new ArrayList<>(), expected = new ArrayList<>();
+        int blocks = 0, wrong = 0, chests = 0, paths = 0, onLand = 0;
+        for (String line : lines) {
+            String[] w = line.split(" ", 5);
+            if (w[0].equals("chunk")) {
+                int cell = placement.spacing();
+                ChunkPos chunk = placement.getPotentialStructureChunk(/*SEED*/L, Integer.parseInt(w[1]) * cell, Integer.parseInt(w[2]) * cell);
+                expected.add(line);
+                real.add("chunk " + w[1] + " " + w[2] + " " + chunk.x + " " + chunk.z);
+                StructureStart start = tower.generate(/*WHICH*/server.registryAccess(), generator, generator.getBiomeSource(), state,
+                    server.getStructureManager(), /*SEED*/L, chunk, 0, own, biome -> true);
+                for (var piece : start.getPieces()) {
+                    var part = (PoolElementStructurePiece) piece;
+                    BlockPos at = part.getPosition();
+                    BoundingBox box = part.getBoundingBox();
+                    String name = part.getElement().toString().replaceAll(".*fullmod:([a-z_]+).*", "$1");
+                    real.add("piece " + name + " " + part.getRotation().ordinal() + " " + at.getX() + " " + at.getY() + " " + at.getZ()
+                        + " " + box.minX() + " " + box.minY() + " " + box.minZ() + " " + box.maxX() + " " + box.maxY() + " " + box.maxZ());
+                }
+                if (w[1].equals("0") && w[2].equals("0")) {
+                    start.placeInChunk(own, own.structureManager(), generator, net.minecraft.util.RandomSource.create(5), start.getBoundingBox(), chunk);
+                }
+            } else if (w[0].equals("path")) {
+                int x = Integer.parseInt(w[1]), z = Integer.parseInt(w[2]);
+                own.getChunk(x >> 4, z >> 4);
+                paths++;
+                if (own.getBlockState(new BlockPos(x, own.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z)).is(Blocks.DIRT_PATH)) onLand++;
+            } else if (w[0].equals("piece")) {
+                expected.add(line);
+            } else {
+                BlockPos pos = new BlockPos(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]));
+                BlockState found = own.getBlockState(pos);
+                String block = w[4].split("\\[")[0], rest = w[4].contains("[") ? w[4].substring(w[4].indexOf('[') + 1, w[4].length() - 1) : "";
+                if (block.equals("stone_block")) block = "fullmod:stone_block";
+                boolean same = found.is(BuiltInRegistries.BLOCK./*GET_ITEM*/(id(block)));
+                for (String property : rest.split(",")) same &= found.toString().contains(property);
+                blocks++;
+                if (!same && wrong++ < 5) check(false, "structure block at " + pos.toShortString() + ", got " + found + " for " + w[4]);
+                if (found.is(Blocks.CHEST) && own.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+                    for (int slot = 0; slot < 27; slot++) if (chest.getItem(slot).is(FullmodItems.MAGIC_GEM/*GET*/)) chests++;
+                }
+            }
+        }
+        check(real.equals(expected), "structure pieces, got\n" + String.join("\n", real) + "\nfor\n" + String.join("\n", expected));
+        check(wrong == 0 && blocks > 500, wrong + " of " + blocks + " structure blocks wrong");
+        check(paths > 0 && onLand > paths * 0.8, "paths on the land, " + onLand + " of " + paths);
+        check(chests > 0, "loot in a structure's chest");
+        // A test server builds no structures by itself, but its world still knows which ones fit its biomes
+        check(!own.getChunkSource().getGeneratorState().getPlacementsForStructure(registry.wrapAsHolder(tower)).isEmpty(), "a place for a structure");
     }
 
     private static ItemStack bottle(Item item, String potion) {
@@ -523,6 +595,7 @@ public class ServerChecks {
         check(own != null, "dimension");
         if (own != null) {
             checkTerrain(server);
+            checkStructures(server);
             int ores = 0;
             for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) {
                 own.getChunk(x >> 4, z >> 4);

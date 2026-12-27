@@ -16,6 +16,9 @@ from .attachment import Attachment, AttachmentTarget
 from .command import ArgumentType, Command, CommandNode
 from .screen import Screen, Widget, WidgetType
 from .sound import Sound, SoundVariant
+from .structure import (
+    Jigsaw, PoolEntry, Processor, ProcessorKind, ProcessorList, Structure, StructurePiece, StructurePool,
+)
 from .terrain import DensityNode, Noise, NodeKind, Terrain
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
@@ -30,6 +33,7 @@ __all__ = [
     "Command", "CommandNode", "ArgumentType",
     "Sound", "SoundVariant",
     "Particle", "ParticleShape",
+    "Jigsaw", "PoolEntry", "Processor", "ProcessorKind", "ProcessorList", "Structure", "StructurePiece", "StructurePool",
     "DensityNode", "Noise", "NodeKind", "Terrain",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
