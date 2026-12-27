@@ -2,7 +2,7 @@
 
 The design behind [the two playable levels](./STAYME.md). Text in quotation marks is Charlie's own words. The ideas are Charlie's unless marked as Claude's.
 
-This is the public edition of a longer private design document. The characters are fictional, and names, places and source material from real life are left out on purpose.
+This is the public edition of a longer private design document. The characters are fictional, and names, places and source material from real life are left out on purpose. "The Kitchen" is a working title.
 
 ## Premise
 
@@ -28,11 +28,19 @@ The player learns by looking closely and by listening for what does not happen.
 - **Listen for the silence.** Someone says the true thing as a throwaway. Nobody reacts. The gap after the line is the signal.
 - **No caption.** The game places what is already there and never points at it.
 
+## Fair, Not Rehearsed
+
+Many games aren't hard; you just rehearse them. That is grinding. This one is meant to be even, fair and realistic.
+
+- No learning the route by dying on it. See *No preparation*, under Characters.
+- No thousands of hours, and no skins to grind for. "None of that nonsense."
+- The player has to commit. You can laugh at the ice cream station if you like. It won't stop the tall boss from turning you around.
+
 ## Scares
 
 - **Environmental, not scripted.** Someone approaching from behind is already in motion before you turn around.
 - **Forward-reverse.** You walk forward and someone rounds the corner toward you, carrying knives. They say "excuse me" and pass, looking like they are about to cut you.
-- **The impact pulse.** A small "boom" thud that is not music. It signals every encounter: you know something shifted, but not what.
+- **The impact pulse.** A small "boom" thud that is not music. It signals every encounter, the baker included: you know something shifted, but not what.
 - **"Don't be afraid of me."** A character hugs the player without warning, and the hug is the jump scare. Then they look at the player's face and say the line.
 
 ## Sound
