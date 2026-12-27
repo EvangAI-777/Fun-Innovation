@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from dataclasses import replace
 from pathlib import Path
 
-from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
+from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
 from mcstudio.model.block import Block, BlockMaterial
@@ -167,6 +167,8 @@ class Exporter(ABC):
         for item in project.items:
             for tag in item.tags:
                 add("items", tag, item.item_id)
+            if item.is_tool:
+                add("items", tool_tag(item), item.item_id)
             if item.is_food and item.food.is_meat and version.at_least("1.20.5"):
                 add("items", "meat", item.item_id)
         return tags

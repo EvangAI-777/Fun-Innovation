@@ -475,6 +475,8 @@ class _Validator:
             self._tags(where, item.tags, "item")
             if item.is_tool and item.tool.durability < 1:
                 self.warn(where, f"durability should be at least 1, got {item.tool.durability}")
+            if item.is_tool and item.tool.enchantability is not None and item.tool.enchantability < 0:
+                self.error(where, f"enchantability can't be negative, got {item.tool.enchantability}")
             if item.is_food:
                 if item.food.nutrition < 0:
                     self.warn(where, f"nutrition shouldn't be negative, got {item.food.nutrition}")

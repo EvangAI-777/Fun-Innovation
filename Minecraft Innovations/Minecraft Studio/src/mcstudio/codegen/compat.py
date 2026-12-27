@@ -37,6 +37,11 @@ _TOOLS = {
 }
 
 
+def tool_tag(item: Item) -> str:
+    """The vanilla tag for this kind of tool. Enchantments look at it to see what they work on."""
+    return next((f"{ending}s" for ending in _TOOLS if item.item_id.endswith(ending)), "swords")
+
+
 def tool_class(item: Item) -> tuple[str, bool]:
     """The model has no tool kind, so the ID decides: ``ruby_pickaxe`` is a pickaxe, anything else a sword."""
     for ending, info in _TOOLS.items():
@@ -173,17 +178,26 @@ class McVersion:
             damage, tier = item.tool.attack_damage, item.tool.tier.value.upper()
             if self.modern:
                 base = f"ToolMaterial.{tier}"
+                enchantability = item.tool.enchantability
+                if enchantability is None:
+                    enchantability = f"{base}.enchantmentValue()"
                 material = (
                     f"new ToolMaterial({base}.incorrectBlocksForDrops(), {item.tool.durability}, {base}.speed(), "
-                    f"{base}.attackDamageBonus(), {base}.enchantmentValue(), {base}.repairItems())"
+                    f"{base}.attackDamageBonus(), {enchantability}, {base}.repairItems())"
                 )
                 damage_expr = f"{damage}f"
             else:
                 material = f"Tiers.{tier}"
                 damage_expr = str(round(damage)) if whole_damage else f"{damage}f"
             call = f"new {tool}({material}, {damage_expr}, {item.tool.attack_speed}f, {props})"
-        if item.glint and not self.modern:
-            call += " { @Override public boolean isFoil(ItemStack stack) { return true; } }"
+        if not self.modern:
+            changes = []
+            if item.glint:
+                changes.append("@Override public boolean isFoil(ItemStack stack) { return true; }")
+            if item.is_tool and item.tool.enchantability is not None:
+                changes.append(f"@Override public int getEnchantmentValue() {{ return {item.tool.enchantability}; }}")
+            if changes:
+                call += f" {{ {' '.join(changes)} }}"
         return call
 
     def food(self, food: FoodProperties) -> str:

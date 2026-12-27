@@ -119,6 +119,7 @@ def _blocks_and_items(p: ModProject) -> None:
         p.add_item(Item(f"{tier.value}_magic_sword", tool=ToolProperties(tier, 3.0, -2.4, 99)))
     for kind in ("pickaxe", "axe", "shovel", "hoe"):
         p.add_item(Item(f"magic_{kind}", tool=ToolProperties(durability=77), glint=kind == "axe"))
+    p.add_item(Item("wise_hoe", tool=ToolProperties(ToolTier.STONE, enchantability=30), glint=True))
 
 
 def _commands(p: ModProject) -> None:

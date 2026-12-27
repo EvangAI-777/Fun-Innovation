@@ -310,7 +310,7 @@ Layer 2 is complete. The task table is in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1100 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+1119 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 

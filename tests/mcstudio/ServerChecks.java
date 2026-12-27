@@ -317,6 +317,9 @@ public class ServerChecks {
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");
         check(FullmodBlocks.ODD_TAGGED/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE), "tool tag next to a custom one");
         check(new ItemStack(FullmodItems.MAGIC_PICKAXE/*GET*/).getMaxDamage() == 77, "tool durability");
+        check(new ItemStack(FullmodItems.MAGIC_PICKAXE/*GET*/).is(ItemTags.PICKAXES) && new ItemStack(FullmodItems.IRON_MAGIC_SWORD/*GET*/).is(ItemTags.SWORDS), "tool tags");
+        check(/*CAN_ENCHANT*/, "enchanting a tool");
+        check(/*WISE_HOE*/ == 30, "enchantability");
         check(new ItemStack(FullmodItems.MAGIC_AXE/*GET*/).hasFoil(), "glint on a tool");
         check(new ItemStack(FullmodItems.STAR/*GET*/).hasFoil(), "glint on an item");
         check(FullmodConfig.MAX_RANGE/*GET*/ == 32 && FullmodConfig.OTHER_NAME/*GET*/.equals("x"), "config values");

@@ -2,8 +2,9 @@
 
 from .entity import EntityEditor
 from .loot import LootTableEditor
+from .properties import BlockEditor, ItemEditor
 from .recipe import RecipeEditor, find_items
 from .session import EditSession
 from .worldgen import WorldgenEditor
 
-__all__ = ["EditSession", "EntityEditor", "LootTableEditor", "RecipeEditor", "WorldgenEditor", "find_items"]
+__all__ = ["BlockEditor", "EditSession", "EntityEditor", "ItemEditor", "LootTableEditor", "RecipeEditor", "WorldgenEditor", "find_items"]
