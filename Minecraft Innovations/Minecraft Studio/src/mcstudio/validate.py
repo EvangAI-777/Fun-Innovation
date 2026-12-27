@@ -194,6 +194,8 @@ def _misfits(value, hint, path: str) -> Iterator[str]:
             yield from _misfits(thing, get_args(options[0])[0], f"{path} {number}")
     elif kind is dict and get_args(options[0]):
         for key, thing in value.items():
+            if not _PLAIN_TYPES[get_args(options[0])[0]][0](key):
+                yield f"{path} must have text for every name, got {key!r}"
             yield from _misfits(thing, get_args(options[0])[1], f"{path} {key!r}")
 
 
@@ -469,6 +471,8 @@ class _Validator:
             twin = climates.setdefault(tuple(getattr(biome, name) for name in _CLIMATE), biome.biome_id)
             if twin != biome.biome_id:
                 self.warn(where, f"has the same climate as biome {twin!r}, so the export moves it to a nearby one")
+            for repeat in _repeated(self._full_id(e, "entity") for e in biome.spawn_costs):
+                self.error(where, f"has two spawn costs for {repeat!r}, once by its short name. Leave one out")
             for entity, cost in biome.spawn_costs.items():
                 self._reference(where, entity, "entity", what="spawn cost")
                 if set(cost) != {"energy_budget", "charge"} or not all(map(_is_number, cost.values())):
@@ -501,12 +505,12 @@ class _Validator:
 
     # --- Recipes ---
 
-    def _full_id(self, item_id: str) -> str:
-        """The one full ID for something a recipe names, so that two recipes can be compared."""
-        prefix = "#" if item_id.startswith("#") else ""
-        name = item_id.removeprefix("#")
+    def _full_id(self, thing_id: str, kind: str = "item") -> str:
+        """The one full ID for something with a short name too, so that two can be compared."""
+        prefix = "#" if thing_id.startswith("#") else ""
+        name = thing_id.removeprefix("#")
         if ":" not in name:
-            name = f"{self.project.mod_id if name in self.own['item'] and not prefix else 'minecraft'}:{name}"
+            name = f"{self.project.mod_id if name in self.own[kind + '_tag' if prefix else kind] else 'minecraft'}:{name}"
         return prefix + name
 
     def _max_stack(self, item_id: str) -> int:

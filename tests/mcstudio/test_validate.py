@@ -130,6 +130,7 @@ class TestTypes:
          "error: block 'ore': drops 1 count_max must be a whole number, got 1.5"),
         (lambda p: p.add_recipe(ShapelessRecipe("r", [DIRT], STICK, 1.5)), "error: recipe 'r': count must be a whole number, got 1.5"),
         (lambda p: p.add_recipe(ShapedRecipe("r", ["d"], {"d": 1}, STICK)), "error: recipe 'r': key 'd' must be text, got 1"),
+        (lambda p: p.add_recipe(ShapedRecipe("r", ["d"], {1: DIRT}, STICK)), "error: recipe 'r': key must have text for every name, got 1"),
         (lambda p: p.add_entity(EntityType("e", attributes=[EntityAttribute("max_health", "lots")])),
          "error: entity 'e': attributes 1 value must be a number, got 'lots'"),
         (lambda p: p.add_biome(Biome("b", features=[PlacedFeature("f", placement=PlacementConfig(count=1.5))])),
@@ -356,6 +357,14 @@ class TestWorldgen:
     def test_spawn_costs(self, cost, ok):
         assert (self.biomes(Biome("a", spawn_costs={"minecraft:cow": cost})) == []) == ok
 
+    def test_two_spawn_costs_for_one_mob(self):
+        cost = {"energy_budget": 1, "charge": 0.5}
+        only(self.biomes(Biome("a", spawn_costs={"cow": cost, "minecraft:cow": cost})), "two spawn costs for 'minecraft:cow'")
+        p = project()
+        p.add_entity(EntityType("beast"))
+        p.add_biome(Biome("a", spawn_costs={"beast": cost, "demo:beast": cost}))
+        only(found(p), "two spawn costs for 'demo:beast'")
+
     def test_shared_features_must_agree(self):
         same = Biome("a", features=[PlacedFeature("f")]), Biome("b", 0.1, features=[PlacedFeature("f")])
         assert self.biomes(*same) == []
@@ -393,6 +402,7 @@ class TestRecipes:
     @pytest.mark.parametrize("a,b", [
         (ShapedRecipe("a", ["GS"], {"G": "gem", "S": STICK}, DIRT), ShapedRecipe("b", ["   ", " SX"], {"S": "stick", "X": "demo:gem"}, "gem")),
         (ShapelessRecipe("a", ["gem", DIRT], STICK), ShapelessRecipe("b", ["dirt", "demo:gem"], DIRT)),
+        (SmeltingRecipe("a", "#gems", STICK), SmeltingRecipe("b", "#demo:gems", DIRT)),
         (SmeltingRecipe("a", "gem", STICK), SmeltingRecipe("b", "demo:gem", DIRT)),
         (StonecuttingRecipe("a", "gem", STICK), StonecuttingRecipe("b", "gem", "stick")),
     ])

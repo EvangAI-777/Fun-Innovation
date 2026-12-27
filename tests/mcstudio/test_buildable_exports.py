@@ -21,8 +21,10 @@ from mcstudio.export.neoforge import NeoForgeExporter
 from mcstudio.export.quilt import QuiltExporter
 from mcstudio.model.block import Block
 from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, SpawnRules
+from mcstudio.model.item import Item
 from mcstudio.model.loot import LootCondition, LootEntry, LootPool, LootTable
 from mcstudio.model.project import ModProject
+from mcstudio.model.recipe import ShapelessRecipe
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
 EXPORTERS = {
@@ -262,6 +264,21 @@ class TestWorldgen:
         root = export_project(project, "datapack", tmp_path)
         table = json.loads(next(root.rglob("t.json")).read_text())
         assert table["pools"][0]["conditions"][0]["predicate"] == predicate
+
+    @pytest.mark.parametrize("version", ["1.20.4", "1.21.4"])
+    def test_own_tags_work_by_short_name(self, version, tmp_path):
+        project = ModProject(mod_id="mm", name="M", mc_version=version)
+        project.add_item(Item("hammer", tags=["mm:tools"]))
+        project.add_recipe(ShapelessRecipe("r", ["#tools", "#planks"], "minecraft:stick"))
+        project.add_entity(EntityType("fan", EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "#tools"})]))
+        project.add_loot_table(LootTable("t", pools=[LootPool(
+            entries=[LootEntry("minecraft:stick")], conditions=[LootCondition.MATCH_TOOL],
+            condition_params={"match_tool": {"items": "#tools"}},
+        )]))
+        root = export_project(project, "fabric", tmp_path)
+        recipe, table = (next(p for p in root.rglob(f"{n}.json") if "data" in p.parts).read_text() for n in "rt")
+        assert "mm:tools" in recipe and "mm:tools" in table and "mm:planks" not in recipe
+        assert '"mm", "tools"' in next(root.rglob("FanEntity.java")).read_text()
 
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))

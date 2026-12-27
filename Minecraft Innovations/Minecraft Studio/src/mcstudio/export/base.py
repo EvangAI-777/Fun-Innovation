@@ -27,7 +27,10 @@ _VANILLA_MINING_TAGS = {f"mineable/{tool}" for tool in ("axe", "hoe", "pickaxe",
 
 
 def full_item_id(project: ModProject, item_id: str) -> str:
-    """Give one of the project's own items its namespace. Other IDs stay as they are."""
+    """Give one of the project's own items or #tags its namespace. Other IDs stay as they are."""
+    if item_id.startswith("#"):
+        own_tag = f"{project.mod_id}:{item_id[1:]}"
+        return f"#{own_tag}" if any(own_tag in i.tags for i in project.items) else item_id
     own = {i.item_id for i in project.items} | {b.block_id for b in project.blocks if b.has_block_item}
     own |= {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)}
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
