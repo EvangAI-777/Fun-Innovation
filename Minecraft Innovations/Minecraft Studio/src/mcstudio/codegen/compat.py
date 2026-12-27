@@ -141,6 +141,10 @@ class McVersion:
             props += ".requiresCorrectToolForDrops()"
         return props
 
+    def new_block(self, block: Block, namespace: str) -> str:
+        name = block.java_class_name if block.block_entity else "Block"
+        return f"new {name}({self.block_properties(block, namespace)})"
+
     def new_item_properties(self, namespace: str, item_id: str, block_item: bool = False) -> str:
         props = "new Item.Properties()"
         if self.modern:

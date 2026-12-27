@@ -126,8 +126,10 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"{self.cls}Config.load();")
         for present, part in (
             (project.blocks, "Blocks"),
+            (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.attachments, "Attachments"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
             (project.event_handlers, "Events"),
@@ -160,7 +162,7 @@ rootProject.name = '{self.project.mod_id}'
         w.open_block(f"public class {self.cls}Blocks")
         for block in self.project.blocks:
             name = block.java_constant
-            value = f"new Block({self.mc.block_properties(block, self.mod_id)})"
+            value = self.mc.new_block(block, self.mod_id)
             w.field("public static final", "Block", name, self._register_expr("BLOCK", block.block_id, value))
             if block.has_block_item:
                 props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
@@ -169,6 +171,24 @@ rootProject.name = '{self.project.mod_id}'
         self._empty_register(w)
         w.close_block()
         self._write_java(f"{self.cls}Blocks", w.build())
+
+    def _write_block_entity_registry(self) -> None:
+        w = self._writer(
+            *self._REGISTRY_IMPORTS,
+            "net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder",
+            "net.minecraft.world.level.block.entity.BlockEntityType",
+        )
+        w.open_block(f"public class {self.cls}BlockEntities")
+        for block in self._entity_blocks():
+            name, entity = block.java_constant, block.entity_class_name
+            value = f"FabricBlockEntityTypeBuilder.create({entity}::new, {self.cls}Blocks.{name}).build()"
+            w.field(
+                "public static final", f"BlockEntityType<{entity}>", name,
+                self._register_expr("BLOCK_ENTITY_TYPE", block.block_id, value),
+            )
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}BlockEntities", w.build())
 
     def _write_items(self) -> None:
         items = self.project.items

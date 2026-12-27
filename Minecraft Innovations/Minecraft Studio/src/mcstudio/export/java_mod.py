@@ -7,6 +7,8 @@ from abc import abstractmethod
 from dataclasses import replace
 from pathlib import Path
 
+from mcstudio.codegen.attachments import generate_attachments_class, generate_data_class
+from mcstudio.codegen.block_entity import generate_block_class, generate_block_entity_class
 from mcstudio.codegen.commands import generate_commands_class
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
@@ -14,6 +16,7 @@ from mcstudio.codegen.entity import generate_entity_class, generate_entity_rende
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import generate_worldgen_files
+from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
 from mcstudio.model.project import ModProject
 
@@ -32,6 +35,7 @@ class JavaModExporter(Exporter):
     """Base for the four mod loaders. ``versions`` lists the Minecraft versions a loader is pinned for."""
 
     versions: dict[str, dict]
+    get = ""  # what turns a registry field into the registered thing
 
     def export(self, project: ModProject, output_dir: Path) -> Path:
         loader = self.loader_name()
@@ -65,6 +69,8 @@ class JavaModExporter(Exporter):
         self._write_mod_class()
         if project.blocks:
             self._write_blocks()
+        if self._entity_blocks():
+            self._write_block_entities()
         if project.items:
             self._write_items()
         if project.sounds:
@@ -79,6 +85,13 @@ class JavaModExporter(Exporter):
             self._write_java(
                 f"{self.cls}Events",
                 generate_event_handler_class(project.event_handlers, self.pkg, self.cls, loader, self.mc),
+            )
+        if project.attachments:
+            for attachment in project.attachments:
+                self._write_java(attachment.java_class_name, generate_data_class(attachment, self.pkg, loader))
+            self._write_java(
+                f"{self.cls}Attachments",
+                generate_attachments_class(project.attachments, self.pkg, self.cls, loader, self.mc),
             )
         if project.commands:
             self._write_java(
@@ -120,6 +133,9 @@ class JavaModExporter(Exporter):
     def _write_blocks(self) -> None: ...
 
     @abstractmethod
+    def _write_block_entity_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_items(self) -> None: ...
 
     @abstractmethod
@@ -153,6 +169,21 @@ class JavaModExporter(Exporter):
         w.add_import(*imports)
         w.line()
         return w
+
+    def _entity_blocks(self) -> list[Block]:
+        return [b for b in self.project.blocks if b.block_entity]
+
+    def _write_block_entities(self) -> None:
+        mod_id = self.project.mod_id
+        for block in self._entity_blocks():
+            self._write_java(
+                block.java_class_name, generate_block_class(block, self.pkg, self.cls, self.mc, self.get),
+            )
+            self._write_java(
+                block.entity_class_name,
+                generate_block_entity_class(block, self.pkg, self.cls, mod_id, self.mc, self.get),
+            )
+        self._write_block_entity_registry()
 
     def _write_entities(self) -> None:
         for entity in self.project.entities:

@@ -61,6 +61,7 @@ def _check_paths(project: ModProject) -> None:
         *(e.entity_id for e in project.entities), *(b.biome_id for b in project.biomes),
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
+        *(a.attachment_id for a in project.attachments),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
     ]

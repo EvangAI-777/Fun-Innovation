@@ -16,6 +16,7 @@ class DeferredExporter(JavaModExporter):
     root_package: str  # net.minecraftforge or net.neoforged.neoforge
     bus_package: str
     dist_imports: tuple[str, str]
+    get = ".get()"
     event_bus: tuple[str, str]  # class with the game's EVENT_BUS, and its import
 
     # --- What a registered object looks like ---
@@ -62,8 +63,10 @@ class DeferredExporter(JavaModExporter):
         register_config = self._constructor(w)
         for present, part in (
             (project.blocks, "Blocks"),
+            (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.attachments, "Attachments"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
         ):
@@ -111,10 +114,9 @@ class DeferredExporter(JavaModExporter):
         w.line()
         for block in self.project.blocks:
             name = block.java_constant
-            props = self.mc.block_properties(block, self.mod_id)
             w.field(
                 "public static final", holder, name,
-                f'BLOCKS.register("{block.block_id}", () -> new Block({props}))',
+                f'BLOCKS.register("{block.block_id}", () -> {self.mc.new_block(block, self.mod_id)})',
             )
             if block.has_block_item:
                 props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
@@ -123,6 +125,28 @@ class DeferredExporter(JavaModExporter):
                     f'BLOCK_ITEMS.register("{block.block_id}", () -> new BlockItem({name}.get(), {props}))',
                 )
         self._close_registry(w, "Blocks", ["BLOCKS.register(modEventBus);", "BLOCK_ITEMS.register(modEventBus);"])
+
+    def _write_block_entity_registry(self) -> None:
+        w = self._writer(
+            "java.util.Set",
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.world.level.block.entity.BlockEntityType",
+        )
+        self._open_registry(w, "BlockEntities")
+        w.field(
+            "public static final", "DeferredRegister<BlockEntityType<?>>", "BLOCK_ENTITIES",
+            f"DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, {self.mod_id})",
+        )
+        w.line()
+        data_fixer = "" if self.mc.modern else ", null"
+        for block in self._entity_blocks():
+            name, entity = block.java_constant, block.entity_class_name
+            value = f"new BlockEntityType<>({entity}::new, Set.of({self.cls}Blocks.{name}.get()){data_fixer})"
+            w.field(
+                "public static final", self._holder("BlockEntityType<?>", f"BlockEntityType<{entity}>"), name,
+                f'BLOCK_ENTITIES.register("{block.block_id}", () -> {value})',
+            )
+        self._close_registry(w, "BlockEntities", ["BLOCK_ENTITIES.register(modEventBus);"])
 
     def _write_items(self) -> None:
         items = self.project.items

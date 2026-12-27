@@ -4,9 +4,11 @@ from mcstudio.model.advancement import (
     CONSUME_ITEM, INVENTORY_CHANGED, KILLED_ENTITY, TICK,
     Advancement, AdvancementCriterion, AdvancementDisplay, AdvancementFrame,
 )
-from mcstudio.model.block import Block, BlockDrop, BlockMaterial
+from mcstudio.model.attachment import Attachment, AttachmentTarget
+from mcstudio.model.block import Block, BlockDrop, BlockEntity, BlockMaterial
 from mcstudio.model.command import ArgumentType, Command, CommandNode
 from mcstudio.model.config import ConfigEntry, ConfigSection, ModConfig
+from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import (
     AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, MobCategory, SpawnRules,
 )
@@ -35,6 +37,12 @@ FEATURE_BLOCKS = {
 }
 
 
+EVERY_DATA_TYPE = {
+    DataType.BOOLEAN: True, DataType.INTEGER: 7, DataType.LONG: 2**40, DataType.DECIMAL: 1.5,
+    DataType.TEXT: 'say "hi"', DataType.BLOCK_POS: None,
+}
+
+
 def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     p = ModProject(
         mod_id="fullmod", name='Full "$Mod"', description="It's a mod\nwith $everything", version="1.2.3",
@@ -56,6 +64,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
         EventHandler(EventType.PLAYER_JOIN, "joinFirst", EventPriority.HIGHEST, []),
     ]
     _commands(p)
+    _attachments(p)
     p.config = ModConfig([
         ConfigSection("general", "Main settings", [
             ConfigEntry("enabled", "bool", True, "Turns the mod on"),
@@ -89,6 +98,14 @@ def _blocks_and_items(p: ModProject) -> None:
     p.add_block(Block("odd_tagged", requires_tool=True, tags=["fullmod:mineable/special"]))
     p.add_block(Block("ghost", BlockMaterial.PLANT, no_collision=True, has_block_item=False))
 
+    p.add_block(Block("machines/ticker", block_entity=BlockEntity(
+        [DataField(f"some_{t.value}", t, d) for t, d in EVERY_DATA_TYPE.items()] + [DataField("plain")],
+        tick_lines=["entity.setSomeInteger(entity.getSomeInteger() + 1);"], synced=True,
+    )))
+    p.add_block(Block("crate", BlockMaterial.WOOD, block_entity=BlockEntity([DataField("uses")], inventory_size=27)))
+    p.add_block(Block("tiny_crate", block_entity=BlockEntity(inventory_size=5, tick_lines=["entity.isEmpty();"])))
+    p.add_block(Block("odd_crate", block_entity=BlockEntity(inventory_size=7)))
+
     p.add_item(Item("magic_gem", max_stack_size=16, tags=["beacon_payment_items"]))
     p.add_item(Item("star", fireproof=True, glint=True))
     p.add_item(Item("steak-2", food=FoodProperties(8, 0.8, is_meat=True, can_always_eat=True, eat_seconds=0.5)))
@@ -116,6 +133,14 @@ def _commands(p: ModProject) -> None:
             ]),
         ]),
     ]))
+
+
+def _attachments(p: ModProject) -> None:
+    fields = [DataField(f"some_{t.value}", t, d) for t, d in EVERY_DATA_TYPE.items()]
+    p.add_attachment(Attachment("mana", fields=fields, copy_on_death=True))
+    p.add_attachment(Attachment("lost-on/death", fields=[DataField("count", default=1)]))
+    for target in list(AttachmentTarget)[1:]:
+        p.add_attachment(Attachment(f"{target.value}_info", target, [DataField("count", default=5)]))
 
 
 def _sounds(p: ModProject) -> None:

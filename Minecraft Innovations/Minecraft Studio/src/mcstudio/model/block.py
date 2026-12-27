@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .data import DataField
+
 _BLOCK_ID_RE = re.compile(r"^[a-z][a-z0-9_./-]{0,63}$")
 
 
@@ -49,6 +51,36 @@ class BlockDrop:
 
 
 @dataclass
+class BlockEntity:
+    """What a block holds besides its state. Every placed block has its own."""
+    fields: list[DataField] = field(default_factory=list)  # each gets a getter and a setter
+    inventory_size: int = 0  # slots. Multiples of 9 up to 54 open like a chest, and 5 like a hopper
+    tick_lines: list[str] = field(default_factory=list)  # Java, with level, pos, state and entity. 20 times a second
+    synced: bool = False  # whether players' games get to know the fields too
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.inventory_size <= 256:
+            raise ValueError(f"Inventory size must be 0-256, got {self.inventory_size}")
+
+    def to_dict(self) -> dict:
+        return {
+            "fields": [f.to_dict() for f in self.fields],
+            "inventory_size": self.inventory_size,
+            "tick_lines": self.tick_lines,
+            "synced": self.synced,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> BlockEntity:
+        return cls(
+            fields=[DataField.from_dict(f) for f in data.get("fields", [])],
+            inventory_size=data.get("inventory_size", 0),
+            tick_lines=data.get("tick_lines", []),
+            synced=data.get("synced", False),
+        )
+
+
+@dataclass
 class Block:
     """A custom block definition."""
     block_id: str
@@ -63,6 +95,7 @@ class Block:
     drops: list[BlockDrop] = field(default_factory=list)
     has_block_item: bool = True
     tags: list[str] = field(default_factory=list)  # e.g. ["mineable/pickaxe", "needs_iron_tool"]
+    block_entity: BlockEntity | None = None
 
     def __post_init__(self) -> None:
         if not _BLOCK_ID_RE.match(self.block_id):
@@ -79,8 +112,17 @@ class Block:
 
     @property
     def java_class_name(self) -> str:
-        from mcstudio.codegen.java import to_pascal_case
-        return to_pascal_case(self.block_id) + "Block"
+        """The block's own class. Only a block with a block entity has one."""
+        return self._class_name("Block")
+
+    @property
+    def entity_class_name(self) -> str:
+        return self._class_name("BlockEntity")
+
+    def _class_name(self, ending: str) -> str:
+        from mcstudio.codegen.java import USED_CLASSES, to_pascal_case
+        name = to_pascal_case(self.block_id)
+        return f"{name}Mod{ending}" if name + ending in USED_CLASSES else name + ending
 
     @property
     def java_constant(self) -> str:
@@ -100,6 +142,7 @@ class Block:
             "drops": [d.to_dict() for d in self.drops],
             "has_block_item": self.has_block_item,
             "tags": self.tags,
+            "block_entity": self.block_entity.to_dict() if self.block_entity else None,
         }
 
     @classmethod
@@ -118,6 +161,7 @@ class Block:
             drops=drops,
             has_block_item=data.get("has_block_item", True),
             tags=data.get("tags", []),
+            block_entity=BlockEntity.from_dict(data["block_entity"]) if data.get("block_entity") else None,
         )
 
     def __repr__(self) -> str:

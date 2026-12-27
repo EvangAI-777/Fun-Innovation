@@ -14,11 +14,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
@@ -26,12 +28,18 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
 //IMPORTS
 
 /** Runs inside a real server with the exported test mod loaded. build_exports.py fills in the marked parts. */
@@ -89,6 +97,75 @@ public class ServerChecks {
         check(run(level, 0, "add 1 half-of 6") == 0 && run(level, 0, "add 1 half-of 0.5") == 1, "/add half-of");
     }
 
+    private static void checkAttachments(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        /*PLAYER*/
+        ManaData mana = FullmodAttachments.getMana(player);
+        check(mana.getSomeInteger() == 7 && mana.getSomeText().equals("say \"hi\"") && mana.getSomeLong() == 1L << 40, "attachment defaults");
+        mana.setSomeInteger(99);
+        FullmodAttachments.getLostOnDeath(player).setCount(50);
+        CompoundTag saved = player.saveWithoutId(new CompoundTag());
+        /*OTHER_PLAYER*/
+        check(FullmodAttachments.getMana(other).getSomeInteger() == 7, "players sharing an attachment");
+        other.load(saved);
+        check(FullmodAttachments.getMana(other).getSomeInteger() == 99 && FullmodAttachments.getLostOnDeath(other).getCount() == 50,
+            "saving a player's attachment");
+
+        ServerPlayer real = helper.makeMockServerPlayerInLevel();
+        FullmodAttachments.getMana(real).setSomeInteger(123);
+        FullmodAttachments.getLostOnDeath(real).setCount(50);
+        ServerPlayer reborn = level.getServer().getPlayerList().respawn(real, /*AFTER_DEATH*/);
+        check(FullmodAttachments.getMana(reborn).getSomeInteger() == 123, "attachment kept after death");
+        check(FullmodAttachments.getLostOnDeath(reborn).getCount() == 1, "attachment lost after death");
+        ServerPlayer back = level.getServer().getPlayerList().respawn(reborn, /*FROM_THE_END*/);
+        check(FullmodAttachments.getMana(back).getSomeInteger() == 123, "attachment after the End");
+        level.getServer().getPlayerList().remove(back);
+
+        FullmodAttachments.getWorldInfo(level).setCount(8);
+        check(FullmodAttachments.getWorldInfo(level).getCount() == 8, "world attachment");
+        LevelChunk chunk = level.getChunkAt(helper.absolutePos(BlockPos.ZERO));
+        FullmodAttachments.getChunkInfo(chunk).setCount(9);
+        check(FullmodAttachments.getChunkInfo(chunk).getCount() == 9 && chunk.isUnsaved(), "chunk attachment");
+        Entity pig = EntityType.PIG.create(level/*SPAWN_REASON*/), copy = EntityType.PIG.create(level/*SPAWN_REASON*/);
+        FullmodAttachments.getEntityInfo(pig).setCount(10);
+        copy.load(pig.saveWithoutId(new CompoundTag()));
+        check(FullmodAttachments.getEntityInfo(copy).getCount() == 10, "saving an entity's attachment");
+    }
+
+    private static void checkBlockEntities(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ticker = helper.absolutePos(new BlockPos(1, 1, 1)), crate = ticker.east(2);
+        level.setBlockAndUpdate(ticker, FullmodBlocks.MACHINES_TICKER/*GET*/.defaultBlockState());
+        level.setBlockAndUpdate(crate, FullmodBlocks.CRATE/*GET*/.defaultBlockState());
+
+        MachinesTickerBlockEntity machine = (MachinesTickerBlockEntity) level.getBlockEntity(ticker);
+        check(machine.getSomeBoolean() && machine.getSomeInteger() == 7 && machine.getSomeLong() == 1L << 40
+            && machine.getSomeDecimal() == 1.5f && machine.getSomeText().equals("say \"hi\"")
+            && machine.getSomeBlockPos().equals(BlockPos.ZERO) && machine.getPlain() == 0, "defaults of a block entity");
+        machine.setSomeBlockPos(new BlockPos(1, -2, 3));
+        machine.setSomeText("changed");
+        machine.setSomeBoolean(false);
+        BlockEntity copy = BlockEntity.loadStatic(ticker, machine.getBlockState(), machine.saveWithFullMetadata(/*REGISTRIES*/)/*AND_REGISTRIES*/);
+        check(copy instanceof MachinesTickerBlockEntity saved && saved.getSomeBlockPos().equals(new BlockPos(1, -2, 3))
+            && saved.getSomeText().equals("changed") && !saved.getSomeBoolean() && saved.getSomeLong() == 1L << 40, "saving a block entity");
+        check(machine.getUpdateTag(/*REGISTRIES*/).getString("some_text").equals("changed"), "syncing a block entity");
+        helper.runAfterDelay(20, () -> check(machine.getSomeInteger() > 15, "ticking, got " + machine.getSomeInteger()));
+
+        CrateBlockEntity box = (CrateBlockEntity) level.getBlockEntity(crate);
+        box.setItem(26, new ItemStack(Items.DIAMOND, 3));
+        BlockEntity boxCopy = BlockEntity.loadStatic(crate, box.getBlockState(), box.saveWithFullMetadata(/*REGISTRIES*/)/*AND_REGISTRIES*/);
+        check(boxCopy instanceof CrateBlockEntity saved && saved.getItem(26).getCount() == 3, "saving an inventory");
+        check(box.getBlockState().getAnalogOutputSignal(level, crate) == 1, "comparator next to an inventory");
+        check(box.getDisplayName().getString().equals("block.fullmod.crate") || box.getDisplayName().getString().equals("Crate"), "crate name");
+        /*PLAYER*/
+        AbstractContainerMenu menu = box.createMenu(1, player.getInventory(), player);
+        check(menu != null && menu.slots.size() == 27 + 36, "opening an inventory");
+        level.removeBlock(crate, false);
+        check(level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2)).stream()
+            .anyMatch(item -> item.getItem().is(Items.DIAMOND) && item.getItem().getCount() == 3), "dropping an inventory");
+        check(level.getBlockEntity(crate) == null, "removing a block entity");
+    }
+
     @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 200)
     public /*STATIC*/ void exportedModWorks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -100,6 +177,7 @@ public class ServerChecks {
         for (String table : new String[] {/*LOOT*/}) check(/*LOOT_TABLE*/ != LootTable.EMPTY, "loot table " + table);
         for (String advancement : new String[] {/*ADVANCEMENTS*/}) check(/*ADVANCEMENT*/ != null, "advancement " + advancement);
 
+        for (String type : new String[] {/*BLOCK_ENTITIES*/}) check(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(id(type)), "block entity " + type);
         for (String sound : new String[] {/*SOUNDS*/}) check(BuiltInRegistries.SOUND_EVENT.containsKey(id(sound)), "sound " + sound);
 
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
@@ -112,6 +190,8 @@ public class ServerChecks {
         check(Files.exists(Path.of("config", "/*CONFIG_FILE*/")), "config file");
 
         checkCommands(level);
+        checkBlockEntities(helper);
+        checkAttachments(helper);
 
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);

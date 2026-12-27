@@ -81,6 +81,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
 
     puddler = "FullmodEntities.PUDDLER" + ("" if fabric else ".get()")
     old_recipe = "r.getId()" if version == "1.20.1" else "r.id()"
+    mock_player = f"helper.makeMockPlayer({'net.minecraft.world.level.GameType.SURVIVAL' if mc.modern else ''})"
     fill = {
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
@@ -91,6 +92,13 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
         "SOUNDS": ids(s.sound_id for s in project.sounds),
+        "BLOCK_ENTITIES": ids(b.block_id for b in project.blocks if b.block_entity),
+        "REGISTRIES": "helper.getLevel().registryAccess()" if mc.modern else "",
+        "AND_REGISTRIES": ", helper.getLevel().registryAccess()" if mc.modern else "",
+        "PLAYER": f"Player player = {mock_player};",
+        "OTHER_PLAYER": f"Player other = {mock_player};",
+        "AFTER_DEATH": "false" + (", Entity.RemovalReason.KILLED" if mc.modern else ""),
+        "FROM_THE_END": "true" + (", Entity.RemovalReason.CHANGED_DIMENSION" if mc.modern else ""),
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",

@@ -18,12 +18,17 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
+from mcstudio.codegen import attachments
+from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
 from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.model.attachment import AttachmentTarget
+from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
+from mcstudio.model.data import DataField, DataType
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootTable
 from mcstudio.model.project import ModProject
@@ -247,7 +252,7 @@ class _Validator:
         self._java_names()
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._sounds, self._events, self._commands, self._config,
+            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._config,
         ):
             check()
         return self.problems
@@ -349,6 +354,7 @@ class _Validator:
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
+            "attachment": [a.attachment_id for a in project.attachments],
         }
         for kind, ids in groups.items():
             for repeat in _repeated(ids):
@@ -380,9 +386,9 @@ class _Validator:
             "item": [("ITEMS", "")] + [(i.java_constant, i.item_id) for i in project.items],
             "entity": [("ENTITY_TYPES", ""), ("SPAWN_EGGS", "")]
             + [(e.java_constant, e.entity_id) for e in project.entities]
-            + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)]
-            + [(e.java_class_name, e.entity_id) for e in project.entities],
+            + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)],
             "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
+            "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
         }
         for kind, names in classes.items():
@@ -394,6 +400,40 @@ class _Validator:
                     clashes.add((thing_id, other))
                     clash = f"{kind} {other!r}" if other else "a name the export uses itself"
                     self.error(f"{kind} {thing_id!r}", f"turns into the same Java name as {clash}. Rename one of them")
+        self._java_classes()
+
+    def _java_classes(self) -> None:
+        """Every class a mod gets shares one folder, whatever it is for."""
+        owners: dict[str, str] = {}
+        classes = [(e.java_class_name, f"entity {e.entity_id!r}") for e in self.project.entities]
+        for block in self.project.blocks:
+            if block.block_entity:
+                classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
+        classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.project.attachments]
+        for name, thing in dict.fromkeys(classes):
+            message = f"turns into the same Java name as {owners.setdefault(name, thing)}. Rename one of them"
+            # Two of the same kind that clash were reported already
+            if owners[name] != thing and Problem(ERROR, thing, message) not in self.problems:
+                self.error(thing, message)
+
+    def _data_fields(self, where: str, things: list[DataField], reserved: Iterable[str] = ()) -> None:
+        for repeat in _repeated(f.java_name for f in things):
+            self.error(where, f"has more than one field that Java would call {repeat!r}")
+        for field in things:
+            name = f"field {field.name!r}"
+            if field.java_name in _JAVA_KEYWORDS or field.java_name in reserved:
+                self.error(where, f"{name} has a name that Java or Minecraft already uses here. Pick another one")
+            fits, kind = {
+                DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
+                DataType.INTEGER: (_is_whole_number, "a whole number"),
+                DataType.LONG: (
+                    lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
+                DataType.DECIMAL: (_is_java_float, "a number"),
+                DataType.TEXT: (lambda v: isinstance(v, str), "text"),
+                DataType.BLOCK_POS: (lambda v: False, "left out, as a position always starts at 0 0 0"),
+            }[field.data_type]
+            if field.default is not None and not fits(field.default):
+                self.error(where, f"the default of {name} must be {kind}, got {field.default!r}")
 
     # --- Blocks, items and entities ---
 
@@ -409,6 +449,20 @@ class _Validator:
                 self._amount(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
             if block.drops and f"blocks/{block.block_id}" in tables:
                 self.warn(where, f"its drops are ignored, because loot table 'blocks/{block.block_id}' decides instead")
+            if block.block_entity:
+                self._block_entity(where, block.block_entity)
+
+    def _block_entity(self, where: str, entity: BlockEntity) -> None:
+        self._data_fields(where, entity.fields, RESERVED_FIELDS)
+        if not (entity.fields or entity.inventory_size or entity.tick_lines):
+            self.warn(where, "its block entity does nothing. Give it fields, an inventory or tick_lines")
+        if entity.synced and not entity.fields:
+            self.warn(where, "its block entity is synced, but has no fields to send")
+        if entity.inventory_size and not vanilla_menu(entity.inventory_size):
+            self.warn(
+                where, f"no Minecraft screen shows {entity.inventory_size} slots, so only hoppers and code can reach them. "
+                "Use 5 or a multiple of 9 up to 54",
+            )
 
     def _items(self) -> None:
         for item in self.project.items:
@@ -772,6 +826,15 @@ class _Validator:
             self.error(where, f"the minimum and maximum of {node.name!r} must each be a {'whole ' * (node.argument == ArgumentType.INTEGER)}number")
         elif len(limits) == 2 and limits[0] > limits[1]:
             self.error(where, f"the minimum of {node.name!r} is above its maximum")
+
+    def _attachments(self) -> None:
+        for attachment in self.project.attachments:
+            where = f"attachment {attachment.attachment_id!r}"
+            self._data_fields(where, attachment.fields, attachments.RESERVED_FIELDS)
+            if not attachment.fields:
+                self.warn(where, "has no fields, so it saves nothing")
+            if attachment.copy_on_death and attachment.target != AttachmentTarget.PLAYER:
+                self.warn(where, f"copy_on_death does nothing for a {attachment.target.value}. Only players come back")
 
     def _config(self) -> None:
         if not self.project.config:

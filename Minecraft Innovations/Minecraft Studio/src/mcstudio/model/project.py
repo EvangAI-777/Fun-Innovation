@@ -16,6 +16,7 @@ from .worldgen import Biome
 from .advancement import Advancement
 from .event import EventHandler
 from .config import ModConfig
+from .attachment import Attachment
 from .command import Command
 from .sound import Sound
 
@@ -54,6 +55,7 @@ class ModProject:
     event_handlers: list[EventHandler] = field(default_factory=list)
     sounds: list[Sound] = field(default_factory=list)
     commands: list[Command] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
     config: ModConfig | None = None
 
     def __post_init__(self) -> None:
@@ -123,6 +125,12 @@ class ModProject:
         self.commands.append(command)
         return command
 
+    def add_attachment(self, attachment: Attachment) -> Attachment:
+        if any(a.attachment_id == attachment.attachment_id for a in self.attachments):
+            raise ValueError(f"Duplicate attachment ID: {attachment.attachment_id!r}")
+        self.attachments.append(attachment)
+        return attachment
+
     def add_advancement(self, advancement: Advancement) -> Advancement:
         if any(a.advancement_id == advancement.advancement_id for a in self.advancements):
             raise ValueError(f"Duplicate advancement ID: {advancement.advancement_id!r}")
@@ -157,7 +165,9 @@ class ModProject:
         """Main mod class name (PascalCase from mod ID), with Mod at the end if another class needs that name."""
         from mcstudio.codegen.java import USED_CLASSES, to_pascal_case
         name = to_pascal_case(self.mod_id)
-        return f"{name}Mod" if name in USED_CLASSES | {e.java_class_name for e in self.entities} else name
+        return f"{name}Mod" if name in USED_CLASSES | {e.java_class_name for e in self.entities} | {
+            c for b in self.blocks if b.block_entity for c in (b.java_class_name, b.entity_class_name)
+        } | {a.java_class_name for a in self.attachments} else name
 
     # --- Serialization ---
 
@@ -181,6 +191,7 @@ class ModProject:
             "event_handlers": [h.to_dict() for h in self.event_handlers],
             "sounds": [s.to_dict() for s in self.sounds],
             "commands": [c.to_dict() for c in self.commands],
+            "attachments": [a.to_dict() for a in self.attachments],
             "config": self.config.to_dict() if self.config else None,
         }
 
@@ -226,6 +237,8 @@ class ModProject:
             project.add_sound(Sound.from_dict(sd))
         for cd in data.get("commands", []):
             project.add_command(Command.from_dict(cd))
+        for ad in data.get("attachments", []):
+            project.add_attachment(Attachment.from_dict(ad))
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)
