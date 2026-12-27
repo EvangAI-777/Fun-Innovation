@@ -1579,8 +1579,9 @@ window.__dbg = { me, game, feet, legs, torso, apronGeo, reach, knives, fixtures,
   steady(v) { fl.next = 1e9; fl.on = v; }, fall: startFall };
 // a new version of the page reloads it: keep where the shift was
 const hot = window.claude?.hot;
+let savedAt = 0, over = false;   // the newest save wins, and letting go of a shift counts as the newest
 function restore(d) {
-  if (!d || typeof d.x !== 'number') return;
+  if (!d || typeof d.x !== 'number' || d.s === 'end' || (d.at || 0) < savedAt) return;
   window.__dbg.set(d.x, d.z, d.yaw, d.pitch); if (d.s && d.s !== 'end') setState(d.s); game.shiftT = d.t || 0;
   (d.on || []).forEach((v, i) => { if (fixtures[i]) fixtures[i].on = v ? 1 : 0; }); if (d.msg) tclock.msg = d.msg === 'ALREADY IN' || d.msg === 'NOT DONE' ? 'IN' : d.msg;
   game.visits = d.v || 0;
@@ -1590,25 +1591,27 @@ function restore(d) {
   listTasks();
   if (tclock.msg === 'IN') tclock.led.material.color.set(0x35e06a);
 }
-const snapshot = () => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg, v: game.visits, log: game.logged, film: flaps.map(f => f.done),
+const snapshot = () => over ? null : ({ at: Date.now(), x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg, v: game.visits, log: game.logged, film: flaps.map(f => f.done),
   knives: knives.map(o => o.state === 0 ? 0 : o.state === 4 ? [THREE.MathUtils.clamp(me.x, -.8, 1.2), Math.min(me.z, Z0 - .3)] : [o.g.position.x, o.g.position.z]) });
 try { hot?.snapshot?.(snapshot); } catch (e) {}
 // the shift is kept in this browser, and let go once you have walked out
 const SAVE = 'theKitchen.lightsOn.v1';
+const letGo = () => { try { localStorage.setItem(SAVE, JSON.stringify({ at: Date.now() })); } catch (e) {} };
 function keep() {
   if (!started || me.fall > 0) return;
-  try { if (game.state === 'end') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
+  if (game.state === 'end') { letGo(); return; }
+  try { localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
 }
 {
   try {
-    const d = JSON.parse(localStorage.getItem(SAVE));
+    const d = JSON.parse(localStorage.getItem(SAVE)); if (Number.isFinite(d?.at)) savedAt = d.at;
     if (d && ['x', 'z', 'yaw', 'pitch', 't'].every(k => Number.isFinite(d[k])) && TASKS.some(t => t[0] === d.s)) {
       restore(d); document.getElementById('kept').hidden = document.getElementById('over').hidden = false;
     }
   } catch (e) {}
   setInterval(keep, 2000); window.addEventListener('pagehide', keep);
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
-  document.getElementById('over').addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); });
+  document.getElementById('over').addEventListener('click', () => { over = true; letGo(); location.reload(); });
 }
 // last, so a newer snapshot from the page's host wins over the save
 try { if (hot?.ready) hot.ready(restore); else restore(hot?.data); } catch (e) {}
