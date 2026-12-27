@@ -49,6 +49,8 @@ class _LoaderModule(JavaModExporter):
     def _module_gradle(self, dependencies: list[str], extra: str = "") -> str:
         loader = self.loader_name()
         lines = "".join(f"    {d}\n" for d in dependencies)
+        # Forge makes a module of everything it finds at runtime, and Architectury already gives it the shared code
+        runtime = "" if loader == "forge" else "    runtimeClasspath.extendsFrom common\n"
         return f"""plugins {{
     id 'com.gradleup.shadow'
 }}
@@ -64,8 +66,7 @@ configurations {{
         canBeConsumed = false
     }}
     compileClasspath.extendsFrom common
-    runtimeClasspath.extendsFrom common
-    development{self.label}.extendsFrom common
+{runtime}    development{self.label}.extendsFrom common
     // What goes into the finished jar
     shadowBundle {{
         canBeResolved = true

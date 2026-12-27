@@ -62,10 +62,13 @@ RUNS["quilt"] = RUNS["fabric"]
 # Architectury has its own Gradle plugin for all of them
 SHARED_RUNS = {"fabric": RUNS["fabric"]}
 for name in ("forge", "neoforge"):
+    # Forge starts its test server in a way of its own; NeoForge starts it like any server
+    template = "environment 'gametestserver'; forgeTemplate 'gameTestServer'" if name == "forge" else ""
     SHARED_RUNS[name] = f"""
 loom.runs {{ gameTestServer {{
     server(); runDir 'run'; property '{name}.gameTestServer', 'true'; property '{name}.enableGameTest', 'true'
     property '{name}.enabledGameTestNamespaces', 'fullmod'
+    {template}
 }} }}
 """
 
