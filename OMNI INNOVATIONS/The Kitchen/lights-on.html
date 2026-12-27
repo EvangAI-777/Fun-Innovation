@@ -695,7 +695,7 @@ window.addEventListener('resize', resize); resize();
 /* ---------- the body: built like anyone's would be, standing in the level's own geometry ---------- */
 const EYE = 1.66, HIP = .93, ANK = .085, THIGH = .44, SHIN = .42, LEG = .855, R = .22;
 const V = () => new THREE.Vector3();
-const me = { x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, drop: 0, stairs: 0, fall: 0, fallT: 0, down: false };
+const me = { x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, dip: 0, drop: 0, stairs: 0, side: 0, next: -1, going: false, fall: 0, fallT: 0, down: false };
 const input = { f: 0, s: 0, keys: {} };
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), tO = V();
 let groundHit = null;
@@ -712,6 +712,7 @@ function collide() {                               // the torso, hips and shins 
     if (h.length) { const push = R - h[0].distance; me.x -= d.x * push; me.z -= d.z * push; }
   }
 }
+const stride = () => .614 - Math.max(.334 * me.stairs, .3 * me.side);   // on the stairs, one step is one tread
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 function move(dt) {
@@ -722,7 +723,9 @@ function move(dt) {
   if (me.fall > 0 || game.state === 'end') { f = 0; s = 0; }
   const slope = Math.max(Math.abs(groundAt(me.x, me.z + .3, me.y) - groundAt(me.x, me.z - .3, me.y)), Math.abs(groundAt(me.x + .3, me.z, me.y) - groundAt(me.x - .3, me.z, me.y)));
   me.stairs += ((slope > .1 ? 1 : 0) - me.stairs) * (1 - Math.exp(-dt * 8));
-  const sp = 1.45 - .8 * me.stairs, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  // sideways is a sidestep: shorter and slower, one foot out and the other closing up to it
+  me.side += ((l > .1 ? Math.abs(s) / Math.hypot(f, s) : 0) - me.side) * (1 - Math.exp(-dt * 10));
+  const sp = (1.45 - .8 * me.stairs) * (1 - .4 * me.side), sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
   const tx = (-sy * f + cy * s) * sp, tz = (-cy * f - sy * s) * sp;
   const a = 1 - Math.exp(-dt * 9); me.vx += (tx - me.vx) * a; me.vz += (tz - me.vz) * a;
   const ox = me.x, oz = me.z;
@@ -730,14 +733,14 @@ function move(dt) {
   me.x = THREE.MathUtils.clamp(me.x, -HALF + .1, HALF - .1); me.z = THREE.MathUtils.clamp(me.z, Z1 + .2, ZE - .2);
   if (dt > 0) { const rvx = (me.x - ox) / dt, rvz = (me.z - oz) / dt; if (Math.hypot(rvx, rvz) < Math.hypot(me.vx, me.vz) - .05) { me.vx = rvx; me.vz = rvz; } }
   me.byaw += wrap(me.yaw - me.byaw) * (1 - Math.exp(-dt * 7));
-  const v = Math.hypot(me.vx, me.vz), stepLen = .614 - .3 * me.stairs;
+  const v = Math.hypot(me.vx, me.vz), stepLen = stride();
   me.bob += v * dt * Math.PI / stepLen;
   me.bobAmt += ((v > .15 ? Math.min(1, v / 1.2) : 0) - me.bobAmt) * (1 - Math.exp(-dt * 8));
 }
 
 /* the feet: each one is planted on the floor mesh where it lands, and stays there until it steps again */
-const feet = [-1, 1].map(s => ({ s, p: V(), from: V(), to: V(), raw: V(), t: 1, swing: false, lift: 0, yaw: 0, fresh: false, on: null }));
-const lead = V(), rawT = V(), ZERO = V();
+const feet = [-1, 1].map(s => ({ s, p: V(), from: V(), to: V(), raw: V(), t: 1, swing: false, lift: 0, off: V(), t0: 0, yaw: 0, fresh: false, on: null }));
+const was = V(), lead = V(), rawT = V(), ZERO = V();
 function footHome(f, out, ld) { out.set(me.x + Math.cos(me.byaw) * f.s * .1 + ld.x, 0, me.z - Math.sin(me.byaw) * f.s * .1 + ld.z); }
 function seat(f, dx, dz) {                         // find a spot where heel, ball and toe all sit on one flat piece of floor
   const p = f.to;
@@ -747,27 +750,55 @@ function seat(f, dx, dz) {                         // find a spot where heel, ba
   }
   p.y = groundAt(p.x, p.z, me.y); f.on = groundHit;
 }
+function apart(f) {                                 // a foot never lands across the other one: it stops beside it
+  const o = feet[f === feet[0] ? 1 : 0], q = o.swing ? o.to : o.p, rx = Math.cos(me.byaw), rz = -Math.sin(me.byaw);
+  const gap = ((rawT.x - q.x) * rx + (rawT.z - q.z) * rz) * f.s;
+  if (gap < .13) { rawT.x += rx * f.s * (.13 - gap); rawT.z += rz * f.s * (.13 - gap); }
+  // nor more than one stair above or below it
+  const v = Math.hypot(me.vx, me.vz) || 1;
+  for (let k = 0; k < 4 && Math.abs(groundAt(rawT.x, rawT.z, me.y) - q.y) > RISE * 1.5; k++) { rawT.x -= me.vx / v * .1; rawT.z -= me.vz / v * .1; }
+}
+// how far this foot is from the hip that carries it: across the floor, and in all
+const flat = (f, p) => Math.hypot(p.x - me.x - Math.cos(me.byaw) * f.s * .095, p.z - me.z + Math.sin(me.byaw) * f.s * .095);
+const span = (f, p) => Math.hypot(flat(f, p), me.y + HIP - me.drop - p.y - ANK);
 function startStep(f) { f.swing = true; f.t = 0; f.from.copy(f.p); f.fresh = true; }
 function gait(dt) {
-  const v = Math.hypot(me.vx, me.vz), walking = v > .12, stepLen = .614 - .3 * me.stairs, dur = walking ? stepLen / Math.max(v, .45) : .32;
+  const v = Math.hypot(me.vx, me.vz), walking = v > .12, stepLen = stride(), dur = walking ? stepLen / Math.max(v, .45) : .32;
   const fx = -Math.sin(me.byaw), fz = -Math.cos(me.byaw);
+  if (walking && !me.going) {                      // setting off: step at once, with the foot on the side you are heading
+    let h = Math.floor(me.bob / Math.PI) + 1; const r = me.vx * Math.cos(me.byaw) - me.vz * Math.sin(me.byaw);
+    if (Math.abs(r) > v * .5 && feet[h & 1].s * r < 0) h++;
+    me.bob = h * Math.PI + .001; me.half = h - 1;
+  }
+  me.going = walking;
   const half = Math.floor(me.bob / Math.PI);
-  if (half !== me.half) { me.half = half; if (walking) { const f = feet[half & 1], o = feet[1 - (half & 1)]; if (o.swing) o.t = Math.max(o.t, .8); if (!f.swing) startStep(f); } }
+  if (half !== me.half) { me.half = half; if (walking) me.next = half & 1; }
+  if (!walking) me.next = -1;
+  // one foot at a time: the next step waits for the other foot to come down, and that foot hurries
+  if (me.next >= 0 && !feet[0].swing && !feet[1].swing) { startStep(feet[me.next]); me.next = -1; }
   if (!feet[0].swing && !feet[1].swing) {
     let worst = null, wd = walking ? .52 : .15;
     for (const f of feet) { footHome(f, rawT, ZERO); const d = Math.hypot(rawT.x - f.p.x, rawT.z - f.p.z) + (walking ? 0 : Math.abs(wrap(me.byaw - f.yaw)) * .25); if (d > wd) { wd = d; worst = f; } }
+    // a leg about to run out of reach steps now, rather than letting its shoe drag
+    let far = LEG + .1; for (const f of feet) { const d = span(f, f.p); if (d > far) { far = d; worst = f; } }
     if (worst) startStep(worst);
   }
   for (const f of feet) if (f.swing) {
-    const rem = (1 - f.t) * dur, kk = Math.min(1, v / .5), ux = v > .01 ? me.vx / v : 0, uz = v > .01 ? me.vz / v : 0;
+    const o = feet[f === feet[0] ? 1 : 0], late = me.next >= 0 || (!o.swing && span(o, o.p) > LEG + .1) ? 1.8 : 1;   // the other leg is due, or at full stretch: get down sooner
+    const rem = (1 - f.t) * dur / late, kk = Math.min(1, v / .5), ux = v > .01 ? me.vx / v : 0, uz = v > .01 ? me.vz / v : 0;
     lead.set(me.vx * rem + ux * stepLen * .5 * kk, 0, me.vz * rem + uz * stepLen * .5 * kk);
-    footHome(f, rawT, lead);
-    if (f.fresh || Math.hypot(rawT.x - f.raw.x, rawT.z - f.raw.z) > .09) {
+    footHome(f, rawT, lead); apart(f);
+    let moved = false;
+    if (f.fresh || (f.t < .7 && Math.hypot(rawT.x - f.raw.x, rawT.z - f.raw.z) > .09)) {
+      if (f.fresh) f.off.set(0, 0, 0); else moved = true;
       f.fresh = false; f.raw.copy(rawT); f.to.copy(rawT); seat(f, fx, fz); f.lift = .05 + Math.abs(f.to.y - f.from.y) * .45;
     }
-    f.t = Math.min(1, f.t + dt / dur);
+    f.t = Math.min(1, f.t + dt / dur * late);
+    if (moved) { was.copy(f.p); f.t0 = Math.min(f.t, .9); }
     const e = f.t * f.t * (3 - 2 * f.t), dy = f.to.y - f.from.y, ey = dy > 0 ? 1 - (1 - f.t) ** 2.4 : f.t ** 2.4;   // rise early going up, come down late going down
     f.p.set(f.from.x + (f.to.x - f.from.x) * e, f.from.y + dy * ey + Math.sin(f.t * Math.PI) * f.lift, f.from.z + (f.to.z - f.from.z) * e);
+    if (moved) f.off.subVectors(was, f.p);           // a new landing spot bends the path from here on; the foot does not jump to it
+    f.p.addScaledVector(f.off, Math.max(0, 1 - f.t) / (1 - f.t0));
     f.yaw += wrap(me.byaw - f.yaw) * Math.min(1, dt / dur * 3);
     if (f.t >= 1) { f.swing = false; f.p.copy(f.to); landed(f, walking); }
   }
@@ -777,16 +808,18 @@ function heights(dt) {                             // the hips ride between the 
   me.y += ((h(feet[0]) + h(feet[1])) / 2 - me.y) * (1 - Math.exp(-dt * 12));
   me.drop = Math.abs(Math.cos(me.bob)) * .034 * me.bobAmt * (1 - .5 * me.stairs);
   let need = 0;
-  for (const f of feet) if (!f.swing) {
-    const hx = me.x + Math.cos(me.byaw) * f.s * .095, hz = me.z - Math.sin(me.byaw) * f.s * .095;
-    need = Math.max(need, Math.hypot(f.p.x - hx, me.y + HIP - me.drop - f.p.y - ANK, f.p.z - hz) - LEG - .07);
+  for (const f of feet) {
+    const w = f.swing ? Math.max(0, f.t * 2 - 1) : 1;   // a foot coming down starts to count before it lands
+    const up = me.y + HIP - me.drop - f.p.y - ANK, out = Math.min(.8, flat(f, f.p));
+    need = Math.max(need, (up - .07 - Math.sqrt(LEG * LEG - out * out)) * w);
   }
-  me.sink += (Math.max(0, need) - me.sink) * (1 - Math.exp(-dt * 14));
+  me.sink += (need - me.sink) * (1 - Math.exp(-dt * 14)); me.sink = Math.max(me.sink, need);   // down as soon as a leg needs it, up slowly
 }
 
 function pose(t, dt) {
   const b = me.bobAmt, ph = me.bob;
-  let y = me.y + EYE - me.sink - me.drop + Math.sin(t * .9) * .003;
+  me.dip += (me.sink - me.dip) * (1 - Math.exp(-dt * 10));   // the eyes ride down with the hips, a little softer
+  let y = me.y + EYE - me.dip - me.drop + Math.sin(t * .9) * .003;
   // the eyes sit on a neck: looking down swings them forward and a little lower, out over the chest
   const th = THREE.MathUtils.clamp(-me.pitch, -.5, 1.35), fo = .1 * Math.cos(th) + .16 * Math.sin(th);
   const sway = Math.sin(ph) * .022 * b;
@@ -822,7 +855,7 @@ const torso = new THREE.Group(); torso.rotation.order = 'YXZ'; scene.add(torso);
   const yoke = bp(new THREE.CapsuleGeometry(.072, .3, 4, 12), mShirt, torso); yoke.rotation.z = Math.PI / 2; yoke.position.set(0, 1.4 - HIP, .005);
 }
 // the apron: a sheet that lies on the chest and hangs in front of the legs, and is pushed out by the thighs when they come forward
-const AU = 15, AV = 13, apronGeo = new THREE.PlaneGeometry(1, 1, AU - 1, AV - 1), apronRest = new Float32Array(AU * AV * 3);
+const AU = 25, AV = 25, apronGeo = new THREE.PlaneGeometry(1, 1, AU - 1, AV - 1), apronRest = new Float32Array(AU * AV * 3);
 {
   const pos = apronGeo.attributes.position;
   for (let j = 0; j < AV; j++) for (let i = 0; i < AU; i++) {
@@ -875,6 +908,14 @@ function reachAt(nx, ny) {
 }
 function contact() { const o = reach.obj; if (!o) return; if (o.userData.touch) o.userData.touch(reach); else knock(o.userData.snd); }
 
+function frontOf(a, b, ra, rb, x, y) {             // the foremost z of a rounded limb from a to b, seen at x, y
+  let z = 9;
+  for (let k = 0; k <= 12; k++) {
+    const u = k / 12, r = ra + (rb - ra) * u, dx = x - a.x - (b.x - a.x) * u, dy = y - a.y - (b.y - a.y) * u, h = r * r - dx * dx - dy * dy;
+    if (h > 0) z = Math.min(z, a.z + (b.z - a.z) * u - Math.sqrt(h));
+  }
+  return z;
+}
 const hip = V(), ank = V(), knee = V(), end = V(), pole = V(), sh = V(), wt = V(), el = V(), X = V(), tl = V(), hl = V(), kl = V(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), inv = new THREE.Matrix4();
 function embody(dt) {
   const rx = Math.cos(me.byaw), rz = -Math.sin(me.byaw), fx = -Math.sin(me.byaw), fz = -Math.cos(me.byaw);
@@ -895,15 +936,15 @@ function embody(dt) {
     seg(L.thigh, hip, knee); seg(L.shin, knee, end); L.knee.position.copy(knee);
     L.shoe.position.set(end.x, end.y - ANK, end.z);
     L.shoe.rotation.set(f.swing ? -Math.sin(f.t * Math.PI) * .3 : -Math.asin(Math.min(1, heel / .2)), f.yaw, 0);
-    // this thigh, in the torso's frame, pushes the apron
-    L.hl = hl.copy(hip).applyMatrix4(inv).clone(); L.kl = kl.copy(knee).applyMatrix4(inv).clone();
+    // this leg, in the torso's frame, pushes the apron
+    L.hl = hl.copy(hip).applyMatrix4(inv).clone(); L.kl = kl.copy(knee).applyMatrix4(inv).clone(); L.al = end.clone().applyMatrix4(inv);
   });
   const ap = apronGeo.attributes.position;
-  for (let n = 0; n < AU * AV; n++) {
-    const x = apronRest[n * 3], y = apronRest[n * 3 + 1]; let z = apronRest[n * 3 + 2];
-    if (y < .04) for (const L of legs) {
-      const tt = THREE.MathUtils.clamp((L.hl.y - y) / Math.max(.05, L.hl.y - L.kl.y), 0, 1.15), cx = L.hl.x + (L.kl.x - L.hl.x) * tt, cz = L.hl.z + (L.kl.z - L.hl.z) * tt, r = .09 - .022 * tt, dx = x - cx;
-      const ad = Math.abs(dx); if (ad < r) z = Math.min(z, cz - Math.sqrt(r * r - dx * dx) - .012); else if (ad < r + .09) z = Math.min(z, z + (cz - .012 - z) * (1 - (ad - r) / .09));
+  for (let i = 0; i < AU; i++) for (let j = 0, hang = 9; j < AV; j++) {
+    const n = j * AU + i, x = apronRest[n * 3], y = apronRest[n * 3 + 1]; let z = apronRest[n * 3 + 2];
+    if (y < .42) {
+      for (const L of legs) z = Math.min(z, frontOf(L.hl, L.kl, .1, .086, x, y), frontOf(L.kl, L.al, .086, .07, x, y));
+      z = Math.max(-.62, Math.min(z, hang + .008)); hang = z;   // below whatever pushes it out, the cloth hangs straight down
     }
     ap.setZ(n, z);
   }
@@ -1170,7 +1211,7 @@ function frame() {
   if (started && T > 2) { frames++; slow += raw; if (frames === 90) { if (slow / 90 > 1 / 27 && PRnow > .8) { PRnow = Math.max(.75, PRnow - .25); window.__pr = PRnow; resize(); } frames = 0; slow = 0; } }
   requestAnimationFrame(frame);
 }
-window.__dbg = { me, game, feet, reach, knives, fixtures, reachAt, punch, lightsOff,
+window.__dbg = { me, game, feet, legs, torso, apronGeo, reach, knives, fixtures, reachAt, punch, lightsOff,
   set(x, z, yaw, pitch) { me.x = x; me.z = z; me.yaw = me.byaw = yaw; me.pitch = pitch; me.y = groundAt(x, z, z > ZT ? TOP : z > ZS ? (z - ZS) / RUN * RISE : 0); me.vx = me.vz = 0; feet.forEach(f => { footHome(f, f.p, ZERO); f.p.y = groundAt(f.p.x, f.p.z, me.y); f.swing = false; f.yaw = yaw; }); },
   sim(sec) { for (let i = 0; i < sec * 60; i++) { const dt = 1 / 60; T += dt; move(dt); gait(dt); heights(dt); pose(T, dt); embody(dt); gameTick(dt); knivesTick(dt); dentsTick(dt); } },
   go() { started = true; veil.classList.add('gone'); tasksEl.classList.add('on'); }, walk(f, s = 0) { input.f = f; input.s = s; },
