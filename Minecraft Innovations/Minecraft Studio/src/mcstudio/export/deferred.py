@@ -1,0 +1,283 @@
+"""Java code shared by Forge and NeoForge, which both register content through a DeferredRegister."""
+
+from __future__ import annotations
+
+from abc import abstractmethod
+
+from mcstudio.codegen.entity import default_attributes, default_attributes_import, is_mob, spawn_placement
+from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
+
+from .java_mod import JavaModExporter
+
+
+class DeferredExporter(JavaModExporter):
+    root_package: str  # net.minecraftforge or net.neoforged.neoforge
+    bus_package: str
+    dist_imports: tuple[str, str]
+    event_bus: tuple[str, str]  # class with the game's EVENT_BUS, and its import
+
+    # --- What a registered object looks like ---
+
+    @abstractmethod
+    def _block_holder(self) -> tuple[str, str, str]:
+        """DeferredRegister type, holder type and create expression for blocks."""
+
+    @abstractmethod
+    def _item_holder(self) -> tuple[str, str, str]:
+        """The same for items."""
+
+    @abstractmethod
+    def _holder(self, registry_type: str, type_name: str) -> str: ...
+
+    @abstractmethod
+    def _registry_imports(self) -> list[str]: ...
+
+    @abstractmethod
+    def _spawn_egg(self) -> tuple[str, str]:
+        """Spawn egg class name and import. It must not need the entity type before that is registered."""
+
+    @abstractmethod
+    def _spawn_placement_event(self) -> str:
+        """Import of the event that registers spawn placements."""
+
+    @abstractmethod
+    def _constructor(self, w: JavaWriter) -> str:
+        """Open the mod constructor so that ``modEventBus`` is in scope. Returns the config registration line."""
+
+    # --- Mod class ---
+
+    def _write_mod_class(self) -> None:
+        project = self.project
+        w = self._writer(f"{self.bus_package}.IEventBus")
+        w.annotation(f"Mod({self.cls}.MOD_ID)")
+        self._start_mod_class(w, f"public class {self.cls}")
+        register_config = self._constructor(w)
+        for present, part in (
+            (project.blocks, "Blocks"),
+            (project.items, "Items"),
+            (project.entities, "Entities"),
+            (self._tab_entries(), "CreativeTab"),
+        ):
+            if present:
+                w.line(f"{self.cls}{part}.register(modEventBus);")
+        if project.entities:
+            w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
+            w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
+        if project.event_handlers:
+            bus_class, bus_import = self.event_bus
+            w.add_import(bus_import)
+            w.line(f"{bus_class}.EVENT_BUS.register({self.cls}Events.class);")
+        if project.config:
+            w.line(register_config)
+        w.line(f"LOGGER.info({to_java_string(f'Initializing {project.name}')});")
+        w.close_block()
+        w.close_block()
+        self._write_java(self.cls, w.build())
+
+    # --- Registries ---
+
+    def _open_registry(self, w: JavaWriter, part: str) -> None:
+        w.add_import(f"{self.bus_package}.IEventBus", *self._registry_imports())
+        w.open_block(f"public class {self.cls}{part}")
+
+    def _close_registry(self, w: JavaWriter, part: str, lines: list[str]) -> None:
+        w.line()
+        w.open_block("public static void register(IEventBus modEventBus)")
+        for line in lines:
+            w.line(line)
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}{part}", w.build())
+
+    def _write_blocks(self) -> None:
+        register, holder, create = self._block_holder()
+        item_register, item_holder, item_create = self._item_holder()
+        w = self._writer(*self.mc.block_imports())
+        self._open_registry(w, "Blocks")
+        w.field("public static final", register, "BLOCKS", create)
+        w.field("public static final", item_register, "BLOCK_ITEMS", item_create)
+        w.line()
+        for block in self.project.blocks:
+            name = block.java_constant
+            props = self.mc.block_properties(block, self.mod_id)
+            w.field(
+                "public static final", holder, name,
+                f'BLOCKS.register("{block.block_id}", () -> new Block({props}))',
+            )
+            if block.has_block_item:
+                props = self.mc.new_item_properties(self.mod_id, block.block_id, block_item=True)
+                w.field(
+                    "public static final", item_holder, f"{name}_ITEM",
+                    f'BLOCK_ITEMS.register("{block.block_id}", () -> new BlockItem({name}.get(), {props}))',
+                )
+        self._close_registry(w, "Blocks", ["BLOCKS.register(modEventBus);", "BLOCK_ITEMS.register(modEventBus);"])
+
+    def _write_items(self) -> None:
+        items = self.project.items
+        register, holder, create = self._item_holder()
+        w = self._writer(
+            *self.mc.item_imports(items),
+            f"{self.root_package}.event.BuildCreativeModeTabContentsEvent",
+            "net.minecraft.world.item.CreativeModeTabs",
+        )
+        self._open_registry(w, "Items")
+        w.field("public static final", register, "ITEMS", create)
+        w.line()
+        for item in items:
+            w.field(
+                "public static final", holder, item.java_constant,
+                f'ITEMS.register("{item.item_id}", () -> {self.mc.new_item(item, self.mod_id)})',
+            )
+        w.line()
+        w.open_block("private static void addToTabs(BuildCreativeModeTabContentsEvent event)")
+        for item in items:
+            w.line(
+                f"if (event.getTabKey() == CreativeModeTabs.{item.creative_tab.name}) "
+                f"event.accept({item.java_constant}.get());"
+            )
+        w.close_block()
+        self._close_registry(w, "Items", ["ITEMS.register(modEventBus);", f"modEventBus.addListener({self.cls}Items::addToTabs);"])
+
+    def _write_entity_registry(self) -> None:
+        egg_class, egg_import = self._spawn_egg()
+        item_register, _, item_create = self._item_holder()
+        w = self._writer(
+            *self.mc.id_imports(),
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.world.entity.EntityType",
+            "net.minecraft.world.entity.MobCategory",
+            "net.minecraft.world.item.Item",
+            f"{self.root_package}.event.entity.EntityAttributeCreationEvent",
+        )
+        self._open_registry(w, "Entities")
+        w.field(
+            "public static final", "DeferredRegister<EntityType<?>>", "ENTITY_TYPES",
+            f"DeferredRegister.create(Registries.ENTITY_TYPE, {self.mod_id})",
+        )
+        w.field("public static final", item_register, "SPAWN_EGGS", item_create)
+        w.line()
+        for entity in self.project.entities:
+            name, entity_type = entity.java_constant, f"EntityType<{entity.java_class_name}>"
+            w.field(
+                "public static final", self._holder("EntityType<?>", entity_type), name,
+                f'ENTITY_TYPES.register("{entity.entity_id}", () -> {self.mc.entity_type(entity, self.mod_id)})',
+            )
+            if is_mob(entity):
+                w.add_import(egg_import)
+                # The older egg classes take the holder itself, the vanilla one takes the entity type
+                type_expr = f"{name}.get()" if egg_class == "SpawnEggItem" else name
+                args = self.mc.spawn_egg_args(entity, type_expr, self.mod_id)
+                w.field(
+                    "public static final", self._holder("Item", "Item"), f"{name}_SPAWN_EGG",
+                    f'SPAWN_EGGS.register("{entity.entity_id}_spawn_egg", () -> new {egg_class}({args}))',
+                )
+        w.line()
+        w.open_block("private static void registerAttributes(EntityAttributeCreationEvent event)")
+        for entity in self.project.entities:
+            if extra := default_attributes_import(entity):
+                w.add_import(extra)
+            w.line(f"event.put({entity.java_constant}.get(), {default_attributes(entity)}.build());")
+        w.close_block()
+
+        lines = [
+            "ENTITY_TYPES.register(modEventBus);",
+            "SPAWN_EGGS.register(modEventBus);",
+            f"modEventBus.addListener({self.cls}Entities::registerAttributes);",
+        ]
+        if self._spawning_mobs():
+            lines.append(f"modEventBus.addListener({self.cls}Entities::registerSpawnPlacements);")
+            self._write_spawn_placements(w)
+        self._close_registry(w, "Entities", lines)
+
+    def _write_spawn_placements(self, w: JavaWriter) -> None:
+        event = self._spawn_placement_event()
+        event_class = event.rsplit(".", 1)[-1]
+        w.add_import(event, "net.minecraft.world.level.levelgen.Heightmap")
+        w.line()
+        w.open_block(f"private static void registerSpawnPlacements({event_class} event)")
+        for entity in self._spawning_mobs():
+            placement, rule_import, rule = spawn_placement(entity)
+            type_expr, type_import = self.mc.spawn_placement_type(placement)
+            w.add_import(type_import, rule_import)
+            w.line(
+                f"event.register({entity.java_constant}.get(), {type_expr}, "
+                f"Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, {rule_import.rsplit('.', 1)[-1]}::{rule}, "
+                f"{event_class}.Operation.REPLACE);"
+            )
+        w.close_block()
+
+    def _write_client_class(self) -> None:
+        w = self._writer(
+            f"{self.root_package}.client.event.EntityRenderersEvent",
+            f"{self.bus_package}.IEventBus",
+            f"{self.pkg}.{self.cls}Entities",
+            sub_package="client",
+        )
+        w.open_block(f"public class {self.cls}Client")
+        w.open_block("public static void register(IEventBus modEventBus)")
+        w.line(f"modEventBus.addListener({self.cls}Client::registerRenderers);")
+        w.close_block()
+        w.line()
+        w.open_block("private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event)")
+        for entity in self.project.entities:
+            w.line(f"event.registerEntityRenderer({self.cls}Entities.{entity.java_constant}.get(), {entity.java_class_name}Renderer::new);")
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}Client", w.build(), "client")
+
+    def _write_creative_tab(self) -> None:
+        entries = self._tab_entries()
+        w = self._writer(
+            "net.minecraft.core.registries.Registries",
+            "net.minecraft.network.chat.Component",
+            "net.minecraft.world.item.CreativeModeTab",
+            "net.minecraft.world.item.ItemStack",
+        )
+        self._open_registry(w, "CreativeTab")
+        w.field(
+            "public static final", "DeferredRegister<CreativeModeTab>", "TABS",
+            f"DeferredRegister.create(Registries.CREATIVE_MODE_TAB, {self.mod_id})",
+        )
+        w.line()
+        holder = self._holder("CreativeModeTab", "CreativeModeTab")
+        w.line(f'public static final {holder} TAB = TABS.register("creative_tab", () -> CreativeModeTab.builder()')
+        w.line(f'    .title(Component.translatable("itemGroup.{self.project.mod_id}"))')
+        w.line(f"    .icon(() -> new ItemStack({entries[0]}.get()))")
+        w.line("    .displayItems((params, output) -> {")
+        for entry in entries:
+            w.line(f"        output.accept({entry}.get());")
+        w.line("    })")
+        w.line("    .build());")
+        self._close_registry(w, "CreativeTab", ["TABS.register(modEventBus);"])
+
+    # --- Biome modifiers ---
+
+    def _write_biome_changes(self) -> None:
+        loader, mod_id = self.loader_name(), self.project.mod_id
+        folder = self.resources / "data" / mod_id / loader / "biome_modifier"
+        for feature in unique_features(self.project.biomes):
+            self._write_json(folder / f"add_{feature.feature_id}.json", {
+                "type": f"{loader}:add_features",
+                "biomes": "#minecraft:is_overworld",
+                "features": [f"{mod_id}:{feature.feature_id}"],
+                "step": _feature_to_generation_step(feature.feature_type).lower(),
+            })
+        for entity in self._spawning_mobs():
+            rules = entity.spawn_rules
+            # One modifier takes either a list of biomes or one tag
+            ids = [b for b in rules.biomes if not b.startswith("#")]
+            groups: list = [ids] if ids else []
+            groups += [b for b in rules.biomes if b.startswith("#")]
+            for i, biomes in enumerate(groups or ["#minecraft:is_overworld"]):
+                suffix = f"_{i + 1}" if i else ""
+                self._write_json(folder / f"spawn_{entity.entity_id}{suffix}.json", {
+                    "type": f"{loader}:add_spawns",
+                    "biomes": biomes,
+                    "spawners": {
+                        "type": f"{mod_id}:{entity.entity_id}",
+                        "weight": rules.weight,
+                        "minCount": rules.min_group,
+                        "maxCount": rules.max_group,
+                    },
+                })

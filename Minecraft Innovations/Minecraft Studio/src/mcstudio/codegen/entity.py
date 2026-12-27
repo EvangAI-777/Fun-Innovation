@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from mcstudio.model.entity import EntityType, EntityBase, AIGoalType
-from mcstudio.codegen.java import JavaWriter, to_pascal_case
+from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
+from mcstudio.codegen.java import JavaWriter
 
 # Map EntityBase enum to Minecraft Java class names
 _BASE_CLASS_MAP = {
@@ -50,138 +51,276 @@ _ATTRIBUTE_MAP = {
 }
 
 
-def generate_entity_class(entity: EntityType, package: str) -> str:
+# What a goal's constructor accepts. Goals not listed work on any Mob.
+_PATHFINDER_GOALS = {
+    AIGoalType.MELEE_ATTACK, AIGoalType.WANDER_RANDOMLY, AIGoalType.FLEE_ENTITY, AIGoalType.PANIC,
+    AIGoalType.TEMPT, AIGoalType.HURT_BY_TARGET,
+}
+_ANIMAL_GOALS = {AIGoalType.BREED, AIGoalType.FOLLOW_PARENT}
+_TARGET_GOALS = {AIGoalType.HURT_BY_TARGET, AIGoalType.NEAREST_ATTACKABLE_TARGET}
+
+_ANIMAL_BASES = {EntityBase.ANIMAL, EntityBase.TAMABLE_ANIMAL}
+_NOT_PATHFINDERS = {EntityBase.MOB, EntityBase.FLYING_MOB, EntityBase.LIVING_ENTITY}
+
+
+def is_mob(entity: EntityType) -> bool:
+    """Spawn eggs, goals and natural spawning only exist for mobs."""
+    return entity.base_class != EntityBase.LIVING_ENTITY
+
+
+def _java_base(entity: EntityType) -> EntityBase:
+    """A plain Mob can't take path-finding goals, so it is generated as a PathfinderMob when it has any."""
+    if entity.base_class == EntityBase.MOB and any(g.goal_type in _PATHFINDER_GOALS for g in entity.goals):
+        return EntityBase.PATH_FINDER_MOB
+    return entity.base_class
+
+
+def spawn_placement(entity: EntityType) -> tuple[str, str, str]:
+    """Where a mob may spawn: placement type, the class with the rule, and the rule method."""
+    if entity.base_class == EntityBase.WATER_ANIMAL:
+        return "IN_WATER", "net.minecraft.world.entity.animal.WaterAnimal", "checkSurfaceWaterAnimalSpawnRules"
+    if entity.base_class == EntityBase.MONSTER:
+        return "ON_GROUND", "net.minecraft.world.entity.monster.Monster", "checkMonsterSpawnRules"
+    if entity.base_class in _ANIMAL_BASES:
+        return "ON_GROUND", "net.minecraft.world.entity.animal.Animal", "checkAnimalSpawnRules"
+    return "ON_GROUND", "net.minecraft.world.entity.Mob", "checkMobSpawnRules"
+
+
+def _goal_fits(goal_type: AIGoalType, base: EntityBase) -> bool:
+    if base == EntityBase.LIVING_ENTITY:
+        return False
+    if goal_type in _ANIMAL_GOALS:
+        return base in _ANIMAL_BASES
+    return goal_type not in _PATHFINDER_GOALS or base not in _NOT_PATHFINDERS
+
+
+def _food_item(entity: EntityType) -> str:
+    """Items constant this animal eats, from its tempt goal, or wheat."""
+    for goal in entity.goals:
+        if goal.goal_type == AIGoalType.TEMPT and "item" in goal.params:
+            return goal.params["item"].split(":")[-1].upper()
+    return "WHEAT"
+
+
+def default_attributes(entity: EntityType) -> str:
+    """Expression for the attribute builder to register. Every living entity needs one."""
+    if entity.attributes:
+        return f"{entity.java_class_name}.createAttributes()"
+    return "Mob.createMobAttributes()" if is_mob(entity) else "LivingEntity.createLivingAttributes()"
+
+
+def default_attributes_import(entity: EntityType) -> str | None:
+    if entity.attributes:
+        return None
+    return f"net.minecraft.world.entity.{'Mob' if is_mob(entity) else 'LivingEntity'}"
+
+
+def generate_entity_class(entity: EntityType, package: str, version: McVersion = DEFAULT_VERSION) -> str:
     """Generate a Java entity class extending the appropriate base class."""
-    base_name, base_import = _BASE_CLASS_MAP[entity.base_class]
+    base = _java_base(entity)
+    base_name, base_import = _BASE_CLASS_MAP[base]
     cls_name = entity.java_class_name
+    goals = sorted(entity.goals, key=lambda g: g.priority)
+    if not entity.can_swim:
+        goals = [g for g in goals if g.goal_type != AIGoalType.FLOAT_SWIM]
+    ranged = any(g.goal_type == AIGoalType.RANGED_ATTACK and _goal_fits(g.goal_type, base) for g in goals)
 
     w = JavaWriter()
     w.set_package(package)
+    w.add_import(base_import, "net.minecraft.world.entity.EntityType", "net.minecraft.world.level.Level")
 
-    # Imports
-    w.add_import(base_import)
-    w.add_import(
-        "net.minecraft.world.entity.EntityType",
-        "net.minecraft.world.level.Level",
-    )
+    w.line()
+    w.open_block(f"public class {cls_name} extends {base_name}" + (" implements RangedAttackMob" if ranged else ""))
+
+    w.open_block(f"public {cls_name}(EntityType<? extends {base_name}> entityType, Level level)")
+    w.line("super(entityType, level);")
+    w.close_block()
+
+    if goals and base != EntityBase.LIVING_ENTITY:
+        w.line()
+        w.annotation("Override")
+        w.open_block("protected void registerGoals()")
+        for goal in goals:
+            name, goal_import = _GOAL_CLASS_MAP[goal.goal_type]
+            if not _goal_fits(goal.goal_type, base):
+                w.comment(f"{name} needs {'an Animal' if goal.goal_type in _ANIMAL_GOALS else 'a PathfinderMob'}, so it is left out")
+                continue
+            w.add_import(goal_import)
+            selector = "targetSelector" if goal.goal_type in _TARGET_GOALS else "goalSelector"
+            expr = _goal_constructor(goal, version)
+            if "Player.class" in expr:
+                w.add_import("net.minecraft.world.entity.player.Player")
+            if "Items." in expr:
+                w.add_import("net.minecraft.world.item.Items")
+            if "Ingredient." in expr:
+                w.add_import("net.minecraft.world.item.crafting.Ingredient")
+            w.line(f"this.{selector}.addGoal({goal.priority}, {expr});")
+        w.close_block()
 
     if entity.attributes:
         w.add_import(
             "net.minecraft.world.entity.ai.attributes.AttributeSupplier",
             "net.minecraft.world.entity.ai.attributes.Attributes",
         )
-
-    for goal in entity.goals:
-        if goal.goal_type in _GOAL_CLASS_MAP:
-            _, goal_import = _GOAL_CLASS_MAP[goal.goal_type]
-            w.add_import(goal_import)
-
-    if any(g.goal_type == AIGoalType.LOOK_AT_PLAYER for g in entity.goals):
-        w.add_import("net.minecraft.world.entity.player.Player")
-
-    w.line()
-    w.open_block(f"public class {cls_name} extends {base_name}")
-
-    # Constructor
-    w.open_block(f"public {cls_name}(EntityType<? extends {base_name}> entityType, Level level)")
-    w.line("super(entityType, level);")
-    w.close_block()
-
-    # registerGoals
-    if entity.goals:
-        w.line()
-        w.annotation("Override")
-        w.open_block("protected void registerGoals()")
-        for goal in sorted(entity.goals, key=lambda g: g.priority):
-            goal_expr = _goal_constructor(goal)
-            w.line(f"this.goalSelector.addGoal({goal.priority}, {goal_expr});")
-        w.close_block()
-
-    # createAttributes
-    if entity.attributes:
-        w.line()
-        w.open_block(f"public static AttributeSupplier.Builder createAttributes()")
         builder = f"{base_name}.createLivingAttributes()"
+        if is_mob(entity):
+            w.add_import("net.minecraft.world.entity.Mob")
+            builder = "Mob.createMobAttributes()"
+        w.line()
+        w.open_block("public static AttributeSupplier.Builder createAttributes()")
         for attr in entity.attributes:
-            attr_const = _ATTRIBUTE_MAP.get(attr.attribute, f'Attributes.{attr.attribute.upper()}')
+            attr_const = _ATTRIBUTE_MAP.get(attr.attribute, f"Attributes.{attr.attribute.upper()}")
             builder += f"\n            .add({attr_const}, {attr.value})"
         w.line(f"return {builder};")
         w.close_block()
+
+    if ranged:
+        _write_ranged_attack(w, version)
+    if base in _ANIMAL_BASES:
+        _write_animal_methods(w, entity, version)
+    if base == EntityBase.LIVING_ENTITY:
+        _write_living_methods(w)
 
     w.close_block()
     return w.build()
 
 
-def _goal_constructor(goal) -> str:
+def _write_ranged_attack(w: JavaWriter, version: McVersion) -> None:
+    w.add_import(
+        "net.minecraft.world.entity.LivingEntity",
+        "net.minecraft.world.entity.monster.RangedAttackMob",
+        "net.minecraft.world.entity.projectile.AbstractArrow",
+        "net.minecraft.world.entity.projectile.ProjectileUtil",
+        "net.minecraft.world.item.ItemStack",
+        "net.minecraft.world.item.Items",
+    )
+    weapon = ", null" if version.modern else ""
+    w.line()
+    w.annotation("Override")
+    w.open_block("public void performRangedAttack(LivingEntity target, float power)")
+    w.line(f"AbstractArrow arrow = ProjectileUtil.getMobArrow(this, new ItemStack(Items.ARROW), power{weapon});")
+    w.line("double x = target.getX() - getX();")
+    w.line("double y = target.getY(0.33) - arrow.getY();")
+    w.line("double z = target.getZ() - getZ();")
+    w.line("arrow.shoot(x, y + Math.sqrt(x * x + z * z) * 0.2, z, 1.6f, 8f);")
+    w.line("level().addFreshEntity(arrow);")
+    w.close_block()
+
+
+def _write_animal_methods(w: JavaWriter, entity: EntityType, version: McVersion) -> None:
+    w.add_import(
+        "net.minecraft.server.level.ServerLevel",
+        "net.minecraft.world.entity.AgeableMob",
+        "net.minecraft.world.item.ItemStack",
+        "net.minecraft.world.item.Items",
+    )
+    reason = ""
+    if version.modern:
+        w.add_import("net.minecraft.world.entity.EntitySpawnReason")
+        reason = ", EntitySpawnReason.BREEDING"
+    w.line()
+    w.annotation("Override")
+    w.open_block("public boolean isFood(ItemStack stack)")
+    w.line(f"return stack.is(Items.{_food_item(entity)});")
+    w.close_block()
+    w.line()
+    w.annotation("Override")
+    w.open_block("public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner)")
+    w.line(f"return (AgeableMob) getType().create(level{reason});")
+    w.close_block()
+
+
+def _write_living_methods(w: JavaWriter) -> None:
+    """LivingEntity leaves equipment abstract. This one carries nothing."""
+    w.add_import(
+        "java.util.List",
+        "net.minecraft.world.entity.EquipmentSlot",
+        "net.minecraft.world.entity.HumanoidArm",
+        "net.minecraft.world.item.ItemStack",
+    )
+    for signature, body in (
+        ("Iterable<ItemStack> getArmorSlots()", "return List.of();"),
+        ("ItemStack getItemBySlot(EquipmentSlot slot)", "return ItemStack.EMPTY;"),
+        ("void setItemSlot(EquipmentSlot slot, ItemStack stack)", None),
+        ("HumanoidArm getMainArm()", "return HumanoidArm.RIGHT;"),
+    ):
+        w.line()
+        w.annotation("Override")
+        w.open_block(f"public {signature}")
+        if body:
+            w.line(body)
+        w.close_block()
+
+
+def _goal_constructor(goal, version: McVersion = DEFAULT_VERSION) -> str:
     """Generate a goal constructor expression."""
-    goal_name, _ = _GOAL_CLASS_MAP.get(goal.goal_type, (goal.goal_type.value, ""))
-    speed = goal.params.get("speed", 1.0)
-
-    if goal.goal_type == AIGoalType.FLOAT_SWIM:
-        return f"new {goal_name}(this)"
-    if goal.goal_type == AIGoalType.MELEE_ATTACK:
-        return f"new {goal_name}(this, {speed}, true)"
-    if goal.goal_type == AIGoalType.WANDER_RANDOMLY:
-        return f"new {goal_name}(this, {speed})"
-    if goal.goal_type == AIGoalType.LOOK_AT_PLAYER:
-        dist = goal.params.get("distance", 8.0)
-        return f"new {goal_name}(this, Player.class, {dist}f)"
-    if goal.goal_type == AIGoalType.RANDOM_LOOK_AROUND:
-        return f"new {goal_name}(this)"
-    if goal.goal_type == AIGoalType.PANIC:
-        return f"new {goal_name}(this, {speed})"
-    if goal.goal_type == AIGoalType.BREED:
-        return f"new {goal_name}(this, {speed})"
-    if goal.goal_type == AIGoalType.FOLLOW_PARENT:
-        return f"new {goal_name}(this, {speed})"
-    if goal.goal_type == AIGoalType.EAT_BLOCK:
-        return f"new {goal_name}(this)"
-    if goal.goal_type == AIGoalType.LEAP_AT_TARGET:
-        motion = goal.params.get("motion_y", 0.4)
-        return f"new {goal_name}(this, {motion}f)"
-    if goal.goal_type == AIGoalType.HURT_BY_TARGET:
-        return f"new {goal_name}(this)"
-    if goal.goal_type == AIGoalType.NEAREST_ATTACKABLE_TARGET:
-        return f"new {goal_name}(this, Player.class, true)"
-    if goal.goal_type == AIGoalType.FLEE_ENTITY:
-        dist = goal.params.get("distance", 6.0)
-        return f"new {goal_name}(this, Player.class, {dist}f, {speed}, {speed * 1.5})"
+    name, _ = _GOAL_CLASS_MAP[goal.goal_type]
+    params = goal.params
+    speed = params.get("speed", 1.0)
+    args = {
+        AIGoalType.MELEE_ATTACK: f", {speed}, true",
+        AIGoalType.WANDER_RANDOMLY: f", {speed}",
+        AIGoalType.LOOK_AT_PLAYER: f", Player.class, {params.get('distance', 8.0)}f",
+        AIGoalType.PANIC: f", {speed}",
+        AIGoalType.BREED: f", {speed}",
+        AIGoalType.FOLLOW_PARENT: f", {speed}",
+        AIGoalType.LEAP_AT_TARGET: f", {params.get('motion_y', 0.4)}f",
+        AIGoalType.NEAREST_ATTACKABLE_TARGET: ", Player.class, true",
+        AIGoalType.FLEE_ENTITY: f", Player.class, {params.get('distance', 6.0)}f, {speed}, {speed * 1.5}",
+        AIGoalType.RANGED_ATTACK: f", {speed}, {params.get('interval', 20)}, {params.get('range', 15.0)}f",
+    }.get(goal.goal_type, "")
     if goal.goal_type == AIGoalType.TEMPT:
-        return f"new {goal_name}(this, {speed}, p -> false, false)"
-    if goal.goal_type == AIGoalType.RANGED_ATTACK:
-        interval = goal.params.get("interval", 20)
-        range_val = goal.params.get("range", 15.0)
-        return f"new {goal_name}(this, {speed}, {interval}, {range_val}f)"
-    return f"new {goal_name}(this)"
+        item = "Items." + params.get("item", "minecraft:wheat").split(":")[-1].upper()
+        food = f"stack -> stack.is({item})" if version.modern else f"Ingredient.of({item})"
+        args = f", {speed}, {food}, false"
+    return f"new {name}(this{args})"
 
 
-def generate_entity_renderer(entity: EntityType, package: str, mod_class: str) -> str:
-    """Generate a stub entity renderer class."""
+def generate_entity_renderer(
+    entity: EntityType, package: str, mod_class: str, version: McVersion = DEFAULT_VERSION,
+) -> str:
+    """Generate a renderer that draws the entity with the vanilla humanoid model."""
     cls_name = entity.java_class_name
-    renderer_name = f"{cls_name}Renderer"
+    parent = "MobRenderer" if is_mob(entity) else "LivingEntityRenderer"
+    if version.modern:
+        generics, argument = f"{cls_name}, HumanoidRenderState, HumanoidModel<HumanoidRenderState>", "HumanoidRenderState state"
+    else:
+        generics, argument = f"{cls_name}, HumanoidModel<{cls_name}>", f"{cls_name} entity"
 
     w = JavaWriter()
     w.set_package(package + ".client")
     w.add_import(
-        "net.minecraft.client.renderer.entity.EntityRendererProvider",
-        "net.minecraft.client.renderer.entity.MobRenderer",
-        "net.minecraft.client.model.EntityModel",
+        "net.minecraft.client.model.HumanoidModel",
         "net.minecraft.client.model.geom.ModelLayers",
+        "net.minecraft.client.renderer.entity.EntityRendererProvider",
+        f"net.minecraft.client.renderer.entity.{parent}",
         "net.minecraft.resources.ResourceLocation",
         f"{package}.{cls_name}",
+        f"{package}.{mod_class}",
     )
     w.line()
-    w.comment(f"Stub renderer for {cls_name} -- replace model with actual implementation")
-    w.open_block(f"public class {renderer_name} extends MobRenderer<{cls_name}, EntityModel<{cls_name}>>")
+    w.comment(f"Draws {cls_name} with the vanilla humanoid model. Swap in your own model here")
+    w.open_block(f"public class {cls_name}Renderer extends {parent}<{generics}>")
+    texture = version.location(f"{mod_class}.MOD_ID", f"textures/entity/{entity.entity_id}.png")
+    w.field("private static final", "ResourceLocation", "TEXTURE", texture)
 
-    w.open_block(f"public {renderer_name}(EntityRendererProvider.Context context)")
-    w.line("super(context, null, 0.5f); // TODO: provide actual model")
+    w.line()
+    w.open_block(f"public {cls_name}Renderer(EntityRendererProvider.Context context)")
+    w.line("super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.ZOMBIE)), 0.5f);")
     w.close_block()
+
+    if version.modern:
+        w.add_import("net.minecraft.client.renderer.entity.state.HumanoidRenderState")
+        w.line()
+        w.annotation("Override")
+        w.open_block("public HumanoidRenderState createRenderState()")
+        w.line("return new HumanoidRenderState();")
+        w.close_block()
 
     w.line()
     w.annotation("Override")
-    w.open_block(f"public ResourceLocation getTextureLocation({cls_name} entity)")
-    w.line(f'return ResourceLocation.fromNamespaceAndPath({mod_class}.MOD_ID, "textures/entity/{entity.entity_id}.png");')
+    w.open_block(f"public ResourceLocation getTextureLocation({argument})")
+    w.line("return TEXTURE;")
     w.close_block()
 
     w.close_block()

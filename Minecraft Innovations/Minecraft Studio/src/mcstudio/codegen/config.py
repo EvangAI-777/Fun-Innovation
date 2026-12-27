@@ -157,6 +157,7 @@ def _generate_fabric_config(
         "com.google.gson.GsonBuilder",
         "com.google.gson.JsonObject",
         "com.google.gson.JsonParser",
+        "net.fabricmc.loader.api.FabricLoader",
     )
     w.line()
     w.open_block(f"public class {cls_name}Config")
@@ -170,7 +171,7 @@ def _generate_fabric_config(
             w.field("public static", _java_type(entry.value_type), names[section.name, entry.key], _java_default(entry))
 
     w.line()
-    w.field("private static final", "Path", "CONFIG_PATH", f'Path.of("config", "{mod_id}.json")')
+    w.field("private static final", "Path", "CONFIG_PATH", f'FabricLoader.getInstance().getConfigDir().resolve("{mod_id}.json")')
 
     w.line()
     w.comment("Reads the file, or writes one with the defaults if there is none yet")

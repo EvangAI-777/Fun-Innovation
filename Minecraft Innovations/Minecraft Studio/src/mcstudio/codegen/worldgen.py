@@ -1,13 +1,47 @@
-"""World generation Java code generation -- biome modifications and feature registration."""
+"""World generation: biome, feature and dimension JSON, and Fabric's biome modifications."""
 
 from __future__ import annotations
 
-from mcstudio.model.worldgen import Biome, PlacedFeature, FeatureType
+from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
+from mcstudio.model.project import ModProject
+from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
+
+# GenerationStep.Decoration, in the order a biome lists its features
+_STEPS = [
+    "RAW_GENERATION", "LAKES", "LOCAL_MODIFICATIONS", "UNDERGROUND_STRUCTURES", "SURFACE_STRUCTURES",
+    "STRONGHOLDS", "UNDERGROUND_ORES", "UNDERGROUND_DECORATION", "FLUID_SPRINGS", "VEGETAL_DECORATION",
+    "TOP_LAYER_MODIFICATION",
+]
+
+_FEATURE_STEPS = {
+    FeatureType.ORE: "UNDERGROUND_ORES",
+    FeatureType.TREE: "VEGETAL_DECORATION",
+    FeatureType.FLOWER: "VEGETAL_DECORATION",
+    FeatureType.VEGETATION_PATCH: "VEGETAL_DECORATION",
+    FeatureType.RANDOM_PATCH: "VEGETAL_DECORATION",
+    FeatureType.LAKE: "LAKES",
+    FeatureType.SPRING: "FLUID_SPRINGS",
+    FeatureType.GEODE: "LOCAL_MODIFICATIONS",
+    FeatureType.FOSSIL: "UNDERGROUND_STRUCTURES",
+    FeatureType.DISK: "UNDERGROUND_ORES",
+    FeatureType.ICEBERG: "LOCAL_MODIFICATIONS",
+}
+
+# Features that sit on the surface unless they are given a height range of their own
+_SURFACE_FEATURES = {
+    FeatureType.TREE, FeatureType.FLOWER, FeatureType.VEGETATION_PATCH, FeatureType.RANDOM_PATCH,
+    FeatureType.LAKE, FeatureType.DISK, FeatureType.ICEBERG,
+}
+
+_FLUIDS = {"minecraft:water", "minecraft:lava"}
 
 
-def generate_biome_json(biome: Biome, mod_id: str) -> dict:
-    """Generate a Minecraft biome JSON for data pack export."""
+def generate_biome_json(
+    biome: Biome, mod_id: str, version: McVersion = DEFAULT_VERSION, spawners: dict | None = None,
+) -> dict:
+    """Generate a Minecraft biome JSON. ``spawners`` maps a mob category to its spawn entries."""
+
     def hex_to_int(hex_str: str) -> int:
         return int(hex_str.lstrip("#"), 16)
 
@@ -23,109 +57,320 @@ def generate_biome_json(biome: Biome, mod_id: str) -> dict:
         effects["foliage_color"] = hex_to_int(biome.foliage_color)
 
     return {
+        "has_precipitation": biome.humidity > 0,
         "temperature": biome.temperature,
         "downfall": biome.humidity,
         "effects": effects,
-        "spawners": {},
+        "spawners": spawners or {},
         "spawn_costs": biome.spawn_costs,
-        "carvers": {"air": []},
+        "carvers": [] if version.at_least("1.21.2") else {},
         "features": [
-            [],  # raw_generation
-            [],  # lakes
-            [],  # local_modifications
-            [],  # underground_structures
-            [],  # surface_structures
-            [],  # strongholds
-            [f"{mod_id}:{f.feature_id}" for f in biome.features if f.feature_type == FeatureType.ORE],
-            [],  # underground_decoration
-            [f"{mod_id}:{f.feature_id}" for f in biome.features if f.feature_type in (FeatureType.FLOWER, FeatureType.RANDOM_PATCH, FeatureType.VEGETATION_PATCH)],
-            [f"{mod_id}:{f.feature_id}" for f in biome.features if f.feature_type == FeatureType.TREE],
-            [],  # top_layer_modification
+            [f"{mod_id}:{f.feature_id}" for f in biome.features if _feature_to_generation_step(f.feature_type) == step]
+            for step in _STEPS
         ],
     }
 
 
-def generate_configured_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
-    """Generate a configured_feature JSON."""
-    if feature.feature_type == FeatureType.ORE:
-        return {
-            "type": "minecraft:ore",
-            "config": {
-                "size": feature.size,
-                "discard_chance_on_air_exposure": 0.0,
-                "targets": [
+def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
+    """An overworld-like dimension made of the mod's biomes, laid out by their climate values.
+
+    A biome only generates where a dimension uses it. This is that place: ``/execute in <mod>:<mod>``.
+    """
+
+    def climate(value: float) -> float:
+        return max(-2.0, min(2.0, value))
+
+    return {
+        "type": "minecraft:overworld",
+        "generator": {
+            "type": "minecraft:noise",
+            "settings": "minecraft:overworld",
+            "biome_source": {
+                "type": "minecraft:multi_noise",
+                "biomes": [
                     {
-                        "target": {"predicate_type": "minecraft:tag_match", "tag": "minecraft:stone_ore_replaceables"},
-                        "state": {"Name": feature.block},
+                        "biome": f"{mod_id}:{b.biome_id}",
+                        "parameters": {
+                            "temperature": climate(b.temperature),
+                            "humidity": climate(b.humidity),
+                            "continentalness": climate(b.continentalness),
+                            "erosion": climate(b.erosion),
+                            "depth": climate(b.depth),
+                            "weirdness": climate(b.weirdness),
+                            "offset": 0.0,
+                        },
                     }
+                    for b in biomes
                 ],
             },
-        }
-    if feature.feature_type == FeatureType.RANDOM_PATCH:
-        return {
-            "type": "minecraft:random_patch",
-            "config": {
-                "tries": feature.size,
-                "xz_spread": 7,
-                "y_spread": 3,
-                "feature": {
-                    "feature": {
-                        "type": "minecraft:simple_block",
-                        "config": {"to_place": {"type": "minecraft:simple_state_provider", "state": {"Name": feature.block}}},
-                    },
-                    "placement": [],
-                },
-            },
-        }
-    # Generic fallback
-    return {
-        "type": f"minecraft:{feature.feature_type.value}",
-        "config": {"size": feature.size, "block": feature.block},
+        },
     }
+
+
+def _provider(block: str, **properties: str) -> dict:
+    state: dict = {"Name": block}
+    if properties:
+        state["Properties"] = properties
+    return {"type": "minecraft:simple_state_provider", "state": state}
+
+
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(high, value))
+
+
+def _patch_config(feature: PlacedFeature) -> dict:
+    return {
+        "tries": max(1, feature.size),
+        "xz_spread": 7,
+        "y_spread": 3,
+        "feature": {
+            "feature": {"type": "minecraft:simple_block", "config": {"to_place": _provider(feature.block)}},
+            "placement": [{
+                "type": "minecraft:block_predicate_filter",
+                "predicate": {"type": "minecraft:matching_blocks", "blocks": "minecraft:air"},
+            }],
+        },
+    }
+
+
+def _ore_config(feature: PlacedFeature) -> dict:
+    return {
+        "size": _clamp(feature.size, 0, 64),
+        "discard_chance_on_air_exposure": 0.0,
+        "targets": [
+            {
+                "target": {"predicate_type": "minecraft:tag_match", "tag": f"minecraft:{tag}"},
+                "state": {"Name": feature.block},
+            }
+            for tag in ("stone_ore_replaceables", "deepslate_ore_replaceables")
+        ],
+    }
+
+
+def _tree_config(feature: PlacedFeature) -> dict:
+    """``block`` is the trunk. A log gets its own leaves, any other block gets oak leaves."""
+    leaves = "minecraft:oak_leaves"
+    if feature.block.startswith("minecraft:") and feature.block.endswith("_log"):
+        leaves = feature.block.removesuffix("_log") + "_leaves"
+    return {
+        "trunk_provider": _provider(feature.block),
+        "trunk_placer": {
+            "type": "minecraft:straight_trunk_placer",
+            "base_height": _clamp(feature.size, 4, 32), "height_rand_a": 2, "height_rand_b": 0,
+        },
+        "foliage_provider": _provider(leaves),
+        "foliage_placer": {"type": "minecraft:blob_foliage_placer", "radius": 2, "offset": 0, "height": 3},
+        "dirt_provider": _provider("minecraft:dirt"),
+        "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 1, "lower_size": 0, "upper_size": 1},
+        "decorators": [],
+        "ignore_vines": True,
+        "force_dirt": False,
+    }
+
+
+def _vegetation_patch_config(feature: PlacedFeature) -> dict:
+    return {
+        "surface": "floor",
+        "depth": 1,
+        "vertical_range": 5,
+        "extra_bottom_block_chance": 0.0,
+        "extra_edge_column_chance": 0.3,
+        "vegetation_chance": 0.0,
+        "xz_radius": _clamp(feature.size, 1, 16),
+        "replaceable": "#minecraft:moss_replaceable",
+        "ground_state": _provider(feature.block),
+        "vegetation_feature": {"feature": {"type": "minecraft:no_op", "config": {}}, "placement": []},
+    }
+
+
+def _lake_config(feature: PlacedFeature) -> dict:
+    """``block`` is the fluid if it is one, otherwise the rim of a water lake."""
+    fluid = feature.block if feature.block in _FLUIDS else "minecraft:water"
+    barrier = "minecraft:stone" if feature.block in _FLUIDS else feature.block
+    return {"fluid": _provider(fluid), "barrier": _provider(barrier)}
+
+
+def _spring_config(feature: PlacedFeature) -> dict:
+    """``block`` is the fluid if it is one, otherwise the rock a water spring comes out of."""
+    is_fluid = feature.block in _FLUIDS
+    return {
+        "state": {"Name": feature.block if is_fluid else "minecraft:water", "Properties": {"falling": "true"}},
+        "requires_block_below": True,
+        "rock_count": 4,
+        "hole_count": 1,
+        "valid_blocks": [
+            "minecraft:stone", "minecraft:granite", "minecraft:diorite", "minecraft:andesite",
+            "minecraft:deepslate", "minecraft:tuff", "minecraft:calcite", "minecraft:dirt",
+        ] + ([] if is_fluid else [feature.block]),
+    }
+
+
+def _geode_config(feature: PlacedFeature) -> dict:
+    """``block`` is the inner layer. Only an amethyst geode grows amethyst buds."""
+    amethyst = feature.block == "minecraft:amethyst_block"
+    wall = _clamp(feature.size // 2 + 1, 2, 20)
+    return {
+        "blocks": {
+            "filling_provider": _provider("minecraft:air"),
+            "inner_layer_provider": _provider(feature.block),
+            "alternate_inner_layer_provider": _provider("minecraft:budding_amethyst" if amethyst else feature.block),
+            "middle_layer_provider": _provider("minecraft:calcite"),
+            "outer_layer_provider": _provider("minecraft:smooth_basalt"),
+            "inner_placements": [
+                {"Name": f"minecraft:{bud}", "Properties": {"facing": "up", "waterlogged": "false"}}
+                for bud in ("small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "amethyst_cluster")
+            ],
+            "cannot_replace": "#minecraft:features_cannot_replace",
+            "invalid_blocks": "#minecraft:geode_invalid_blocks",
+        },
+        "layers": {"filling": 1.7, "inner_layer": 2.2, "middle_layer": 3.2, "outer_layer": 4.2},
+        "crack": {"generate_crack_chance": 0.95, "base_crack_size": 2.0, "crack_point_offset": 2},
+        "use_potential_placements_chance": 0.35 if amethyst else 0.0,
+        "use_alternate_layer0_chance": 0.083,
+        "placements_require_layer0_alternate": True,
+        "outer_wall_distance": {"type": "minecraft:uniform", "min_inclusive": wall - 1, "max_inclusive": wall},
+        "distribution_points": {"type": "minecraft:uniform", "min_inclusive": 3, "max_inclusive": 4},
+        "point_offset": {"type": "minecraft:uniform", "min_inclusive": 1, "max_inclusive": 2},
+        "min_gen_offset": -16,
+        "max_gen_offset": 16,
+        "noise_multiplier": 0.05,
+        "invalid_blocks_threshold": 1,
+    }
+
+
+def _fossil_config(feature: PlacedFeature) -> dict:
+    """Vanilla bones, with ``block`` in place of the coal ore that is scattered through them."""
+    shapes = [f"minecraft:fossil/{part}_{n}" for part in ("spine", "skull") for n in range(1, 5)]
+    return {
+        "fossil_structures": shapes,
+        "overlay_structures": [f"{s}_coal" for s in shapes],
+        "fossil_processors": "minecraft:fossil_rot",
+        "overlay_processors": {"processors": [
+            {"processor_type": "minecraft:block_rot", "integrity": 0.1},
+            {"processor_type": "minecraft:rule", "rules": [{
+                "input_predicate": {"predicate_type": "minecraft:block_match", "block": "minecraft:coal_ore"},
+                "location_predicate": {"predicate_type": "minecraft:always_true"},
+                "output_state": {"Name": feature.block},
+            }]},
+        ]},
+        "max_empty_corners_allowed": 4,
+    }
+
+
+def _disk_config(feature: PlacedFeature) -> dict:
+    return {
+        "state_provider": {"fallback": _provider(feature.block), "rules": []},
+        "target": {"type": "minecraft:matching_blocks", "blocks": ["minecraft:dirt", "minecraft:grass_block", "minecraft:sand"]},
+        "radius": _clamp(feature.size, 0, 8),
+        "half_height": 1,
+    }
+
+
+_CONFIGURED = {
+    FeatureType.ORE: ("ore", _ore_config),
+    FeatureType.TREE: ("tree", _tree_config),
+    FeatureType.FLOWER: ("flower", _patch_config),
+    FeatureType.RANDOM_PATCH: ("random_patch", _patch_config),
+    FeatureType.VEGETATION_PATCH: ("vegetation_patch", _vegetation_patch_config),
+    FeatureType.LAKE: ("lake", _lake_config),
+    FeatureType.SPRING: ("spring_feature", _spring_config),
+    FeatureType.GEODE: ("geode", _geode_config),
+    FeatureType.FOSSIL: ("fossil", _fossil_config),
+    FeatureType.DISK: ("disk", _disk_config),
+    FeatureType.ICEBERG: ("iceberg", lambda feature: {"state": {"Name": feature.block}}),
+}
+
+
+def generate_configured_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
+    """Generate a configured_feature JSON."""
+    name, config = _CONFIGURED[feature.feature_type]
+    return {"type": f"minecraft:{name}", "config": config(feature)}
 
 
 def generate_placed_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
     """Generate a placed_feature JSON."""
-    placement_modifiers = [
-        {"type": "minecraft:count", "count": feature.placement.count},
-        {"type": "minecraft:in_square"},
-        {
-            "type": "minecraft:height_range",
-            "height": {
-                "type": f"minecraft:{feature.placement.height_range_type.value}",
-                "min_inclusive": {"absolute": feature.placement.height_min},
-                "max_inclusive": {"absolute": feature.placement.height_max},
-            },
-        },
-        {"type": "minecraft:biome"},
-    ]
-    if feature.placement.rarity is not None:
-        placement_modifiers.insert(0, {"type": "minecraft:rarity_filter", "chance": feature.placement.rarity})
+    placement = feature.placement
+    modifiers: list[dict] = []
+    if placement.rarity is not None:
+        modifiers.append({"type": "minecraft:rarity_filter", "chance": placement.rarity})
+    modifiers += [{"type": "minecraft:count", "count": placement.count}, {"type": "minecraft:in_square"}]
 
-    return {
-        "feature": f"{mod_id}:{feature.feature_id}",
-        "placement": placement_modifiers,
-    }
+    default = PlacementConfig()
+    default_height = (placement.height_min, placement.height_max) == (default.height_min, default.height_max)
+    if feature.feature_type in _SURFACE_FEATURES and default_height:
+        modifiers.append({"type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE_WG"})
+    else:
+        height: dict = {
+            "type": "minecraft:uniform",
+            "min_inclusive": {"absolute": placement.height_min},
+            "max_inclusive": {"absolute": placement.height_max},
+        }
+        if placement.height_range_type != HeightRangeType.UNIFORM:
+            # A triangle is a trapezoid without its flat top
+            flat_top = placement.height_range_type == HeightRangeType.TRAPEZOID
+            height["type"] = "minecraft:trapezoid"
+            height["plateau"] = (placement.height_max - placement.height_min) // 2 if flat_top else 0
+        modifiers.append({"type": "minecraft:height_range", "height": height})
+
+    if feature.feature_type == FeatureType.TREE:
+        modifiers.append({
+            "type": "minecraft:block_predicate_filter",
+            "predicate": {"type": "minecraft:would_survive", "state": {"Name": "minecraft:oak_sapling"}},
+        })
+    modifiers.append({"type": "minecraft:biome"})
+    return {"feature": f"{mod_id}:{feature.feature_id}", "placement": modifiers}
 
 
-def generate_fabric_biome_modifications(biome: Biome, package: str, mod_class: str) -> str:
-    """Generate Fabric BiomeModifications API calls for adding features to biomes."""
+def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str, dict]:
+    """Every worldgen JSON of a project, keyed by its path under ``data/<mod_id>/``."""
+    files: dict[str, dict] = {}
+    if not project.biomes:
+        return files
+    for biome in project.biomes:
+        spawners: dict[str, list] = {}
+        for entity in project.entities:
+            rules = entity.spawn_rules
+            if rules and f"{project.mod_id}:{biome.biome_id}" in rules.biomes:
+                spawners.setdefault(rules.category.value, []).append({
+                    "type": f"{project.mod_id}:{entity.entity_id}", "weight": rules.weight,
+                    "minCount": rules.min_group, "maxCount": rules.max_group,
+                })
+        files[f"worldgen/biome/{biome.biome_id}.json"] = generate_biome_json(biome, project.mod_id, version, spawners)
+    for feature in unique_features(project.biomes):
+        files[f"worldgen/configured_feature/{feature.feature_id}.json"] = generate_configured_feature_json(feature, project.mod_id)
+        files[f"worldgen/placed_feature/{feature.feature_id}.json"] = generate_placed_feature_json(feature, project.mod_id)
+    files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id)
+    return files
+
+
+def unique_features(biomes: list[Biome]) -> list[PlacedFeature]:
+    """Each feature once, even when several biomes share it."""
+    return list({f.feature_id: f for b in biomes for f in b.features}.values())
+
+
+def generate_fabric_biome_modifications(
+    biome: Biome, package: str, mod_class: str, version: McVersion = DEFAULT_VERSION,
+    features: list[PlacedFeature] | None = None,
+) -> str:
+    """Generate Fabric BiomeModifications API calls that also add a biome's features to the Overworld."""
     w = JavaWriter()
     w.set_package(package)
     w.add_import(
         "net.fabricmc.fabric.api.biome.v1.BiomeModifications",
         "net.fabricmc.fabric.api.biome.v1.BiomeSelectors",
-        "net.minecraft.resources.ResourceLocation",
         "net.minecraft.core.registries.Registries",
         "net.minecraft.resources.ResourceKey",
+        "net.minecraft.resources.ResourceLocation",
         "net.minecraft.world.level.levelgen.GenerationStep",
     )
+
     w.line()
     w.open_block(f"public class {to_pascal_case(biome.biome_id)}BiomeFeatures")
     w.open_block("public static void register()")
-    for feature in biome.features:
+    for feature in biome.features if features is None else features:
         step = _feature_to_generation_step(feature.feature_type)
-        w.line(f'BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.{step}, ResourceKey.create(Registries.PLACED_FEATURE, ResourceLocation.fromNamespaceAndPath({mod_class}.MOD_ID, "{feature.feature_id}")));')
+        key = version.key_expr("PLACED_FEATURE", f"{mod_class}.MOD_ID", feature.feature_id)
+        w.line(f"BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.{step}, {key});")
     w.close_block()
     w.close_block()
     return w.build()
@@ -133,17 +378,4 @@ def generate_fabric_biome_modifications(biome: Biome, package: str, mod_class: s
 
 def _feature_to_generation_step(feature_type: FeatureType) -> str:
     """Map feature type to GenerationStep.Decoration constant."""
-    mapping = {
-        FeatureType.ORE: "UNDERGROUND_ORES",
-        FeatureType.TREE: "VEGETAL_DECORATION",
-        FeatureType.FLOWER: "VEGETAL_DECORATION",
-        FeatureType.VEGETATION_PATCH: "VEGETAL_DECORATION",
-        FeatureType.RANDOM_PATCH: "VEGETAL_DECORATION",
-        FeatureType.LAKE: "LAKES",
-        FeatureType.SPRING: "VEGETAL_DECORATION",
-        FeatureType.GEODE: "LOCAL_MODIFICATIONS",
-        FeatureType.FOSSIL: "UNDERGROUND_STRUCTURES",
-        FeatureType.DISK: "UNDERGROUND_ORES",
-        FeatureType.ICEBERG: "SURFACE_STRUCTURES",
-    }
-    return mapping.get(feature_type, "UNDERGROUND_ORES")
+    return _FEATURE_STEPS[feature_type]

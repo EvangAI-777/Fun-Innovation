@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from io import StringIO
 
 
@@ -79,7 +80,7 @@ def to_java_string(value: str) -> str:
 
 def to_pascal_case(snake: str) -> str:
     """Convert snake_case to PascalCase."""
-    return "".join(word.capitalize() for word in snake.split("_"))
+    return "".join(word.capitalize() for word in re.split(r"[\W_]+", snake))
 
 
 def to_camel_case(snake: str) -> str:

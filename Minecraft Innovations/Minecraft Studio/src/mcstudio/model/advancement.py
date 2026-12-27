@@ -5,6 +5,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mcstudio.codegen.compat import McVersion
 
 
 class AdvancementFrame(Enum):
@@ -17,7 +21,7 @@ class AdvancementFrame(Enum):
 # Common trigger type constants
 INVENTORY_CHANGED = "minecraft:inventory_changed"
 PLACED_BLOCK = "minecraft:placed_block"
-KILLED_ENTITY = "minecraft:killed_entity"
+KILLED_ENTITY = "minecraft:player_killed_entity"
 ENTER_BIOME = "minecraft:location"
 IMPOSSIBLE = "minecraft:impossible"
 TICK = "minecraft:tick"
@@ -125,15 +129,15 @@ class Advancement:
             requirements=data.get("requirements"),
         )
 
-    def to_json(self, mod_id: str) -> dict:
-        """Convert to Minecraft advancement JSON format."""
+    def to_json(self, mod_id: str, version: McVersion | None = None) -> dict:
+        """Convert to Minecraft advancement JSON, in the newest format unless given a version."""
         result: dict = {}
 
         if self.parent:
             result["parent"] = self.parent if ":" in self.parent else f"{mod_id}:{self.parent}"
 
         result["display"] = {
-            "icon": {"id": self.display.icon},
+            "icon": version.item(self.display.icon) if version else {"id": self.display.icon},
             "title": {"translate": f"advancement.{mod_id}.{self.advancement_id}.title"},
             "description": {"translate": f"advancement.{mod_id}.{self.advancement_id}.description"},
             "frame": self.display.frame.value,
@@ -142,13 +146,18 @@ class Advancement:
             "hidden": self.display.hidden,
         }
 
+        if not self.parent:
+            # The tab's backdrop, which only a root advancement has
+            result["display"]["background"] = "minecraft:textures/gui/advancements/backgrounds/stone.png"
+
         criteria_json = {}
         for criterion in self.criteria:
             entry: dict = {"trigger": criterion.trigger}
             if criterion.conditions:
                 entry["conditions"] = criterion.conditions
             criteria_json[criterion.name] = entry
-        result["criteria"] = criteria_json
+        # Minecraft rejects an advancement without criteria. This one can only be granted by command
+        result["criteria"] = criteria_json or {"granted": {"trigger": IMPOSSIBLE}}
 
         if self.requirements is not None:
             result["requirements"] = self.requirements

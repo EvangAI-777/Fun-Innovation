@@ -260,8 +260,8 @@ class TestForgeExport:
         p = _make_project()
         with tempfile.TemporaryDirectory() as td:
             root = ForgeExporter().export(p, Path(td))
-            # Forge uses "recipes" directory (plural)
-            recipe_path = root / "src" / "main" / "resources" / "data" / "testmod" / "recipes" / "magic_ore_from_gems.json"
+            # Forge uses "recipe" directory (plural)
+            recipe_path = root / "src" / "main" / "resources" / "data" / "testmod" / "recipe" / "magic_ore_from_gems.json"
             assert recipe_path.exists()
 
 
@@ -333,7 +333,7 @@ class TestDataPackExport:
         with tempfile.TemporaryDirectory() as td:
             root = DataPackExporter().export(p, Path(td))
             data = json.loads((root / "pack.mcmeta").read_text())
-            assert data["pack"]["pack_format"] == 26
+            assert data["pack"]["pack_format"] == 61
 
     def test_recipes(self):
         p = _make_project()
@@ -492,7 +492,7 @@ class TestEntityExport:
             content = entities_java.read_text()
             assert "DeferredRegister" in content
             assert "SHADOW_BEAST" in content
-            assert "ForgeSpawnEggItem" in content
+            assert "SpawnEggItem" in content
             assert "EntityAttributeCreationEvent" in content
             assert "fireImmune()" in content
 
@@ -674,13 +674,13 @@ class TestTagExport:
         with tempfile.TemporaryDirectory() as td:
             root = FabricExporter().export(p, Path(td))
             data = root / "src" / "main" / "resources" / "data"
-            pickaxe_tag = data / "minecraft" / "tags" / "blocks" / "mineable" / "pickaxe.json"
+            pickaxe_tag = data / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json"
             assert pickaxe_tag.exists()
             tag_data = json.loads(pickaxe_tag.read_text())
             assert "tagmod:ruby_ore" in tag_data["values"]
             assert tag_data["replace"] is False
 
-            iron_tag = data / "minecraft" / "tags" / "blocks" / "needs_iron_tool.json"
+            iron_tag = data / "minecraft" / "tags" / "block" / "needs_iron_tool.json"
             assert iron_tag.exists()
 
     def test_item_tags(self):
@@ -689,7 +689,7 @@ class TestTagExport:
         with tempfile.TemporaryDirectory() as td:
             root = FabricExporter().export(p, Path(td))
             data = root / "src" / "main" / "resources" / "data"
-            tag_path = data / "minecraft" / "tags" / "items" / "beacon_payment_items.json"
+            tag_path = data / "minecraft" / "tags" / "item" / "beacon_payment_items.json"
             assert tag_path.exists()
             tag_data = json.loads(tag_path.read_text())
             assert "tagmod:ruby" in tag_data["values"]
@@ -699,7 +699,7 @@ class TestTagExport:
         p.add_block(Block(block_id="test_block", tags=["mineable/axe"]))
         with tempfile.TemporaryDirectory() as td:
             root = DataPackExporter().export(p, Path(td))
-            tag_path = root / "data" / "minecraft" / "tags" / "blocks" / "mineable" / "axe.json"
+            tag_path = root / "data" / "minecraft" / "tags" / "block" / "mineable" / "axe.json"
             assert tag_path.exists()
 
     def test_no_tags_no_files(self):
@@ -788,7 +788,7 @@ class TestQuiltExport:
             data = json.loads(mod_json.read_text())
             assert data["schema_version"] == 1
             assert data["quilt_loader"]["id"] == "testmod"
-            assert "init" in data["quilt_loader"]["entrypoints"]
+            assert "main" in data["quilt_loader"]["entrypoints"]
 
     def test_mod_class_uses_mod_container(self):
         p = _make_project()
@@ -841,7 +841,7 @@ class TestResourcePackExport:
         with tempfile.TemporaryDirectory() as td:
             root = export_project(p, "resourcepack", td)
             meta = json.loads((root / "pack.mcmeta").read_text())
-            assert meta["pack"]["pack_format"] == 34
+            assert meta["pack"]["pack_format"] == 46
 
     def test_blockstate_models(self):
         p = _make_project()
