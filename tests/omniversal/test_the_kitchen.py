@@ -133,6 +133,10 @@ class TestBody:
     def test_feet_are_kept_apart(self, lights_on):
         assert "footHome(f, rawT, lead); apart(f);" in lights_on
 
+    def test_hips_wait_for_the_feet_when_turning(self, lights_on):
+        assert "turnBody(wrap(me.yaw - me.byaw)" in lights_on
+        assert not re.search(r"me\.byaw \+= wrap\(", lights_on)
+
     def test_thigh_and_shin_both_push_the_apron(self, lights_on):
         assert "frontOf(L.hl, L.kl," in lights_on
         assert "frontOf(L.kl, L.al," in lights_on

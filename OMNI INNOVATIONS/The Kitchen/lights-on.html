@@ -699,7 +699,7 @@ window.addEventListener('resize', resize); resize();
 /* ---------- the body: built like anyone's would be, standing in the level's own geometry ---------- */
 const EYE = 1.66, HIP = .93, ANK = .085, THIGH = .44, SHIN = .42, LEG = .855, R = .22;
 const V = () => new THREE.Vector3();
-const me = { x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, dip: 0, drop: 0, stairs: 0, side: 0, next: -1, going: false, fall: 0, fallT: 0, down: false };
+const me = { x: 0, z: ZE - .62, y: TOP, yaw: 0, byaw: 0, pitch: -.12, vx: 0, vz: 0, bob: 0, bobAmt: 0, half: 0, sink: 0, dip: 0, drop: 0, stairs: 0, side: 0, next: -1, going: false, held: false, fall: 0, fallT: 0, down: false };
 const input = { f: 0, s: 0, keys: {} };
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), tO = V();
 let groundHit = null;
@@ -719,6 +719,18 @@ function collide() {                               // the torso, hips and shins 
 const stride = () => .614 - Math.max(.334 * me.stairs, .3 * me.side);   // on the stairs, one step is one tread
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// the hips turn over the feet, and only as far as planted feet let them: past that, a foot has to step first
+function between(yaw) {                            // how far apart the feet are, side to side, for hips facing this way
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), at = f => f.swing && !f.fresh ? [f.p, f.to] : [f.p]; let g = 9;
+  for (const a of at(feet[0])) for (const b of at(feet[1])) g = Math.min(g, (b.x - a.x) * rx + (b.z - a.z) * rz);
+  return g;
+}
+function turnBody(turn) {
+  me.held = false;
+  for (let k = 0; k < 4; k++, turn /= 2) if (between(me.byaw + turn) >= Math.min(.1, between(me.byaw))) { me.byaw += turn; me.held = k > 0; return; }
+  me.held = true;
+}
+
 function move(dt) {
   let f = input.f, s = input.s;
   const k = input.keys;
@@ -729,14 +741,18 @@ function move(dt) {
   me.stairs += ((slope > .1 ? 1 : 0) - me.stairs) * (1 - Math.exp(-dt * 8));
   // sideways is a sidestep: shorter and slower, one foot out and the other closing up to it
   me.side += ((l > .1 ? Math.abs(s) / Math.hypot(f, s) : 0) - me.side) * (1 - Math.exp(-dt * 10));
-  const sp = (1.45 - .8 * me.stairs) * (1 - .4 * me.side), sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  let sp = (1.45 - .8 * me.stairs) * (1 - .4 * me.side) * (1 - .5 * Math.min(1, Math.abs(wrap(me.yaw - me.byaw))));
+  // nobody outruns their own legs: wait for a foot that is still far from its hip
+  let far = 0; for (const q of feet) if (!q.swing) far = Math.max(far, flat(q, q.p));
+  sp *= 1 - THREE.MathUtils.clamp((far - .62) / .2, 0, 1);
   const tx = (-sy * f + cy * s) * sp, tz = (-cy * f - sy * s) * sp;
   const a = 1 - Math.exp(-dt * 9); me.vx += (tx - me.vx) * a; me.vz += (tz - me.vz) * a;
   const ox = me.x, oz = me.z;
   me.x += me.vx * dt; me.z += me.vz * dt; collide();
   me.x = THREE.MathUtils.clamp(me.x, -HALF + .1, HALF - .1); me.z = THREE.MathUtils.clamp(me.z, Z1 + .2, ZE - .2);
   if (dt > 0) { const rvx = (me.x - ox) / dt, rvz = (me.z - oz) / dt; if (Math.hypot(rvx, rvz) < Math.hypot(me.vx, me.vz) - .05) { me.vx = rvx; me.vz = rvz; } }
-  me.byaw += wrap(me.yaw - me.byaw) * (1 - Math.exp(-dt * 7));
+  turnBody(wrap(me.yaw - me.byaw) * (1 - Math.exp(-dt * 7)));
   const v = Math.hypot(me.vx, me.vz), stepLen = stride();
   me.bob += v * dt * Math.PI / stepLen;
   me.bobAmt += ((v > .15 ? Math.min(1, v / 1.2) : 0) - me.bobAmt) * (1 - Math.exp(-dt * 8));
@@ -785,6 +801,9 @@ function gait(dt) {
     for (const f of feet) { footHome(f, rawT, ZERO); const d = Math.hypot(rawT.x - f.p.x, rawT.z - f.p.z) + (walking ? 0 : Math.abs(wrap(me.byaw - f.yaw)) * .25); if (d > wd) { wd = d; worst = f; } }
     // a leg about to run out of reach steps now, rather than letting its shoe drag
     let far = LEG + .1; for (const f of feet) { const d = span(f, f.p); if (d > far) { far = d; worst = f; } }
+    if (me.held && !worst) {                       // the feet are what is stopping the turn: move the one furthest out of place
+      wd = -1; for (const f of feet) { footHome(f, rawT, ZERO); const d = Math.hypot(rawT.x - f.p.x, rawT.z - f.p.z); if (d > wd) { wd = d; worst = f; } }
+    }
     if (worst) startStep(worst);
   }
   for (const f of feet) if (f.swing) {
@@ -914,8 +933,8 @@ function contact() { const o = reach.obj; if (!o) return; if (o.userData.touch) 
 
 function frontOf(a, b, ra, rb, x, y) {             // the foremost z of a rounded limb from a to b, seen at x, y
   let z = 9;
-  for (let k = 0; k <= 12; k++) {
-    const u = k / 12, r = ra + (rb - ra) * u, dx = x - a.x - (b.x - a.x) * u, dy = y - a.y - (b.y - a.y) * u, h = r * r - dx * dx - dy * dy;
+  for (let k = 0; k <= 24; k++) {
+    const u = k / 24, r = ra + (rb - ra) * u, dx = x - a.x - (b.x - a.x) * u, dy = y - a.y - (b.y - a.y) * u, h = r * r - dx * dx - dy * dy;
     if (h > 0) z = Math.min(z, a.z + (b.z - a.z) * u - Math.sqrt(h));
   }
   return z;
@@ -951,6 +970,13 @@ function embody(dt) {
       z = Math.max(-.62, Math.min(z, hang + .008)); hang = z;   // below whatever pushes it out, the cloth hangs straight down
     }
     ap.setZ(n, z);
+  }
+  // cloth folds only so steeply: what a leg pushes out pulls the cloth around it along
+  const drape = (n, m, d) => { const z = ap.getZ(m) + d; if (z < ap.getZ(n)) ap.setZ(n, z); };
+  for (let j = AV - 2; j >= 0; j--) for (let i = 0; i < AU; i++) drape(j * AU + i, (j + 1) * AU + i, .045);
+  for (let j = 0; j < AV; j++) {
+    for (let i = 1; i < AU; i++) drape(j * AU + i, j * AU + i - 1, .022);
+    for (let i = AU - 2; i >= 0; i--) drape(j * AU + i, j * AU + i + 1, .022);
   }
   ap.needsUpdate = true; apronGeo.computeVertexNormals();
 
