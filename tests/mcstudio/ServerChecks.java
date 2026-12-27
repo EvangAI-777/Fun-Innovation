@@ -305,6 +305,7 @@ public class ServerChecks {
             throw new RuntimeException(error);
         }
         List<String> real = new ArrayList<>(), expected = new ArrayList<>();
+        List<String> notPath = new ArrayList<>();
         int blocks = 0, wrong = 0, chests = 0, paths = 0, onLand = 0;
         for (String line : lines) {
             String[] w = line.split(" ", 5);
@@ -324,13 +325,23 @@ public class ServerChecks {
                         + " " + box.minX() + " " + box.minY() + " " + box.minZ() + " " + box.maxX() + " " + box.maxY() + " " + box.maxZ());
                 }
                 if (w[1].equals("0") && w[2].equals("0")) {
-                    start.placeInChunk(own, own.structureManager(), generator, net.minecraft.util.RandomSource.create(5), start.getBoundingBox(), chunk);
+                    // A chunk's trees and ponds can reach into the next one, so let all of them finish first
+                    BoundingBox all = start.getBoundingBox();
+                    for (int x = (all.minX() >> 4) - 2; x <= (all.maxX() >> 4) + 2; x++) {
+                        for (int z = (all.minZ() >> 4) - 2; z <= (all.maxZ() >> 4) + 2; z++) own.getChunk(x, z);
+                    }
+                    // As when a world is made, blocks may go at any height. A path can lie far above or below the rest
+                    BoundingBox open = new BoundingBox(all.minX(), -64, all.minZ(), all.maxX(), 319, all.maxZ());
+                    start.placeInChunk(own, own.structureManager(), generator, net.minecraft.util.RandomSource.create(5), open, chunk);
                 }
             } else if (w[0].equals("path")) {
                 int x = Integer.parseInt(w[1]), z = Integer.parseInt(w[2]);
                 own.getChunk(x >> 4, z >> 4);
                 paths++;
-                if (own.getBlockState(new BlockPos(x, own.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z)).is(Blocks.DIRT_PATH)) onLand++;
+                int top = own.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                BlockState surface = own.getBlockState(new BlockPos(x, top, z));
+                if (surface.is(Blocks.DIRT_PATH)) onLand++;
+                else notPath.add(x + " " + top + " " + z + " " + surface);
             } else if (w[0].equals("piece")) {
                 expected.add(line);
             } else {
@@ -349,7 +360,7 @@ public class ServerChecks {
         }
         check(real.equals(expected), "structure pieces, got\n" + String.join("\n", real) + "\nfor\n" + String.join("\n", expected));
         check(wrong == 0 && blocks > 500, wrong + " of " + blocks + " structure blocks wrong");
-        check(paths > 0 && onLand > paths * 0.8, "paths on the land, " + onLand + " of " + paths);
+        check(paths > 0 && onLand > paths * 0.8, "paths on the land, " + onLand + " of " + paths + ", and " + notPath);
         check(chests > 0, "loot in a structure's chest");
         // A test server builds no structures by itself, but its world still knows which ones fit its biomes
         check(!own.getChunkSource().getGeneratorState().getPlacementsForStructure(registry.wrapAsHolder(tower)).isEmpty(), "a place for a structure");
