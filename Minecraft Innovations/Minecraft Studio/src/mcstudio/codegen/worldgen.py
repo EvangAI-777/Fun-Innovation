@@ -118,7 +118,7 @@ def _clamp(value: int, low: int, high: int) -> int:
     return max(low, min(high, value))
 
 
-def _patch_config(feature: PlacedFeature) -> dict:
+def _patch_config(feature: PlacedFeature, version: McVersion) -> dict:
     return {
         "tries": max(1, feature.size),
         "xz_spread": 7,
@@ -133,7 +133,7 @@ def _patch_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _ore_config(feature: PlacedFeature) -> dict:
+def _ore_config(feature: PlacedFeature, version: McVersion) -> dict:
     return {
         "size": _clamp(feature.size, 0, 64),
         "discard_chance_on_air_exposure": 0.0,
@@ -147,7 +147,7 @@ def _ore_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _tree_config(feature: PlacedFeature) -> dict:
+def _tree_config(feature: PlacedFeature, version: McVersion) -> dict:
     """``block`` is the trunk. A log gets its own leaves, any other block gets oak leaves."""
     leaves = "minecraft:oak_leaves"
     if feature.block.startswith("minecraft:") and feature.block.endswith("_log"):
@@ -168,7 +168,7 @@ def _tree_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _vegetation_patch_config(feature: PlacedFeature) -> dict:
+def _vegetation_patch_config(feature: PlacedFeature, version: McVersion) -> dict:
     return {
         "surface": "floor",
         "depth": 1,
@@ -183,14 +183,14 @@ def _vegetation_patch_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _lake_config(feature: PlacedFeature) -> dict:
+def _lake_config(feature: PlacedFeature, version: McVersion) -> dict:
     """``block`` is the fluid if it is one, otherwise the rim of a water lake."""
     fluid = feature.block if feature.block in _FLUIDS else "minecraft:water"
     barrier = "minecraft:stone" if feature.block in _FLUIDS else feature.block
     return {"fluid": _provider(fluid), "barrier": _provider(barrier)}
 
 
-def _spring_config(feature: PlacedFeature) -> dict:
+def _spring_config(feature: PlacedFeature, version: McVersion) -> dict:
     """``block`` is the fluid if it is one, otherwise the rock a water spring comes out of."""
     is_fluid = feature.block in _FLUIDS
     return {
@@ -205,7 +205,7 @@ def _spring_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _geode_config(feature: PlacedFeature) -> dict:
+def _geode_config(feature: PlacedFeature, version: McVersion) -> dict:
     """``block`` is the inner layer. Only an amethyst geode grows amethyst buds."""
     amethyst = feature.block == "minecraft:amethyst_block"
     wall = _clamp(feature.size // 2 + 1, 2, 20)
@@ -228,9 +228,9 @@ def _geode_config(feature: PlacedFeature) -> dict:
         "use_potential_placements_chance": 0.35 if amethyst else 0.0,
         "use_alternate_layer0_chance": 0.083,
         "placements_require_layer0_alternate": True,
-        "outer_wall_distance": {"type": "minecraft:uniform", "min_inclusive": wall - 1, "max_inclusive": wall},
-        "distribution_points": {"type": "minecraft:uniform", "min_inclusive": 3, "max_inclusive": 4},
-        "point_offset": {"type": "minecraft:uniform", "min_inclusive": 1, "max_inclusive": 2},
+        "outer_wall_distance": version.uniform_int(wall - 1, wall),
+        "distribution_points": version.uniform_int(3, 4),
+        "point_offset": version.uniform_int(1, 2),
         "min_gen_offset": -16,
         "max_gen_offset": 16,
         "noise_multiplier": 0.05,
@@ -238,7 +238,7 @@ def _geode_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _fossil_config(feature: PlacedFeature) -> dict:
+def _fossil_config(feature: PlacedFeature, version: McVersion) -> dict:
     """Vanilla bones, with ``block`` in place of the coal ore that is scattered through them."""
     shapes = [f"minecraft:fossil/{part}_{n}" for part in ("spine", "skull") for n in range(1, 5)]
     return {
@@ -257,7 +257,7 @@ def _fossil_config(feature: PlacedFeature) -> dict:
     }
 
 
-def _disk_config(feature: PlacedFeature) -> dict:
+def _disk_config(feature: PlacedFeature, version: McVersion) -> dict:
     return {
         "state_provider": {"fallback": _provider(feature.block), "rules": []},
         "target": {"type": "minecraft:matching_blocks", "blocks": ["minecraft:dirt", "minecraft:grass_block", "minecraft:sand"]},
@@ -277,17 +277,19 @@ _CONFIGURED = {
     FeatureType.GEODE: ("geode", _geode_config),
     FeatureType.FOSSIL: ("fossil", _fossil_config),
     FeatureType.DISK: ("disk", _disk_config),
-    FeatureType.ICEBERG: ("iceberg", lambda feature: {"state": {"Name": feature.block}}),
+    FeatureType.ICEBERG: ("iceberg", lambda feature, version: {"state": {"Name": feature.block}}),
 }
 
 
-def generate_configured_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
+def generate_configured_feature_json(
+    feature: PlacedFeature, mod_id: str, version: McVersion = DEFAULT_VERSION,
+) -> dict:
     """Generate a configured_feature JSON."""
     name, config = _CONFIGURED[feature.feature_type]
-    return {"type": f"minecraft:{name}", "config": config(feature)}
+    return {"type": f"minecraft:{name}", "config": config(feature, version)}
 
 
-def generate_placed_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
+def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
     """Generate a placed_feature JSON."""
     placement = feature.placement
     modifiers: list[dict] = []
@@ -297,7 +299,7 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
     if feature.feature_type == FeatureType.LAKE and feature.block != "minecraft:lava":
         # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
         # that isn't there yet and crashes the game, so stay off that column
-        spread = {"type": "minecraft:uniform", "min_inclusive": 0, "max_inclusive": 14}
+        spread = version.uniform_int(0, 14)
         modifiers.append({"type": "minecraft:random_offset", "xz_spread": spread, "y_spread": 0})
     else:
         modifiers.append({"type": "minecraft:in_square"})
@@ -344,8 +346,12 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
                 })
         files[f"worldgen/biome/{biome.biome_id}.json"] = generate_biome_json(biome, project.mod_id, version, spawners)
     for feature in unique_features(project.biomes):
-        files[f"worldgen/configured_feature/{feature.feature_id}.json"] = generate_configured_feature_json(feature, project.mod_id)
-        files[f"worldgen/placed_feature/{feature.feature_id}.json"] = generate_placed_feature_json(feature, project.mod_id)
+        files[f"worldgen/configured_feature/{feature.feature_id}.json"] = generate_configured_feature_json(
+            feature, project.mod_id, version,
+        )
+        files[f"worldgen/placed_feature/{feature.feature_id}.json"] = generate_placed_feature_json(
+            feature, project.mod_id, version,
+        )
     files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id)
     return files
 

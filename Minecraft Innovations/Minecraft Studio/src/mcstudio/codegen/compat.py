@@ -239,6 +239,11 @@ class McVersion:
         """An item stack in an advancement icon or recipe result."""
         return {"id" if self.at_least("1.20.5") else "item": item_id}
 
+    def uniform_int(self, low: int, high: int) -> dict:
+        """Random whole number in worldgen data."""
+        bounds = {"min_inclusive": low, "max_inclusive": high}
+        return {"type": "minecraft:uniform"} | (bounds if self.at_least("1.20.5") else {"value": bounds})
+
     def ingredient(self, item_id: str) -> str | dict:
         """A recipe ingredient. ``#`` starts a tag."""
         if self.at_least("1.21.2"):

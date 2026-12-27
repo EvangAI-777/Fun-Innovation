@@ -185,6 +185,14 @@ class TestWorldgen:
         assert {"type": "minecraft:in_square"} not in modifiers("minecraft:mud")
         assert {"type": "minecraft:in_square"} in modifiers("minecraft:lava")
 
+    def test_random_numbers_fit_the_version(self, exports):
+        """1.20.4 keeps the bounds in "value". There the game won't start with bounds at the top level."""
+        path = "data/fullmod/worldgen/placed_feature/rimmed_lake.json"
+        for version, nested in (("1.20.4", True), ("1.21.4", False)):
+            modifiers = _json(exports["fabric", version], path)["placement"]
+            spread = next(m["xz_spread"] for m in modifiers if "xz_spread" in m)
+            assert ("value" in spread) == nested and ("min_inclusive" in spread) != nested
+
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))
         assert code.count('"some_ore"') == 1
