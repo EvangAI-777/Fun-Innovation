@@ -7,15 +7,18 @@ the thing or quietly replaces it. A warning loads fine, but probably isn't what 
 from __future__ import annotations
 
 import json
+import math
 import re
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, fields, is_dataclass
 from difflib import get_close_matches
 from functools import lru_cache
 from pathlib import Path
+from types import UnionType
+from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.codegen.compat import McVersion
-from mcstudio.codegen.config import _constants
+from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
 from mcstudio.export.base import EXPORTERS
@@ -57,9 +60,10 @@ _LOOT_TYPES = set(
     "empty chest command selector fishing entity archaeology gift barter advancement_reward advancement_entity "
     "advancement_location generic block".split()
 )
-_NEWER_LOOT_TYPES = set(
-    "equipment vault shearing block_use enchanted_damage enchanted_item enchanted_location enchanted_entity hit_block".split()
-)
+_NEWER_LOOT_TYPES = {
+    "1.20.5": set("equipment vault shearing block_use".split()),
+    "1.21": set("enchanted_damage enchanted_item enchanted_location enchanted_entity hit_block".split()),
+}
 # What Minecraft knows while it rolls each type of table
 _LOOT_WITH_TOOL = {"block", "fishing", "archaeology", "vault", "shearing", "advancement_location", "enchanted_item", "generic"}
 _LOOT_WITH_KILLER = {"entity", "generic"}
@@ -81,6 +85,9 @@ class Problem:
 
 def validate(project: ModProject) -> list[Problem]:
     """Check a whole project. Errors come first."""
+    # With text where a number belongs, the other checks can't tell anything useful
+    if wrong_types := list(_wrong_types(project)):
+        return wrong_types
     return sorted(_Validator(project).run(), key=lambda p: p.severity != ERROR)
 
 
@@ -115,7 +122,63 @@ def _repeated(values: Iterable) -> list:
 
 
 def _is_number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _is_whole_number(value) -> bool:
+    """A number that fits in a Java int."""
+    return isinstance(value, int) and not isinstance(value, bool) and -(2**31) <= value < 2**31
+
+
+# What each type in the model accepts, and what to call it
+_PLAIN_TYPES = {
+    str: (lambda v: isinstance(v, str), "text"),
+    bool: (lambda v: isinstance(v, bool), "true or false"),
+    int: (_is_whole_number, "a whole number"),
+    float: (_is_number, "a number"),
+    list: (lambda v: isinstance(v, (list, tuple)), "a list"),
+    dict: (lambda v: isinstance(v, dict), "a set of names and values"),
+}
+
+
+def _wrong_types(project: ModProject) -> Iterator[Problem]:
+    """Values of another type than the model's own annotations promise. Project files can hold anything."""
+    for name, hint in get_type_hints(ModProject).items():
+        value = getattr(project, name)
+        if get_origin(hint) is not list or not isinstance(value, (list, tuple)):
+            yield from (Problem(ERROR, "", message) for message in _misfits(value, hint, name))
+            continue
+        for number, thing in enumerate(value, 1):
+            # The first field of everything with an ID is that ID
+            label = getattr(thing, fields(thing)[0].name) if is_dataclass(thing) and name != "event_handlers" else number
+            where = f"{name.removesuffix('s').replace('entitie', 'entity').replace('_', ' ')} {label!r}"
+            yield from (Problem(ERROR, where, message.strip()) for message in _misfits(thing, type(thing) if is_dataclass(thing) else str, ""))
+
+
+def _misfits(value, hint, path: str) -> Iterator[str]:
+    options = get_args(hint) if isinstance(hint, UnionType) else (hint,)
+    if value is None and type(None) in options:
+        return
+    options = [o for o in options if o is not type(None)]
+    if len(options) > 1:  # only config values can be one of several plain types
+        if not any(_PLAIN_TYPES[o][0](value) for o in options):
+            yield f"{path} must be {' or '.join(_PLAIN_TYPES[o][1] for o in options)}, got {value!r}"
+        return
+    kind = get_origin(options[0]) or options[0]
+    if is_dataclass(kind) and isinstance(value, kind):
+        for name, field_hint in get_type_hints(kind).items():
+            yield from _misfits(getattr(value, name), field_hint, f"{path} {name}".strip())
+    elif kind not in _PLAIN_TYPES:
+        if not isinstance(value, kind):
+            yield f"{path} must be a {kind.__name__}, got {value!r}"
+    elif not _PLAIN_TYPES[kind][0](value):
+        yield f"{path} must be {_PLAIN_TYPES[kind][1]}, got {value!r}"
+    elif kind is list:
+        for number, thing in enumerate(value, 1):
+            yield from _misfits(thing, get_args(options[0])[0], f"{path} {number}")
+    elif kind is dict and get_args(options[0]):
+        for key, thing in value.items():
+            yield from _misfits(thing, get_args(options[0])[1], f"{path} {key!r}")
 
 
 class _Validator:
@@ -173,12 +236,12 @@ class _Validator:
         namespace, _, path = value.rpartition(":")
         mod_id, own = self.project.mod_id, self.own.get(kind, set())
         vanilla = vanilla_names(kind, self.project.mc_version)
-        if not air and path == "air" and namespace in ("", "minecraft"):
-            return report(where, f"{name} is nothing at all, and Minecraft doesn't allow that here")
         if namespace not in ("", "minecraft", mod_id):
             return None  # another mod's, which can't be looked up
         if path in own and namespace in ("", mod_id):
             return None
+        if not air and value in ("air", "minecraft:air") and kind == "item":
+            return report(where, f"{name} is nothing at all, and Minecraft doesn't allow that here")
         in_vanilla = namespace == "minecraft" or not (namespace or own_only)
         if in_vanilla and (path in vanilla or not vanilla):
             return None
@@ -338,7 +401,7 @@ class _Validator:
                     self._reference(where, value, "item", what="tempt item", tag=True, air=False)
                 elif not _is_number(value):
                     self.error(where, f"{param} of the {name} goal must be a number, got {value!r}")
-                elif param == "interval" and not (isinstance(value, int) and value > 0):
+                elif param == "interval" and not (_is_whole_number(value) and value > 0):
                     self.error(where, f"interval of the {name} goal must be a whole number above 0, got {value}")
         if types & _ATTACK_GOALS and not types & _TARGET_GOALS:
             self.warn(where, "can attack but never picks a target. Add a hurt_by_target or nearest_attackable_target goal")
@@ -378,8 +441,10 @@ class _Validator:
             twin = climates.setdefault(tuple(getattr(biome, name) for name in _CLIMATE), biome.biome_id)
             if twin != biome.biome_id:
                 self.warn(where, f"has the same climate as biome {twin!r}, so the export moves it to a nearby one")
-            for entity in biome.spawn_costs:
+            for entity, cost in biome.spawn_costs.items():
                 self._reference(where, entity, "entity", what="spawn cost")
+                if set(cost) != {"energy_budget", "charge"} or not all(map(_is_number, cost.values())):
+                    self.error(where, f"the spawn cost of {entity!r} needs two numbers, energy_budget and charge")
             for feature in biome.features:
                 definition = feature.to_dict()
                 first, owner = features.setdefault(feature.feature_id, (definition, biome.biome_id))
@@ -485,7 +550,7 @@ class _Validator:
     # --- Loot tables and advancements ---
 
     def _loot_tables(self) -> None:
-        types = _LOOT_TYPES | (_NEWER_LOOT_TYPES if self.mc.at_least("1.20.5") else set())
+        types = _LOOT_TYPES.union(*(names for since, names in _NEWER_LOOT_TYPES.items() if self.mc.at_least(since)))
         for table in self.project.loot_tables:
             where = f"loot table {table.table_id!r}"
             if table.table_type not in types:
@@ -527,6 +592,9 @@ class _Validator:
                 items = settings.get("items") or []
                 if not items:
                     self.warn(where, f"{what} has match_tool without items, so any tool matches")
+                if not isinstance(items, (str, list, tuple)):
+                    self.error(where, f"the items of match_tool in {what} must be a list of IDs, got {items!r}")
+                    continue
                 items = [items] if isinstance(items, str) else items
                 for item in items:
                     self._reference(where, item, "item", what="tool", tag=len(items) == 1)
@@ -578,7 +646,7 @@ class _Validator:
         sections = self.project.config.sections
         for repeat in _repeated(s.name for s in sections):
             self.error(f"config section {repeat!r}", "defined more than once")
-        owners: dict[str, str] = {}
+        owners = {name: "a name the export uses itself" for name in RESERVED_CONSTANTS}
         for (section, key), constant in _constants(self.project.config).items():
             where = f"config {section}.{key}"
             other = owners.setdefault(constant, where)
@@ -596,7 +664,7 @@ class _Validator:
         limits = [v for v in (entry.min_value, entry.max_value) if v is not None]
         fits = {
             "bool": lambda v: isinstance(v, bool),
-            "int": lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**31) <= v < 2**31,
+            "int": _is_whole_number,
             "float": _is_number,
             "string": lambda v: isinstance(v, str),
         }[entry.value_type]

@@ -64,6 +64,10 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
             ConfigEntry("name", "string", "x"),
             ConfigEntry("speed", "float", 1.5),
             ConfigEntry("chance", "float", 0.5, min_value=0.0, max_value=1.0),
+            # Names the generated class would otherwise use itself
+            ConfigEntry("spec", "int", 1),
+            ConfigEntry("config_path", "int", 1),
+            ConfigEntry("_", "int", 1),
         ]),
     ])
     return p
@@ -131,7 +135,8 @@ def _worldgen(p: ModProject) -> None:
         for kind in HeightRangeType
     ]
     p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
-                      foliage_color="#11FF11", features=features))
+                      foliage_color="#11FF11", features=features,
+                      spawn_costs={"shadow_beast": {"energy_budget": 0.7, "charge": 0.15}}))
     p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[2::-1]))
     p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
 

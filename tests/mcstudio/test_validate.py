@@ -6,6 +6,7 @@ import pytest
 
 from full_project import make_full_project
 from mcstudio import cli
+from mcstudio.codegen.config import generate_config_class
 from mcstudio.export.base import EXPORTERS
 from mcstudio.model.advancement import TICK, Advancement, AdvancementCriterion, AdvancementDisplay
 from mcstudio.model.block import Block, BlockDrop
@@ -112,7 +113,48 @@ class TestReferences:
         assert not vanilla_names("item", version)
 
 
+class TestTypes:
+    """A project file can hold anything, and Python doesn't mind until something uses it."""
+
+    @pytest.mark.parametrize("change,message", [
+        (lambda p: setattr(p, "mc_version", None), "error: mc_version must be text, got None"),
+        (lambda p: setattr(p, "blocks", None), "error: blocks must be a list, got None"),
+        (lambda p: p.authors.append(5), "error: author 1: must be text, got 5"),
+        (lambda p: setattr(p.items[0], "max_stack_size", 1.5), "error: item 'gem': max_stack_size must be a whole number, got 1.5"),
+        (lambda p: setattr(p.blocks[0], "hardness", "hard"), "error: block 'ore': hardness must be a number, got 'hard'"),
+        (lambda p: setattr(p.blocks[0], "hardness", float("nan")), "error: block 'ore': hardness must be a number, got nan"),
+        (lambda p: setattr(p.blocks[0], "luminance", True), "error: block 'ore': luminance must be a whole number, got True"),
+        (lambda p: setattr(p.blocks[0], "drops", [BlockDrop("gem", 1, 1.5)]),
+         "error: block 'ore': drops 1 count_max must be a whole number, got 1.5"),
+        (lambda p: p.add_recipe(ShapelessRecipe("r", [DIRT], STICK, 1.5)), "error: recipe 'r': count must be a whole number, got 1.5"),
+        (lambda p: p.add_recipe(ShapedRecipe("r", ["d"], {"d": 1}, STICK)), "error: recipe 'r': key 'd' must be text, got 1"),
+        (lambda p: p.add_entity(EntityType("e", attributes=[EntityAttribute("max_health", "lots")])),
+         "error: entity 'e': attributes 1 value must be a number, got 'lots'"),
+        (lambda p: p.add_biome(Biome("b", features=[PlacedFeature("f", placement=PlacementConfig(count=1.5))])),
+         "error: biome 'b': features 1 placement count must be a whole number, got 1.5"),
+        (lambda p: p.add_loot_table(LootTable("t", pools=[LootPool(condition_params={"match_tool": 1})])),
+         "error: loot table 't': pools 1 condition_params 'match_tool' must be a set of names and values, got 1"),
+        (lambda p: setattr(p, "config", ModConfig([ConfigSection("s", entries=[ConfigEntry("a", "int", None)])])),
+         "error: config sections 1 entries 1 default must be true or false or a whole number or a number or text, got None"),
+        (lambda p: setattr(p, "config", ModConfig([ConfigSection("s", entries=[ConfigEntry("a", "int", 1, min_value="x")])])),
+         "error: config sections 1 entries 1 min_value must be a whole number or a number, got 'x'"),
+        (lambda p: p.event_handlers.append(EventHandler("join", "x")), "error: event handler 1: event_type must be a EventType, got 'join'"),
+    ])
+    def test_wrong_types(self, change, message):
+        p = project()
+        change(p)
+        assert [str(x) for x in validate(p)] == [message]
+
+
 class TestIds:
+    def test_an_item_of_your_own_called_air(self):
+        p = project()
+        p.add_item(Item("air", tags=["demo:air"]))
+        p.add_recipe(ShapelessRecipe("r", ["air", "#demo:air"], STICK))
+        assert found(p) == []
+        p.add_recipe(ShapelessRecipe("s", ["minecraft:air"], STICK))
+        only(found(p), "nothing at all")
+
     def test_defined_twice(self):
         p = project()
         p.add_loot_table(LootTable("chests/a", "chest"))
@@ -266,6 +308,12 @@ class TestWorldgen:
     def test_features(self, feature, message):
         only(self.biomes(Biome("a", features=[feature])), message)
 
+    @pytest.mark.parametrize("cost,ok", [
+        ({"energy_budget": 1, "charge": 0.5}, True), ({"energy_budget": 1}, False), ({"energy_budget": 1, "charge": "x"}, False),
+    ])
+    def test_spawn_costs(self, cost, ok):
+        assert (self.biomes(Biome("a", spawn_costs={"minecraft:cow": cost})) == []) == ok
+
     def test_shared_features_must_agree(self):
         same = Biome("a", features=[PlacedFeature("f")]), Biome("b", 0.1, features=[PlacedFeature("f")])
         assert self.biomes(*same) == []
@@ -337,6 +385,14 @@ class TestLootTables:
     def test_things_that_do_nothing_useful(self, entry, kind, message):
         only(self.table(entry, kind=kind, severity=WARNING), message)
 
+    @pytest.mark.parametrize("version,kind,ok", [
+        ("1.20.4", "shearing", False), ("1.20.5", "shearing", True), ("1.20.6", "enchanted_item", False), ("1.21", "enchanted_item", True),
+    ])
+    def test_types_that_came_later(self, version, kind, ok):
+        p = project(version)
+        p.add_loot_table(LootTable("a", kind, [LootPool(entries=[LootEntry("gem")])]))
+        assert any("isn't a type" in m for m in found(p, WARNING)) != ok
+
     def test_empty_pool_and_unused_table(self):
         only(self.table(severity=WARNING), "is empty")
         only(self.table(LootEntry("gem"), table_id="blocks/nope", severity=WARNING), "nothing uses it")
@@ -344,6 +400,7 @@ class TestLootTables:
     @pytest.mark.parametrize("items,ok", [
         ("minecraft:shears", True), ("#minecraft:axes", True), (["#minecraft:axes"], True), (["gem_axe", "shears"], True),
         (["minecraft:shear"], False), (["#minecraft:axes", "minecraft:shears"], False),
+        (5, False), ([5], False),
     ])
     def test_tools(self, items, ok):
         entry = LootEntry("gem", conditions=[LootCondition.MATCH_TOOL], condition_params={"match_tool": {"items": items}})
@@ -396,6 +453,14 @@ class TestEventsAndConfig:
         p.config = ModConfig([ConfigSection("main", entries=[ConfigEntry(*e) for e in entries])])
         only(found(p), message)
 
+    @pytest.mark.parametrize("loader", ["fabric", "forge"])
+    @pytest.mark.parametrize("key,constant", [("_", "MAIN__"), ("spec", "MAIN_SPEC"), ("config_path", "MAIN_CONFIG_PATH")])
+    def test_names_the_export_uses_itself(self, loader, key, constant):
+        p = project()
+        p.config = ModConfig([ConfigSection("main", entries=[ConfigEntry(key, "int", 1)])])
+        assert validate(p) == []
+        assert f" {constant}" in generate_config_class(p.config, "com.demo", "Demo", "demo", loader)
+
     def test_limits_that_do_nothing(self):
         p = project()
         p.config = ModConfig([ConfigSection("main", entries=[ConfigEntry("a", "bool", True, min_value=0)])])
@@ -426,7 +491,7 @@ class TestCli:
         out = capsys.readouterr().out
         assert "error: recipe 'r': ingredient 'dimond'" in out and "Demo: 1 error\n" in out
 
-    @pytest.mark.parametrize("text", ["{", '{"name": "x"}', '{"mod_id": "BAD", "name": "x"}', "[]"])
+    @pytest.mark.parametrize("text", ["{", '{"name": "x"}', '{"mod_id": "BAD", "name": "x"}', "[]", '{"mod_id": "x", "name": "x", "blocks": [5]}'])
     def test_a_file_it_cannot_read(self, monkeypatch, capsys, tmp_path, text):
         (tmp_path / "x.json").write_text(text)
         assert self.run(monkeypatch, "validate", tmp_path / "x.json") == 1

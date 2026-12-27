@@ -20,6 +20,7 @@ from mcstudio.export.neoforge import NeoForgeExporter
 from mcstudio.export.quilt import QuiltExporter
 from mcstudio.model.block import Block
 from mcstudio.model.entity import AIGoal, AIGoalType, EntityAttribute, EntityBase, EntityType, SpawnRules
+from mcstudio.model.loot import LootCondition, LootEntry, LootPool, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
@@ -240,6 +241,26 @@ class TestWorldgen:
     def test_own_blocks_work_by_short_name(self, exports):
         disk = _json(exports["fabric", "1.21.4"], "data/fullmod/worldgen/configured_feature/own_disk.json")
         assert "fullmod:stone_block" in json.dumps(disk)
+
+    def test_own_mobs_get_their_full_id_in_spawn_costs(self, tmp_path):
+        project = ModProject(mod_id="mm", name="M")
+        cost = {"energy_budget": 1.0, "charge": 0.5}
+        project.add_biome(Biome("here", spawn_costs={"beast": cost, "minecraft:cow": cost}))
+        project.add_entity(EntityType("beast"))
+        root = export_project(project, "datapack", tmp_path)
+        assert json.loads(next(root.rglob("here.json")).read_text())["spawn_costs"] == {"mm:beast": cost, "minecraft:cow": cost}
+
+    @pytest.mark.parametrize("version,predicate", [("1.20.4", {"tag": "minecraft:axes"}), ("1.21.4", {"items": "#minecraft:axes"})])
+    @pytest.mark.parametrize("items", ["#minecraft:axes", ["#minecraft:axes"]])
+    def test_a_tool_tag_works_with_or_without_a_list(self, version, predicate, items, tmp_path):
+        project = ModProject(mod_id="mm", name="M", mc_version=version)
+        project.add_loot_table(LootTable("t", pools=[LootPool(
+            entries=[LootEntry("minecraft:stick")], conditions=[LootCondition.MATCH_TOOL],
+            condition_params={"match_tool": {"items": items}},
+        )]))
+        root = export_project(project, "datapack", tmp_path)
+        table = json.loads(next(root.rglob("t.json")).read_text())
+        assert table["pools"][0]["conditions"][0]["predicate"] == predicate
 
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))

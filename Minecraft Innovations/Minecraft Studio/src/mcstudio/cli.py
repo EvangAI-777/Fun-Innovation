@@ -15,6 +15,14 @@ from mcstudio.export.base import export_project, EXPORTERS
 from mcstudio.validate import ERROR, Problem, validate
 
 
+def _load(path: str) -> ModProject:
+    try:
+        return ModProject.load(path)
+    except (OSError, AttributeError, KeyError, TypeError, ValueError) as error:
+        reason = f"{error} is missing" if isinstance(error, KeyError) else error
+        sys.exit(f"mcstudio: can't read {path}: {reason}")
+
+
 def cmd_new(args: argparse.Namespace) -> None:
     """Create a new mod project."""
     project = ModProject(
@@ -30,7 +38,7 @@ def cmd_new(args: argparse.Namespace) -> None:
 
 def cmd_add_block(args: argparse.Namespace) -> None:
     """Add a block to an existing project."""
-    project = ModProject.load(args.project)
+    project = _load(args.project)
     material = BlockMaterial(args.material) if args.material else BlockMaterial.STONE
     block = Block(
         block_id=args.block_id,
@@ -50,7 +58,7 @@ def cmd_add_block(args: argparse.Namespace) -> None:
 
 def cmd_add_item(args: argparse.Namespace) -> None:
     """Add an item to an existing project."""
-    project = ModProject.load(args.project)
+    project = _load(args.project)
     food = None
     if args.food:
         food = FoodProperties(nutrition=args.nutrition, saturation=args.saturation)
@@ -72,11 +80,7 @@ def _count(problems: list[Problem]) -> str:
 
 def cmd_validate(args: argparse.Namespace) -> None:
     """Look for mistakes in a project. Exits with 1 when there are errors."""
-    try:
-        project = ModProject.load(args.project)
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        reason = f"{error} is missing" if isinstance(error, KeyError) else error
-        sys.exit(f"mcstudio: can't read {args.project}: {reason}")
+    project = _load(args.project)
     problems = validate(project)
     for problem in problems:
         print(problem)
@@ -87,7 +91,7 @@ def cmd_validate(args: argparse.Namespace) -> None:
 
 def cmd_export(args: argparse.Namespace) -> None:
     """Export a project to a modloader-specific Gradle project."""
-    project = ModProject.load(args.project)
+    project = _load(args.project)
     problems = validate(project)
     for problem in problems:
         print(problem, file=sys.stderr)
@@ -97,14 +101,14 @@ def cmd_export(args: argparse.Namespace) -> None:
     loader = args.loader
     try:
         path = export_project(project, loader, output_dir)
-    except (TypeError, ValueError) as error:
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
         sys.exit(f"mcstudio: {error}")
     print(f"Exported {project.name} for {loader}: {path}")
 
 
 def cmd_info(args: argparse.Namespace) -> None:
     """Show project information."""
-    project = ModProject.load(args.project)
+    project = _load(args.project)
     print(f"Project: {project.name}")
     print(f"Mod ID:  {project.mod_id}")
     print(f"Version: {project.version}")

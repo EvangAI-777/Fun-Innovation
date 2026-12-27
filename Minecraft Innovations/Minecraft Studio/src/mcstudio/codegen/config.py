@@ -62,8 +62,12 @@ def _java_default(entry: ConfigEntry) -> str:
         return str(entry.default)
 
 
+# Names the generated class uses itself, and the one Java keeps for itself
+RESERVED_CONSTANTS = {"SPEC", "CONFIG_PATH", "_"}
+
+
 def _constants(config: ModConfig) -> dict[tuple[str, str], str]:
-    """Java constant for each (section, key). A key used in two sections gets its section as a prefix."""
+    """Java constant for each (section, key). A key that is reserved or used in two sections gets its section as a prefix."""
     keys = [e.key for s in config.sections for e in s.entries]
 
     def constant(text: str) -> str:
@@ -71,7 +75,7 @@ def _constants(config: ModConfig) -> dict[tuple[str, str], str]:
         return f"_{name}" if name[:1].isdigit() else name
 
     return {
-        (s.name, e.key): constant(f"{s.name}_{e.key}" if keys.count(e.key) > 1 else e.key)
+        (s.name, e.key): constant(f"{s.name}_{e.key}" if keys.count(e.key) > 1 or constant(e.key) in RESERVED_CONSTANTS else e.key)
         for s in config.sections for e in s.entries
     }
 
