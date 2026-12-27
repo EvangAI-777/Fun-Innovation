@@ -194,6 +194,10 @@ class TestSaving:
     def test_shift_waits_on_the_title_screen(self, lights_on):
         assert "lighting(T, dt); if (started) gameTick(dt);" in lights_on
 
+    def test_save_does_not_depend_on_the_host(self, lights_on):
+        assert "if (!hot)" not in lights_on
+        assert lights_on.index("localStorage.getItem(SAVE)") < lights_on.index("hot.ready(restore)")
+
     def test_walking_out_clears_the_save(self, lights_on):
         assert "setState('end'); keep();" in lights_on
         assert "if (game.state === 'end') localStorage.removeItem(SAVE);" in lights_on
