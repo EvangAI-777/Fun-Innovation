@@ -247,6 +247,12 @@ Vanilla Minecraft never runs into it, because the only lakes it still generates 
 
 The fix: Minecraft Studio's water lakes never start on that last row or column. Lava lakes can still go anywhere.
 
+### The server that started and tested nothing
+
+Checking the Architectury export on Forge 1.20.4 took three tries. First the server wouldn't start, because half of a sound library was missing and Forge got the shared code twice. With both fixed it started up nicely, and it was the wrong server. It was a normal one, waiting for players, and none of our checks were running on it. Forge 1.20.4 picks its test server through a launch target of its own, and the project was asking for the regular one.
+
+The check script now asks for the test server by name. It also never counts "the server started" as a pass: a run only passes once the checks themselves say so.
+
 ### What the testing phase proves
 
 The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs, sounds, commands, attachments, packets, screens) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
