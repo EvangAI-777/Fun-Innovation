@@ -1593,14 +1593,13 @@ function restore(d) {
 const snapshot = () => ({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, s: game.state, t: game.shiftT, on: fixtures.map(f => f.on), msg: tclock.msg, v: game.visits, log: game.logged, film: flaps.map(f => f.done),
   knives: knives.map(o => o.state === 0 ? 0 : o.state === 4 ? [THREE.MathUtils.clamp(me.x, -.8, 1.2), Math.min(me.z, Z0 - .3)] : [o.g.position.x, o.g.position.z]) });
 try { hot?.snapshot?.(snapshot); } catch (e) {}
-try { if (hot?.ready) hot.ready(restore); else restore(hot?.data); } catch (e) {}
 // the shift is kept in this browser, and let go once you have walked out
 const SAVE = 'theKitchen.lightsOn.v1';
 function keep() {
   if (!started || me.fall > 0) return;
   try { if (game.state === 'end') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(snapshot())); } catch (e) {}
 }
-if (!hot) {
+{
   try {
     const d = JSON.parse(localStorage.getItem(SAVE));
     if (d && ['x', 'z', 'yaw', 'pitch', 't'].every(k => Number.isFinite(d[k])) && TASKS.some(t => t[0] === d.s)) {
@@ -1611,6 +1610,8 @@ if (!hot) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
   document.getElementById('over').addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); });
 }
+// last, so a newer snapshot from the page's host wins over the save
+try { if (hot?.ready) hot.ready(restore); else restore(hot?.data); } catch (e) {}
 statusEl.textContent = '';
 frame();
 
