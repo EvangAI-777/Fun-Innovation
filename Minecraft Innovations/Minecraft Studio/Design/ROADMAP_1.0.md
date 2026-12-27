@@ -203,7 +203,7 @@ The exports are built and tested automatically, in real Minecraft servers and in
 
 | Not checked yet | What was checked instead | How to check it |
 |---|---|---|
-| **Sound** -- the test machine has no audio, so nobody has heard the mods' sounds | The sounds are registered, and each has its file (a placeholder beep until a modder adds their own) | Join a world, run `/playsound`, and listen to a mob |
+| **Sound** -- the test machine has no audio, so nobody has heard the mods' sounds | The sounds are registered, and each has its file. For now that file is a placeholder beep, so don't expect a dragon roar until a modder adds one | Join a world, run `/playsound`, and listen to a mob |
 | **Multiplayer** -- no player has joined a separate server | The game window plays on the server inside the game, with packets going both ways | Start a server with the mod, and join it from another copy of the game |
 | **A normal install** -- the game runs from the project, the way a modder pressing Run would | What's inside the finished jars | Build the jar, put it in the `mods` folder of a normal Minecraft with the loader installed, and start the game |
 
