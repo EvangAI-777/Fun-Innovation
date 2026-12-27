@@ -61,7 +61,7 @@ public class ClientChecks implements FabricClientGameTest {
             });
 
             // Right-click the block, like a player would
-            world.getServer().runCommand("tp @p 0.5 100 1.5 0 50");
+            world.getServer().runCommand("tp @p 0.5 100 1.5 0 35");
             world.getClientWorld().waitForChunksRender();
             context.waitTicks(10);
             context.takeScreenshot("block");
@@ -76,7 +76,7 @@ public class ClientChecks implements FabricClientGameTest {
             check(synced, "a screen's fields and slots reaching the player's game");
 
             click(context, 176, 166, 138 + 10, 34 + 7);
-            click(context, 176, 166, 74 + 10, 62 + 7);
+            click(context, 176, 166, 74 + 76, 62 + 7);
             for (int i = 0; i < 5; i++) context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
             context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_E);
             context.getInput().typeChars("Eel press");
@@ -93,7 +93,7 @@ public class ClientChecks implements FabricClientGameTest {
             context.waitForScreen(null);
 
             // A block without an inventory
-            world.getServer().runCommand("tp @p 0.5 100 -1.5 180 50");
+            world.getServer().runCommand("tp @p 0.5 100 -1.5 180 35");
             context.waitTicks(10);
             context.getInput().pressKey(options -> options.keyUse);
             context.waitForScreen(DialScreen.class);

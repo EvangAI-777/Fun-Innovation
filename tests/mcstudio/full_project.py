@@ -182,7 +182,8 @@ def _screens(p: ModProject) -> None:
         Widget(WidgetType.IMAGE, 22, 34, texture="gem_icon"),
     ]))
     p.add_screen(Screen("dial", block="fullmod:machines/ticker", height=120, show_player_inventory=False, widgets=[
-        Widget(WidgetType.LABEL, 8, 24, text="Count {some_integer}, {some_boolean}, {some_long}, {some_text}"),
+        Widget(WidgetType.LABEL, 8, 24, text="Count {some_integer}, {some_boolean}"),
+        Widget(WidgetType.LABEL, 8, 52, text="{some_long}, {some_text}"),
         Widget(WidgetType.PROGRESS_BAR, 8, 40, field_name="some_integer", max_value=2000, width=160),
     ]))
     p.add_screen(Screen("welcome", "Hello!", width=200, height=80, show_player_inventory=False, widgets=[

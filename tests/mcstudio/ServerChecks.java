@@ -310,7 +310,7 @@ public class ServerChecks {
             }
             check(ores > 0, "ore in generated chunks");
             for (String biome : new String[] {/*BIOMES*/}) {
-                check(own.findClosestBiome3d(holder -> holder.is(id(biome)), new BlockPos(0, 64, 0), 6400, 32, 64) != null,
+                check(own.findClosestBiome3d(holder -> holder.is(id(biome)), new BlockPos(0, 64, 0), 12800, 64, 64) != null,
                     "finding biome " + biome + " with seed " + own.getSeed());
             }
             check(own.getBiome(new BlockPos(0, 64, 0)).is(key -> key.location().getNamespace().equals("fullmod")), "custom biome");
