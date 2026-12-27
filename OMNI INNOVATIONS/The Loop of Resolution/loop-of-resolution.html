@@ -355,6 +355,9 @@
   .resize {
     resize: both;
   }
+  .scroll-mt-4 {
+    scroll-margin-top: calc(var(--spacing) * 4);
+  }
   .grid-cols-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }
@@ -373,6 +376,9 @@
   .items-start {
     align-items: flex-start;
   }
+  .items-stretch {
+    align-items: stretch;
+  }
   .justify-between {
     justify-content: space-between;
   }
@@ -381,6 +387,9 @@
   }
   .justify-end {
     justify-content: flex-end;
+  }
+  .justify-start {
+    justify-content: flex-start;
   }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
@@ -470,6 +479,9 @@
   .overflow-x-hidden {
     overflow-x: hidden;
   }
+  .rounded {
+    border-radius: 0.25rem;
+  }
   .rounded-full {
     border-radius: calc(infinity * 1px);
   }
@@ -543,6 +555,9 @@
   }
   .p-5 {
     padding: calc(var(--spacing) * 5);
+  }
+  .px-1 {
+    padding-inline: var(--spacing);
   }
   .px-1\.5 {
     padding-inline: calc(var(--spacing) * 1.5);
@@ -682,6 +697,12 @@
   .tabular-nums {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .underline {
+    text-decoration-line: underline;
+  }
+  .underline-offset-2 {
+    text-underline-offset: 2px;
   }
   .antialiased {
     -webkit-font-smoothing: antialiased;
@@ -3811,7 +3832,7 @@ window.LOOP_DATA = {
 
           return (
             '<button type="button" data-action="select-scenario" data-scenario-id="' + escapeHtml(sc.id) + '" ' +
-            'class="focus-ring text-left rounded-xl border p-2.5 sm:p-3.5 transition-colors min-w-0 ' + cardClasses + '">' +
+            'aria-pressed="' + isActive + '" class="focus-ring flex flex-col items-stretch justify-start text-left rounded-xl border p-2.5 sm:p-3.5 transition-colors min-w-0 ' + cardClasses + '">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">' + escapeHtml(sc.domain) + '</span>' +
                 '<span class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] shrink-0">' +
@@ -3870,13 +3891,16 @@ window.LOOP_DATA = {
 
         // Context Card
         var contextHtml =
-          '<article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3 min-w-0">' +
+          '<article id="scenario-context" tabindex="-1" class="outline-none scroll-mt-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3 min-w-0">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)]">' +
                 escapeHtml(scenario.domain) +
               '</span>' +
-              '<span class="text-xs text-[var(--muted-foreground)]">' +
-                (st.completed ? 'Loop Complete' : 'Beat ' + (st.beatIndex + 1) + ' of ' + beats.length) +
+              '<span class="inline-flex items-center gap-3 text-xs text-[var(--muted-foreground)]">' +
+                (st.history.length && !st.completed
+                  ? '<button type="button" data-action="replay-scenario" class="focus-ring rounded px-1 py-1 underline underline-offset-2 hover:text-[var(--primary)] transition-colors">Start over</button>'
+                  : '') +
+                '<span>' + (st.completed ? 'Loop Complete' : 'Beat ' + (st.beatIndex + 1) + ' of ' + beats.length) + '</span>' +
               '</span>' +
             '</div>' +
             '<h2 class="text-lg sm:text-xl font-semibold text-[var(--foreground)] leading-snug">' + escapeHtml(scenario.title) + '</h2>' +
@@ -3969,7 +3993,7 @@ window.LOOP_DATA = {
           var isLastBeat = st.beatIndex >= beats.length - 1;
 
           revealHtml =
-            '<div class="reveal-fade rounded-xl border p-4 sm:p-5 space-y-3.5 ' + meta.tintClass + '">' +
+            '<div id="scenario-reveal" tabindex="-1" class="outline-none scroll-mt-4 reveal-fade rounded-xl border p-4 sm:p-5 space-y-3.5 ' + meta.tintClass + '">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div class="flex items-center gap-2">' +
                   '<span class="text-xs uppercase tracking-wider text-[var(--muted-foreground)]">Stance Revealed</span>' +
@@ -4000,7 +4024,7 @@ window.LOOP_DATA = {
         }
 
         var beatCardHtml =
-          '<section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4 min-w-0">' +
+          '<section id="scenario-beat" tabindex="-1" class="outline-none scroll-mt-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4 min-w-0">' +
             '<div class="space-y-2.5">' +
               '<div class="flex items-center gap-2 text-xs font-medium text-[var(--muted-foreground)]">' +
                 '<span class="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0"></span>' +
@@ -4097,7 +4121,7 @@ window.LOOP_DATA = {
         }).join('');
 
         return (
-          '<section class="reveal-fade bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-5 min-w-0">' +
+          '<section id="scenario-beat" tabindex="-1" class="outline-none scroll-mt-4 reveal-fade bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-5 min-w-0">' +
             '<div class="space-y-2">' +
               '<span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Resolution Note</span>' +
               '<p class="text-sm sm:text-base text-[var(--foreground)] leading-relaxed">' + escapeHtml(scenario.resolutionNote) + '</p>' +
@@ -4235,17 +4259,12 @@ window.LOOP_DATA = {
       // =====================================================================
       // TAB 1 INTERACTIONS
       // =====================================================================
-      function handleChooseOption(choiceId) {
-        var scenario = getActiveScenario();
-        if (!scenario) return;
-        var st = scenarioState[scenario.id];
-        if (st.completed || st.selectedChoiceId) return;
-
+      // State transitions, shared by live play and by restoring saved progress
+      function applyChoice(scenario, st, choiceId) {
+        if (st.completed || st.selectedChoiceId) return false;
         var beat = scenario.beats[st.beatIndex];
-        if (!beat) return;
-
-        var choice = beat.choices.find(function (c) { return c.id === choiceId; });
-        if (!choice) return;
+        var choice = beat && beat.choices.find(function (c) { return c.id === choiceId; });
+        if (!choice) return false;
 
         st.selectedChoiceId = choice.id;
         var delta = choice.metrics || { clarity: 0, trust: 0, resolution: 0 };
@@ -4263,32 +4282,109 @@ window.LOOP_DATA = {
           stanceLabel: choice.stanceLabel,
           metrics: delta
         });
+        return true;
+      }
 
+      function applyContinue(scenario, st) {
+        if (!st.selectedChoiceId) return false;
+        st.selectedChoiceId = null;
+        if (st.beatIndex >= scenario.beats.length - 1) {
+          st.completed = true;
+        } else {
+          st.beatIndex += 1;
+          st.lastDelta = null;
+        }
+        return true;
+      }
+
+      // Progress is saved as the choice ids made in each scenario, plus whether
+      // the last one is still waiting on "Continue". Loading replays them.
+      var STORAGE_KEY = 'loopOfResolution.progress.v1';
+
+      function saveProgress() {
+        var saved = { active: activeScenarioId, scenarios: {} };
+        getScenarios().forEach(function (sc) {
+          var st = scenarioState[sc.id];
+          if (!st.history.length) return;
+          saved.scenarios[sc.id] = {
+            choices: st.history.map(function (h) { return h.choiceId; }),
+            pending: Boolean(st.selectedChoiceId)
+          };
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        } catch (err) {
+          // Storage blocked or full: the session still works, it just isn't remembered
+        }
+      }
+
+      function loadProgress() {
+        var saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        } catch (err) {
+          return;
+        }
+        if (!saved || !saved.scenarios) return;
+
+        getScenarios().forEach(function (sc) {
+          var entry = saved.scenarios[sc.id];
+          if (!entry || !Array.isArray(entry.choices)) return;
+          var st = createFreshScenarioState();
+          var valid = entry.choices.every(function (choiceId, idx) {
+            if (!applyChoice(sc, st, choiceId)) return false;
+            var isLast = idx === entry.choices.length - 1;
+            if (!isLast || !entry.pending) applyContinue(sc, st);
+            return true;
+          });
+          if (valid) scenarioState[sc.id] = st;
+        });
+        if (scenarioState[saved.active]) activeScenarioId = saved.active;
+      }
+
+      // Re-rendering replaces the element that had focus, so hand focus to what came next
+      function focusStage(selector) {
+        var el = document.querySelector(selector);
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        var rect = el.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+          var fits = rect.height < window.innerHeight;
+          el.scrollIntoView({ block: rect.top >= 0 && fits ? 'nearest' : 'start' });
+        }
+      }
+
+      function handleSelectScenario(id, fromSummary) {
+        if (!scenarioState[id]) return;
+        activeScenarioId = id;
+        saveProgress();
         renderPlayTab();
+        focusStage(fromSummary ? '#scenario-context' : '#domain-selector [data-scenario-id="' + id + '"]');
+      }
+
+      function handleChooseOption(choiceId) {
+        var scenario = getActiveScenario();
+        if (!scenario || !applyChoice(scenario, scenarioState[scenario.id], choiceId)) return;
+        saveProgress();
+        renderPlayTab();
+        focusStage('#scenario-reveal');
       }
 
       function handleContinueLoop() {
         var scenario = getActiveScenario();
-        if (!scenario) return;
-        var st = scenarioState[scenario.id];
-        if (!st.selectedChoiceId) return;
-
-        if (st.beatIndex >= scenario.beats.length - 1) {
-          st.completed = true;
-          st.selectedChoiceId = null;
-        } else {
-          st.beatIndex += 1;
-          st.selectedChoiceId = null;
-          st.lastDelta = null;
-        }
+        if (!scenario || !applyContinue(scenario, scenarioState[scenario.id])) return;
+        saveProgress();
         renderPlayTab();
+        focusStage('#scenario-beat');
       }
 
       function handleReplayScenario() {
         var scenario = getActiveScenario();
         if (!scenario) return;
         scenarioState[scenario.id] = createFreshScenarioState();
+        saveProgress();
         renderPlayTab();
+        focusStage('#scenario-context');
       }
 
       var customPresetSource = '';
@@ -4655,10 +4751,7 @@ window.LOOP_DATA = {
 
             if (action === 'select-scenario') {
               var id = target.getAttribute('data-scenario-id');
-              if (id) {
-                activeScenarioId = id;
-                renderPlayTab();
-              }
+              if (id) handleSelectScenario(id, Boolean(target.closest('#scenario-stage')));
             } else if (action === 'choose-option') {
               var choiceId = target.getAttribute('data-choice-id');
               if (choiceId) handleChooseOption(choiceId);
@@ -4679,6 +4772,7 @@ window.LOOP_DATA = {
       // BOOTSTRAP
       // =====================================================================
       initScenarioStates();
+      loadProgress();
       renderHeader();
       renderPlayTab();
       bindFieldControls();
