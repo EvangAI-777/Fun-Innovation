@@ -8,9 +8,8 @@ from full_project import make_full_project
 from mcstudio.export.base import EXPORTERS
 from mcstudio.codegen.compat import McVersion
 from mcstudio.model import Item, ModProject, Potion, PotionEffect, ShapedRecipe
-from mcstudio.model.recipe import RECIPE_TYPES
 from mcstudio.visual import EditSession, RecipeEditor, find_items, find_potions
-from mcstudio.visual.recipe import slots_of
+from mcstudio.visual.recipe import VANILLA_KINDS, slots_of
 
 STICK, IRON = "minecraft:stick", "minecraft:iron_ingot"
 
@@ -99,20 +98,20 @@ class TestSlots:
 
 class TestKinds:
     def test_every_kind_can_be_made(self, session):
-        for kind in RECIPE_TYPES:
+        for kind in VANILLA_KINDS:
             editor = RecipeEditor(session, kind, kind)
             for slot in slots_of(kind)[:3]:
                 editor.place(slot, "minecraft:thick" if slot == "base" and kind == "brewing" else IRON)
             editor.set_result("luck" if kind == "brewing" else "ruby")
             assert editor.save().recipe_type() == kind
             assert not [p for p in editor.problems() if p.severity == "error"]
-        assert len(session.project.recipes) == len(RECIPE_TYPES)
+        assert len(session.project.recipes) == len(VANILLA_KINDS)
 
     def test_switching_keeps_what_fits(self, session):
         editor = sword(session)
         editor.set_option("count", 3)
         editor.change_kind("crafting_shapeless")
-        assert editor.build().ingredients == ["ruby", "ruby", STICK] and editor.options == {"count": 3}
+        assert editor.build().ingredients == ["ruby", "ruby", STICK] and editor.options == {"count": 3, "result_nbt": ""}
         editor.change_kind("smelting")
         assert editor.slots == {"ingredient": "ruby"} and editor.options["cooking_time"] == 200
         editor.change_kind("campfire_cooking")
@@ -195,8 +194,8 @@ class TestSaving:
             project, exporter, mc = session.project, EXPORTERS["datapack"](), McVersion(version)
 
             def placed(recipe):
-                if recipe.recipe_type() == "brewing":
-                    return recipe.to_dict()  # there is no JSON for these
+                if recipe.recipe_type() in ("brewing", "custom"):
+                    return recipe.to_dict()
                 data = exporter._recipe_to_json(recipe, project, mc)
                 if isinstance(recipe, ShapedRecipe):
                     key = data.pop("key")

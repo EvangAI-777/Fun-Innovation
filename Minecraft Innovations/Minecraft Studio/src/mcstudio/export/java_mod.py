@@ -16,6 +16,7 @@ from mcstudio.codegen.entity import generate_entity_class, generate_entity_rende
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.particles import generate_particle_class
 from mcstudio.codegen.potions import generate_brewing_class
+from mcstudio.codegen.recipes import generate_recipe_class, nbt_serializers, wrap_with_nbt
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
@@ -42,6 +43,7 @@ def groovy_string(text: str) -> str:
 class JavaModExporter(Exporter):
     """Base for the four mod loaders. ``versions`` lists the Minecraft versions a loader is pinned for."""
 
+    has_code = True
     versions: dict[str, dict]
     get = ""  # what turns a registry field into the registered thing
     requires: dict[str, str] = {}  # mods the export needs next to its loader, with their oldest version
@@ -80,6 +82,10 @@ class JavaModExporter(Exporter):
         if project.potions:
             self._write_potion_registry()
         self._write_brewing()
+        if self._needs_recipe_registry():
+            self._write_recipe_registry()
+        for kind in project.recipe_types:
+            self._write_java(kind.java_class_name, generate_recipe_class(kind, self.pkg, self.cls, self.mc, self.get))
         if project.particles:
             self._write_particle_registry()
             for particle in project.particles:
@@ -184,6 +190,9 @@ class JavaModExporter(Exporter):
     def _write_potion_registry(self) -> None: ...
 
     @abstractmethod
+    def _write_recipe_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_screen_registry(self) -> None: ...
 
     @abstractmethod
@@ -200,6 +209,13 @@ class JavaModExporter(Exporter):
         """Add the project's features and mob spawns to existing biomes."""
 
     # --- Shared pieces ---
+
+    def _needs_recipe_registry(self) -> bool:
+        return bool(self.project.recipe_types or nbt_serializers(self.project, self.mc))
+
+    def _recipe_to_json(self, recipe, project: ModProject, version: McVersion) -> dict:
+        data = super()._recipe_to_json(recipe, project, version)
+        return wrap_with_nbt(project, recipe, data) if recipe.result_nbt and not version.modern else data
 
     def _brews(self) -> bool:
         return any(isinstance(r, BrewingRecipe) for r in self.project.recipes)

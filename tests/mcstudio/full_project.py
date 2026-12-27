@@ -20,6 +20,8 @@ from mcstudio.model.project import ModProject
 from mcstudio.model.potion import Potion, PotionEffect
 from mcstudio.model.recipe import (
     BrewingRecipe,
+    CustomRecipe,
+    CustomRecipeType,
     BlastingRecipe, CampfireRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.screen import Screen, Widget, WidgetType
@@ -286,15 +288,25 @@ def _data(p: ModProject) -> None:
     p.add_potion(Potion("deep/focus-2", [PotionEffect("minecraft:regeneration", 200)], "Deep Focus"))
     p.add_recipe(BrewingRecipe("brew_focus", "magic_gem", "focus"))
     p.add_recipe(BrewingRecipe("brew_deep", "minecraft:redstone", "fullmod:deep/focus-2", "focus"))
+    p.add_recipe_type(CustomRecipeType("crushing", 3, [
+        DataField("time", DataType.INTEGER, 100), DataField("needs_water", DataType.BOOLEAN), DataField("energy", DataType.LONG, 5_000_000_000),
+        DataField("bonus_chance", DataType.DECIMAL, 0.25), DataField("sound_name", DataType.TEXT, "crunch"), DataField("spot", DataType.BLOCK_POS),
+    ]))
+    p.add_recipe_type(CustomRecipeType("melting"))
+    p.add_recipe(CustomRecipe("crush/ore", "crushing", ["magic_ore", "#minecraft:planks"], gem, 3, {
+        "time": 40, "needs_water": True, "energy": 6_000_000_000, "bonus_chance": 0.5, "sound_name": 'a "loud" one', "spot": [1, 64, -5],
+    }, "{Charge:5}"))
+    p.add_recipe(CustomRecipe("crush/dirt", "crushing", ["minecraft:dirt"], "minecraft:sand"))
+    p.add_recipe(CustomRecipe("melt", "melting", ["minecraft:sand"], "minecraft:glass", 2))
     p.add_recipe(ShapedRecipe("ore_block", ["GG", "PP"], {"G": gem, "P": "#minecraft:planks"}, ore, 2))
-    p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4))
-    p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7))
+    p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4, "{Charge:5}"))
+    p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7, result_nbt="{Charge:5}"))
     p.add_recipe(BlastingRecipe("blast", ore, gem))
     p.add_recipe(SmokingRecipe("smoke", "minecraft:beef", "fullmod:steak-2"))
     p.add_recipe(CampfireRecipe("campfire", "minecraft:beef", "fullmod:steak-2", 0.35, 300))
-    p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2))
+    p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2, "{Charge:5}"))
     p.add_recipe(SmithingRecipe(
-        "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe",
+        "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe", "{Charge:5}",
     ))
 
     p.add_loot_table(LootTable("chests/treasure", "chest", [LootPool(1, 3, 1.0, [

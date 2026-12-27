@@ -385,6 +385,7 @@ dependencies {{
             (project.sounds, "Sounds"),
             (project.particles, "Particles"),
             (project.potions, "Potions"),
+            (self._needs_recipe_registry(), "Recipes"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),

@@ -124,7 +124,7 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `project` | Complete mod project container with JSON save/load, registry management, Java class/package name generation, creative tab label, duplicate ID enforcement across all registries |
 | `block` | Block definitions -- 14 material types, hardness, resistance, luminance, tool requirements, drops, collision, transparency, tags. Resource location ID validation |
 | `item` | Item definitions -- stack sizes, creative tabs, food properties (nutrition, saturation, meat, always-edible), tool properties (tier, damage, speed, durability), tags. Resource location ID validation |
-| `recipe` | All 8 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, campfire cooking, stonecutting, smithing transform |
+| `recipe` | All 8 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, campfire cooking, stonecutting, smithing transform -- plus brewing, and recipe types of your own |
 | `loot` | Loot tables with pools, weighted entries (items, tags, other tables or nothing), conditions such as biome, looting and tools, and functions such as NBT, enchanting and exploration maps |
 | `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 19 AI goal types (with a choice of whom to attack or flee from, and an owner to follow, defend and obey), entity attributes, spawn rules with biomes, light, blocks, height and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
@@ -171,7 +171,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1193 passing tests across 22 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1239 passing tests across 24 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -221,7 +221,7 @@ session.undo()
 ```
 
 - **Undo and redo** work on the whole project. A change that goes wrong halfway never happened, a dragged slider is one step, and the session knows whether there is anything to save.
-- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all nine recipe types, including brewing: mods can add their own potions, and every loader gets the code that teaches a brewing stand to make them.
+- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all nine recipe types, including brewing: mods can add their own potions, and every loader gets the code that teaches a brewing stand to make them. The result can carry extra data, such as `{Charge:5}`. If your mod has its own machine, `RecipeTypeEditor` makes a new recipe type for it: pick how many slots it has and which values each recipe needs, like a time. The mod gets a Java class that finds the right recipe for what's in the machine, on every loader.
 
 - **The loot table editor** (`LootTableEditor`) shows a table as a tree of pools and entries. Drag an entry's chance to 25% and it works out the weights, and `average_drops()` tells you what a chest really gives, luck, random chances and tables inside tables included.
 
@@ -246,6 +246,10 @@ Our favorite find so far is a crash in Minecraft's own code. When the game place
 Vanilla Minecraft never runs into it, because the only lakes it still generates are lava, and those skip the frost check. A mod with a water lake can. It compiled fine, and only showed up once a real server started generating the test mod's world.
 
 The fix: Minecraft Studio's water lakes never start on that last row or column. Lava lakes can still go anywhere.
+
+### The smithing table that wipes your data
+
+On 1.20, a recipe can't say that its result has extra data, so the Studio gives the mod its own recipe reader for that. It worked in the crafting table, the furnace and the stonecutter, and failed in the smithing table. That one makes the item, then replaces the item's data with whatever the old tool had. Reading the recipe file back would never have shown it. Putting a real axe in a real smithing table did. The fix: on 1.20, those smithing recipes add their data last, and it goes on top of the old tool's.
 
 ### The brewing stand that eats bottles
 

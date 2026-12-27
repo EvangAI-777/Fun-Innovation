@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .block import Block
 from .item import Item
-from .recipe import Recipe
+from .recipe import CustomRecipeType, Recipe
 from .loot import LootTable
 from .entity import EntityType
 from .worldgen import Biome
@@ -54,6 +54,7 @@ class ModProject:
     entities: list[EntityType] = field(default_factory=list)
     biomes: list[Biome] = field(default_factory=list)
     recipes: list[Recipe] = field(default_factory=list)
+    recipe_types: list[CustomRecipeType] = field(default_factory=list)
     loot_tables: list[LootTable] = field(default_factory=list)
     advancements: list[Advancement] = field(default_factory=list)
     event_handlers: list[EventHandler] = field(default_factory=list)
@@ -112,6 +113,15 @@ class ModProject:
             raise ValueError(f"Duplicate recipe ID: {recipe.recipe_id!r}")
         self.recipes.append(recipe)
         return recipe
+
+    def add_recipe_type(self, recipe_type: CustomRecipeType) -> CustomRecipeType:
+        if self.get_recipe_type(recipe_type.type_id):
+            raise ValueError(f"Duplicate recipe type ID: {recipe_type.type_id!r}")
+        self.recipe_types.append(recipe_type)
+        return recipe_type
+
+    def get_recipe_type(self, type_id: str) -> CustomRecipeType | None:
+        return next((t for t in self.recipe_types if t.type_id == type_id), None)
 
     def add_loot_table(self, loot_table: LootTable) -> LootTable:
         self.loot_tables.append(loot_table)
@@ -207,6 +217,7 @@ class ModProject:
                 classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
         classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.attachments]
         classes += [(p.java_class_name, f"packet {p.packet_id!r}") for p in self.packets]
+        classes += [(t.java_class_name, f"recipe type {t.type_id!r}") for t in self.recipe_types]
         classes += [(p.java_class_name, f"particle {p.particle_id!r}") for p in self.particles]
         for screen in self.screens:
             classes += [(c, f"screen {screen.screen_id!r}") for c in (screen.menu_class_name, screen.screen_class_name)]
@@ -229,6 +240,7 @@ class ModProject:
             "entities": [e.to_dict() for e in self.entities],
             "biomes": [b.to_dict() for b in self.biomes],
             "recipes": [r.to_dict() for r in self.recipes],
+            "recipe_types": [t.to_dict() for t in self.recipe_types],
             "loot_tables": [lt.to_dict() for lt in self.loot_tables],
             "advancements": [a.to_dict() for a in self.advancements],
             "event_handlers": [h.to_dict() for h in self.event_handlers],
@@ -272,6 +284,8 @@ class ModProject:
         for bd in data.get("biomes", []):
             project.add_biome(Biome.from_dict(bd))
         from .recipe import recipe_from_dict
+        for td in data.get("recipe_types", []):
+            project.add_recipe_type(CustomRecipeType.from_dict(td))
         for rd in data.get("recipes", []):
             project.add_recipe(recipe_from_dict(rd))
         for ld in data.get("loot_tables", []):

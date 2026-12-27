@@ -6,6 +6,7 @@ from abc import abstractmethod
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.potions import new_potion, write_effect_lookup
+from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, write_nbt_serializers, write_simple_type
 from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
@@ -80,6 +81,7 @@ class DeferredExporter(JavaModExporter):
             (project.sounds, "Sounds"),
             (project.particles, "Particles"),
             (project.potions, "Potions"),
+            (self._needs_recipe_registry(), "Recipes"),
             (project.attachments, "Attachments"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -255,6 +257,38 @@ class DeferredExporter(JavaModExporter):
             )
         write_effect_lookup(w, self.mc)
         self._close_registry(w, "Potions", [f"POTIONS.register({self.bus});"])
+
+    def _write_recipe_registry(self) -> None:
+        w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.item.crafting.RecipeSerializer")
+        self._open_registry(w, "Recipes")
+        starts = [f"SERIALIZERS.register({self.bus});"]
+        w.field(
+            "public static final", "DeferredRegister<RecipeSerializer<?>>", "SERIALIZERS", self._create_register("RECIPE_SERIALIZER"),
+        )
+        w.line()
+        if self.project.recipe_types:
+            w.add_import("net.minecraft.world.item.crafting.RecipeType")
+            w.field("public static final", "DeferredRegister<RecipeType<?>>", "TYPES", self._create_register("RECIPE_TYPE"))
+            starts.append(f"TYPES.register({self.bus});")
+        for kind in self.project.recipe_types:
+            name, recipe = kind.java_constant, kind.java_class_name
+            w.field(
+                "public static final", self._holder("RecipeType<?>", f"RecipeType<{recipe}>"), name,
+                f'TYPES.register("{kind.type_id}", () -> {new_recipe_type(self.project, kind)})',
+            )
+            w.field(
+                "public static final", self._holder("RecipeSerializer<?>", f"RecipeSerializer<{recipe}>"), f"{name}_SERIALIZER",
+                f'SERIALIZERS.register("{kind.type_id}", {recipe}.Serializer::new)',
+            )
+        if self.project.recipe_types:
+            write_simple_type(w)
+        for name, java_class in nbt_serializers(self.project, self.mc):
+            w.field(
+                "public static final", self._holder("RecipeSerializer<?>", "RecipeSerializer<?>"), name.upper(),
+                f'SERIALIZERS.register("{name}", () -> new {java_class}())',
+            )
+        write_nbt_serializers(w, self.project, self.mc)
+        self._close_registry(w, "Recipes", starts)
 
     def _write_screen_registry(self) -> None:
         w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.inventory.MenuType")

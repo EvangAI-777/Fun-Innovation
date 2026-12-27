@@ -8,6 +8,7 @@ from .item import Item, FoodProperties, ToolProperties, ToolTier, CreativeTab
 from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
     SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, BrewingRecipe,
+    CustomRecipe, CustomRecipeType,
 )
 from .loot import LootTable, LootPool, LootEntry, LootEntryType, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
@@ -31,6 +32,7 @@ __all__ = [
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
     "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe", "BrewingRecipe",
+    "CustomRecipe", "CustomRecipeType",
     "Potion", "PotionEffect",
     "LootTable", "LootPool", "LootEntry", "LootEntryType", "LootCondition", "LootFunction",
 ]

@@ -12,7 +12,7 @@ from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
 from mcstudio.codegen.potions import potion_name
-from mcstudio.model.recipe import BrewingRecipe
+from mcstudio.model.recipe import BrewingRecipe, CustomRecipe
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
@@ -108,6 +108,8 @@ def _check_paths(project: ModProject) -> None:
 class Exporter(ABC):
     """Base class for all mod project exporters."""
 
+    has_code = False  # whether the export has the mod's Java, and not only its files
+
     @abstractmethod
     def loader_name(self) -> str: ...
 
@@ -192,6 +194,8 @@ class Exporter(ABC):
         for recipe in project.recipes:
             if isinstance(recipe, BrewingRecipe):
                 continue  # Minecraft has no file for these, so mods add them in Java
+            if isinstance(recipe, CustomRecipe) and not self.has_code:
+                continue  # Only the mod knows this type
             path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
             self._write_json(path, self._recipe_to_json(recipe, project, version))
         for table in self._loot_tables(project):
@@ -353,7 +357,10 @@ class Exporter(ABC):
             return version.ingredient(full(item_id))
 
         def result(count: int | None = None) -> dict:
-            return version.item(full(recipe.result)) | ({} if count is None else {"count": count})
+            made = version.item(full(recipe.result)) | ({} if count is None else {"count": count})
+            if recipe.result_nbt and components:
+                made["components"] = {"minecraft:custom_data": recipe.result_nbt}
+            return made
 
         if isinstance(recipe, ShapedRecipe):
             return {
@@ -395,6 +402,12 @@ class Exporter(ABC):
                 "addition": ingredient(recipe.addition),
                 "result": result(),
             }
+        if isinstance(recipe, CustomRecipe):
+            return {
+                "type": f"{project.mod_id}:{recipe.type_id}",
+                "ingredients": [ingredient(i) for i in recipe.ingredients],
+                "result": result(recipe.count),
+            } | recipe.values
         raise ValueError(f"Unknown recipe type: {type(recipe)}")
 
     def _condition_to_json(self, condition: LootCondition, params: dict | None, version: McVersion) -> dict:

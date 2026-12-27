@@ -36,14 +36,20 @@ import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.SmithingMenu;
+import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -170,7 +176,70 @@ public class ServerChecks {
         if (loot.size() != 3) return;
         check(loot.get(0).is(ItemTags.PLANKS) && loot.get(0).getCount() == 3, "loot from a tag, got " + loot.get(0));
         check(loot.get(1).is(FullmodItems.MAGIC_GEM/*GET*/), "loot from another table, got " + loot.get(1));
-        check(loot.get(2).is(Items.STICK) && String.valueOf(/*LOOT_NBT*/).contains("Charge:5"), "loot with NBT, got " + loot.get(2));
+        check(loot.get(2).is(Items.STICK) && isCharged(loot.get(2)), "loot with NBT, got " + loot.get(2));
+    }
+
+    private static boolean isCharged(ItemStack stack) {
+        return String.valueOf(/*NBT*/).contains("Charge:5");
+    }
+
+    private static ItemStack craft(AbstractContainerMenu menu, int result, Item... items) {
+        for (int i = 0; i < items.length; i++) menu.getSlot(result == 0 ? i + 1 : i).set(new ItemStack(items[i]));
+        return menu.getSlot(result).getItem();
+    }
+
+    /** Makes items with extra data in the real crafting table, furnace, stonecutter and smithing table. */
+    private static void checkCrafting(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = connectedPlayer(helper);
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 1, 3));
+        ContainerLevelAccess access = ContainerLevelAccess.create(level, pos);
+        Item ore = FullmodBlocks.MAGIC_ORE/*GET*/.asItem(), gem = FullmodItems.MAGIC_GEM/*GET*/;
+
+        ItemStack gems = craft(new CraftingMenu(1, player.getInventory(), access), 0, ore, Items.STICK);
+        check(gems.is(gem) && gems.getCount() == 4 && isCharged(gems), "crafting with NBT, got " + gems);
+        ItemStack axe = craft(new SmithingMenu(1, player.getInventory(), access), 3, Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, Items.IRON_AXE, gem);
+        check(axe.is(FullmodItems.MAGIC_AXE/*GET*/) && isCharged(axe), "smithing with NBT, got " + axe);
+        StonecutterMenu cutter = new StonecutterMenu(1, player.getInventory(), access);
+        craft(cutter, 1, ore);
+        cutter.clickMenuButton(player, 0);
+        ItemStack cut = cutter.getSlot(1).getItem();
+        check(cut.is(gem) && cut.getCount() == 2 && isCharged(cut), "stonecutting with NBT, got " + cut);
+
+        level.setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState());
+        FurnaceBlockEntity furnace = (FurnaceBlockEntity) level.getBlockEntity(pos);
+        furnace.setItem(0, new ItemStack(ore));
+        furnace.setItem(1, new ItemStack(Items.COAL));
+        for (int i = 0; i < 202; i++) AbstractFurnaceBlockEntity.serverTick(level, pos, level.getBlockState(pos), furnace);
+        check(furnace.getItem(2).is(gem) && isCharged(furnace.getItem(2)), "smelting with NBT, got " + furnace.getItem(2));
+        level.removeBlock(pos, false);
+    }
+
+    /** Recipes of the mod's own types: found by what is in the slots, and the same after being sent to a player. */
+    private static void checkCustomRecipes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack ore = new ItemStack(FullmodBlocks.MAGIC_ORE/*GET*/), planks = new ItemStack(Items.OAK_PLANKS), none = ItemStack.EMPTY;
+        CrushingRecipe crush = CrushingRecipe.find(level, ore, planks, none).orElse(null);
+        check(crush != null, "finding a custom recipe");
+        if (crush == null) return;
+        /*SEND_RECIPE*/
+        for (CrushingRecipe recipe : new CrushingRecipe[] {crush, sent}) {
+            String which = recipe == crush ? "" : " after sending it";
+            check(recipe.time == 40 && recipe.needsWater && recipe.energy == 6_000_000_000L && recipe.bonusChance == 0.5f
+                && recipe.soundName.equals("a \"loud\" one") && recipe.spot.equals(new BlockPos(1, 64, -5)), "values of a custom recipe" + which);
+            check(recipe.result.is(FullmodItems.MAGIC_GEM/*GET*/) && recipe.result.getCount() == 3 && isCharged(recipe.result),
+                "result of a custom recipe" + which + ", got " + recipe.result);
+            check(recipe.ingredients.size() == 2 && recipe.ingredients.get(1).test(planks) && !recipe.ingredients.get(1).test(ore),
+                "ingredients of a custom recipe" + which);
+        }
+        check(CrushingRecipe.find(level, planks, ore, none).isEmpty(), "ingredients in the wrong slots");
+        check(CrushingRecipe.find(level, ore, planks, ore).isEmpty(), "something extra in the last slot");
+        check(CrushingRecipe.find(level, ore).isEmpty(), "a missing ingredient");
+        CrushingRecipe dirt = CrushingRecipe.find(level, new ItemStack(Items.DIRT), none, none).orElse(null);
+        check(dirt != null && dirt.time == 100 && !dirt.needsWater && dirt.energy == 5_000_000_000L && dirt.bonusChance == 0.25f
+            && dirt.soundName.equals("crunch") && dirt.spot.equals(BlockPos.ZERO), "defaults of a custom recipe");
+        check(MeltingRecipe.find(level, new ItemStack(Items.SAND)).filter(r -> r.result.is(Items.GLASS) && r.result.getCount() == 2).isPresent(),
+            "a recipe type without fields");
     }
 
     private static ItemStack bottle(Item item, String potion) {
@@ -369,6 +438,8 @@ public class ServerChecks {
         checkAttachments(helper);
         checkPackets(helper);
         checkScreens(helper);
+        checkCrafting(helper);
+        checkCustomRecipes(helper);
         checkBrewing(helper);
         checkLoot(helper);
         checkHound(helper);

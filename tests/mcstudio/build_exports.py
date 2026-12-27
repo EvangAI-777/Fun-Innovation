@@ -184,11 +184,18 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
+        "SEND_RECIPE": """net.minecraft.network.RegistryFriendlyByteBuf buffer = new net.minecraft.network.RegistryFriendlyByteBuf(
+            Unpooled.buffer(), level.registryAccess());
+        net.minecraft.world.item.crafting.Recipe.STREAM_CODEC.encode(buffer, crush);
+        CrushingRecipe sent = (CrushingRecipe) net.minecraft.world.item.crafting.Recipe.STREAM_CODEC.decode(buffer);""" if mc.modern else
+                       f"""FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new CrushingRecipe.Serializer().toNetwork(buffer, crush);
+        CrushingRecipe sent = new CrushingRecipe.Serializer().fromNetwork({'crush.id, ' if version == '1.20.1' else ''}buffer);""",
         "HAS_RECIPE": "server.getRecipeManager().getRecipes().stream().anyMatch(r -> "
                       + ("r.id().location()" if mc.modern else old_recipe) + ".equals(id(recipe)))",
         "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
                       if mc.modern else "server.getLootData().getLootTable(id(table))",
-        "LOOT_NBT": "loot.get(2)." + ("get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)" if mc.modern else "getTag()"),
+        "NBT": "stack." + ("get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)" if mc.modern else "getTag()"),
         "ADVANCEMENT": f"server.getAdvancements().{'getAdvancement' if version == '1.20.1' else 'get'}(id(advancement))",
         "PLAINS": biome("minecraft:plains"),
         "OWN_BIOME": biome("fullmod:crystal_caves"),

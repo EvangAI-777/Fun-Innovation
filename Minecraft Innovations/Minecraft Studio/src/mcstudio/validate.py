@@ -18,7 +18,7 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
-from mcstudio.codegen import attachments, network, screens
+from mcstudio.codegen import attachments, network, recipes, screens
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
@@ -33,7 +33,7 @@ from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategor
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
-    RECIPE_TYPES, BrewingRecipe, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe,
+    RECIPE_TYPES, BrewingRecipe, CustomRecipe, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.packet import PacketDirection
 from mcstudio.model.screen import Screen, Widget, WidgetType
@@ -152,6 +152,16 @@ def _is_whole_number(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and -(2**31) <= value < 2**31
 
 
+# What each type of data field accepts, and what to call it
+_VALUES = {
+    DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
+    DataType.INTEGER: (_is_whole_number, "a whole number"),
+    DataType.LONG: (lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
+    DataType.DECIMAL: (_is_java_float, "a number"),
+    DataType.TEXT: (lambda v: isinstance(v, str), "text"),
+    DataType.BLOCK_POS: (lambda v: isinstance(v, (list, tuple)) and len(v) == 3 and all(map(_is_whole_number, v)), "a position like [1, 64, 5]"),
+}
+
 # What each type in the model accepts, and what to call it
 _PLAIN_TYPES = {
     str: (lambda v: isinstance(v, str), "text"),
@@ -261,7 +271,7 @@ class _Validator:
         self._ids()
         self._java_names()
         for check in (
-            self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
+            self._blocks, self._items, self._entities, self._biomes, self._recipes, self._recipe_types, self._loot_tables,
             self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
             self._config,
         ):
@@ -362,6 +372,7 @@ class _Validator:
             "entity": [e.entity_id for e in project.entities],
             "biome": [b.biome_id for b in project.biomes],
             "recipe": [r.recipe_id for r in project.recipes],
+            "recipe type": [t.type_id for t in project.recipe_types],
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
@@ -405,6 +416,8 @@ class _Validator:
             "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
             "particle": [("PARTICLES", "")] + [(p.java_constant, p.particle_id) for p in project.particles],
             "potion": [("POTIONS", "")] + [(p.java_constant, p.potion_id) for p in project.potions],
+            "recipe type": [("SERIALIZERS", ""), ("TYPES", ""), ("WITH_NBT", ""), ("SMITHING_WITH_NBT", "")]
+            + [(n, t.type_id) for t in project.recipe_types for n in (t.java_constant, f"{t.java_constant}_SERIALIZER")],
             "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
             "screen": [("MENUS", "")] + [(s.java_constant, s.screen_id) for s in project.screens],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
@@ -436,15 +449,9 @@ class _Validator:
             name = f"field {field.name!r}"
             if field.java_name in _JAVA_KEYWORDS or field.java_name in reserved:
                 self.error(where, f"{name} has a name that Java or Minecraft already uses here. Pick another one")
-            fits, kind = {
-                DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
-                DataType.INTEGER: (_is_whole_number, "a whole number"),
-                DataType.LONG: (
-                    lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
-                DataType.DECIMAL: (_is_java_float, "a number"),
-                DataType.TEXT: (lambda v: isinstance(v, str), "text"),
-                DataType.BLOCK_POS: (lambda v: False, "left out, as a position always starts at 0 0 0"),
-            }[field.data_type]
+            fits, kind = _VALUES[field.data_type]
+            if field.data_type == DataType.BLOCK_POS:
+                fits, kind = (lambda v: False), "left out, as a position always starts at 0 0 0"
             if field.default is not None and not fits(field.default):
                 self.error(where, f"the default of {name} must be {kind}, got {field.default!r}")
 
@@ -648,6 +655,9 @@ class _Validator:
                 ingredients = recipe.ingredients
             elif isinstance(recipe, SmithingRecipe):
                 ingredients = [recipe.template, recipe.base, recipe.addition]
+            elif isinstance(recipe, CustomRecipe):
+                ingredients = recipe.ingredients
+                self._custom_recipe(where, recipe)
             elif isinstance(recipe, BrewingRecipe):
                 self._brewing(where, recipe, makes)
                 continue
@@ -661,6 +671,8 @@ class _Validator:
             if not 1 <= count <= most:
                 report = self.error if count < 1 or self.mc.at_least("1.20.5") else self.warn
                 report(where, f"makes {count} of {recipe.result!r}, but it should be 1 to {most}, the size of a stack")
+            if recipe.result_nbt:
+                self._nbt(where, "the nbt of the result", recipe.result_nbt)
             if getattr(recipe, "cooking_time", 1) < 1:
                 self.warn(where, f"cooking_time should be at least 1, got {recipe.cooking_time}")
             if getattr(recipe, "experience", 0) < 0:
@@ -672,9 +684,36 @@ class _Validator:
                 uses = tuple(sorted(uses))
             elif isinstance(recipe, StonecuttingRecipe):
                 uses += (self._full_id(recipe.result),)
-            other = makes.setdefault((recipe.recipe_type(), uses), recipe.recipe_id)
+            kind = recipe.type_id if isinstance(recipe, CustomRecipe) else recipe.recipe_type()
+            other = makes.setdefault((kind, uses), recipe.recipe_id)
             if other != recipe.recipe_id:
                 self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _custom_recipe(self, where: str, recipe: CustomRecipe) -> None:
+        kind = self.project.get_recipe_type(recipe.type_id)
+        if kind is None:
+            self.error(where, f"the project has no recipe type {recipe.type_id!r}")
+            return
+        if not 1 <= len(recipe.ingredients) <= kind.inputs:
+            self.error(where, f"has {len(recipe.ingredients)} ingredients, but {kind.type_id!r} takes 1 to {kind.inputs}")
+        fields = {f.name: f for f in kind.fields}
+        for name, value in recipe.values.items():
+            if name not in fields:
+                self.error(where, f"sets {name!r}, but recipe type {kind.type_id!r} has no field with that name")
+            elif not (check := _VALUES[fields[name].data_type])[0](value):
+                self.error(where, f"{name!r} must be {check[1]}, got {_show(value)}")
+
+    def _recipe_types(self) -> None:
+        used = {r.type_id for r in self.project.recipes if isinstance(r, CustomRecipe)}
+        for kind in self.project.recipe_types:
+            where = f"recipe type {kind.type_id!r}"
+            self._data_fields(where, kind.fields, recipes.RESERVED_FIELDS)
+            if kind.inputs < 1:
+                self.error(where, f"needs at least 1 input, got {kind.inputs}")
+            if len(kind.fields) > recipes.MAX_FIELDS:
+                self.error(where, f"has {len(kind.fields)} fields, but Minecraft can read at most {recipes.MAX_FIELDS}")
+            if kind.type_id not in used:
+                self.warn(where, "no recipe uses it, so its machine can't make anything")
 
     def _brewing(self, where: str, recipe: BrewingRecipe, makes: dict) -> None:
         self._reference(where, recipe.ingredient, "item", what="ingredient", air=False)
@@ -784,6 +823,10 @@ class _Validator:
             found |= more
         return found
 
+    def _nbt(self, where: str, what: str, nbt) -> None:
+        if not isinstance(nbt, str) or not nbt.strip().startswith("{") or not nbt.strip().endswith("}"):
+            self.error(where, f"{what} must be text like {{Charge:5}}, got {nbt!r}")
+
     def _functions(self, where: str, what: str, entry: LootEntry) -> None:
         used = {f.value for f in entry.functions}
         for name in entry.function_params:
@@ -792,9 +835,7 @@ class _Validator:
         for function in dict.fromkeys(entry.functions):
             settings = entry.function_params.get(function.value) or {}
             if function == LootFunction.SET_NBT:
-                nbt = settings.get("nbt", "{}")
-                if not isinstance(nbt, str) or not nbt.strip().startswith("{") or not nbt.strip().endswith("}"):
-                    self.error(where, f"the nbt of {what} must be text like {{Charge:5}}, got {nbt!r}")
+                self._nbt(where, f"the nbt of {what}", settings.get("nbt", "{}"))
             elif function == LootFunction.EXPLORATION_MAP:
                 if entry.entry_type == LootEntryType.ITEM and entry.item_id != "minecraft:map":
                     self.warn(where, f"{what} has exploration_map, but only minecraft:map can become a map")

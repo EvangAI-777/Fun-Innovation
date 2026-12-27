@@ -18,11 +18,12 @@ from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import fields
 
-from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe
+from mcstudio.model.recipe import RECIPE_TYPES, CustomRecipe, CustomRecipeType, Recipe, ShapedRecipe, ShapelessRecipe
 from mcstudio.validate import Problem, validate, vanilla_names
 
 from .session import EditSession
 
+VANILLA_KINDS = tuple(k for k in RECIPE_TYPES if k != "custom")
 GRID_KINDS = ("crafting_shaped", "crafting_shapeless")
 _GRID = tuple(range(9))
 _SMALL_GRID = (0, 1, 3, 4)  # what fits in the player's own 2x2 grid
@@ -32,30 +33,39 @@ Slot = int | str
 
 def slots_of(kind: str) -> tuple[Slot, ...]:
     """The slots a kind of recipe has. Crafting has 0 to 8, counted like the game does: row by row from the top left."""
-    if kind not in RECIPE_TYPES:
-        raise ValueError(f"Unknown kind of recipe: {kind!r}. Available: {', '.join(RECIPE_TYPES)}")
+    if kind not in VANILLA_KINDS:
+        raise ValueError(f"Unknown kind of recipe: {kind!r}. Available: {', '.join(VANILLA_KINDS)}")
     if kind in GRID_KINDS:
         return _GRID
     return {"smithing_transform": ("template", "base", "addition"), "brewing": ("base", "ingredient")}.get(kind, ("ingredient",))
 
 
-def options_of(kind: str) -> dict[str, int | float]:
-    """The numbers a kind of recipe has besides its slots, with their defaults."""
+def options_of(kind: str) -> dict[str, int | float | str]:
+    """What a kind of recipe has besides its slots, with the defaults: numbers, and extra data for the result."""
     slots_of(kind)
-    return {f.name: f.default for f in fields(RECIPE_TYPES[kind]) if f.name in ("count", "experience", "cooking_time")}
+    return _options(RECIPE_TYPES[kind])
+
+
+def _options(recipe_class: type) -> dict[str, int | float | str]:
+    return {f.name: f.default for f in fields(recipe_class) if f.name in ("count", "experience", "cooking_time", "result_nbt")}
 
 
 class RecipeEditor:
     """One recipe being made or changed."""
 
     def __init__(self, session: EditSession, recipe_id: str, kind: str = "crafting_shaped") -> None:
-        """Start a new recipe. Use ``open`` for one that is already in the project."""
+        """Start a new recipe. Use ``open`` for one that is already in the project.
+
+        ``kind`` is one of Minecraft's, or one of the mod's own recipe types with its full ID, such as ``mymod:crushing``.
+        Those have slots 0, 1, 2 and so on, and ``values`` for the fields of the type.
+        """
         self.session = session
         self.recipe_id = recipe_id
         self.kind = kind
         self.slots: dict[Slot, str] = {}
         self.result = ""
-        self.options = options_of(kind)
+        self.options = self._options_of(kind)
+        self.values: dict = {}
         self._opened: str | None = None
 
     @classmethod
@@ -64,7 +74,8 @@ class RecipeEditor:
         recipe = next((r for r in session.project.recipes if r.recipe_id == recipe_id), None)
         if recipe is None:
             raise ValueError(f"The project has no recipe {recipe_id!r}")
-        editor = cls(session, recipe_id, recipe.recipe_type())
+        custom = isinstance(recipe, CustomRecipe)
+        editor = cls(session, recipe_id, f"{session.project.mod_id}:{recipe.type_id}" if custom else recipe.recipe_type())
         editor._opened = recipe_id
         editor.result = recipe.result
         editor.options = {name: getattr(recipe, name) for name in editor.options}
@@ -73,8 +84,9 @@ class RecipeEditor:
                 for x, symbol in enumerate(row):
                     if symbol != " ":
                         editor.slots[y * 3 + x] = recipe.key.get(symbol, symbol)
-        elif isinstance(recipe, ShapelessRecipe):
+        elif isinstance(recipe, (ShapelessRecipe, CustomRecipe)):
             editor.slots = dict(enumerate(recipe.ingredients))
+            editor.values = dict(getattr(recipe, "values", {}))
         else:
             editor.slots = {slot: getattr(recipe, slot) for slot in slots_of(editor.kind)}
         return editor
@@ -111,29 +123,42 @@ class RecipeEditor:
         if count is not None:
             self.set_option("count", count)
 
-    def set_option(self, name: str, value: int | float) -> None:
-        """Set count, experience or cooking_time, if this kind of recipe has it."""
+    def set_option(self, name: str, value: int | float | str) -> None:
+        """Set count, experience, cooking_time or result_nbt, if this kind of recipe has it."""
         if name not in self.options:
             raise ValueError(f"A {self.kind} recipe has no {name}. It has: {', '.join(self.options) or 'nothing to set'}")
         self.options[name] = value
 
+    def set_value(self, name: str, value: bool | int | float | str | list | None) -> None:
+        """Set a field of the mod's own recipe type. None goes back to the type's default."""
+        kind = self._custom_type(self.kind)
+        names = [f.name for f in kind.fields] if kind else []
+        if name not in names:
+            raise ValueError(f"A {self.kind} recipe has no field {name!r}. It has: {', '.join(names) or 'none'}")
+        if value is None:
+            self.values.pop(name, None)
+        else:
+            self.values[name] = value
+
     def change_kind(self, kind: str) -> None:
         """Turn this into another kind of recipe, and keep whatever still fits."""
-        old, new = slots_of(self.kind), slots_of(kind)
+        old, new = self._slots_of(self.kind), self._slots_of(kind)
         if self.kind != kind and "brewing" in (self.kind, kind):
             # A brewing stand turns potions into potions, so only the item in the middle means the same elsewhere
             item = self.slots.get("ingredient") or next((self.slots[s] for s in old if s in self.slots), None)
             self.slots = {} if item is None else {4 if new == _GRID else new[0] if kind != "brewing" else "ingredient": item}
             self.result = ""
-        elif (self.kind in GRID_KINDS) != (kind in GRID_KINDS) or len(old) != len(new):
+        elif old != new:
             first = [self.slots[s] for s in old if s in self.slots]
             # One ingredient goes in the middle of an empty grid, which is where people put it
             order = [4, *(s for s in new if s != 4)] if new == _GRID and len(first) == 1 else new
             self.slots = dict(zip(order, first))
-        options = options_of(kind)
+        options = self._options_of(kind)
         kept = {n: v for n, v in self.options.items() if n in options}
-        if self.options.get("cooking_time") == options_of(self.kind).get("cooking_time"):
+        if self.options.get("cooking_time") == self._options_of(self.kind).get("cooking_time"):
             kept.pop("cooking_time", None)  # never changed by hand, so take the new kind's own
+        if kind != self.kind:
+            self.values = {}
         self.kind, self.options = kind, options | kept
 
     @property
@@ -159,6 +184,11 @@ class RecipeEditor:
             parts = {"pattern": pattern, "key": key}
         elif self.kind == "crafting_shapeless":
             parts = {"ingredients": [self.slots[s] for s in _GRID if s in self.slots]}
+        elif custom := self._custom_type(self.kind):
+            if missing := [s for s in range(max(self.slots)) if s not in self.slots]:
+                raise ValueError(f"Slot {missing[0]} is empty, but there is something in a later one")
+            ingredients = [self.slots[s] for s in sorted(self.slots)]
+            return CustomRecipe(self.recipe_id, custom.type_id, ingredients, self.result, values=dict(self.values), **self.options)
         else:
             if missing := [s for s in slots_of(self.kind) if s not in self.slots]:
                 raise ValueError(f"The recipe has no {' or '.join(missing)} yet")
@@ -192,9 +222,26 @@ class RecipeEditor:
 
     # --- Inside ---
 
+    def _custom_type(self, kind: str) -> CustomRecipeType | None:
+        namespace, _, type_id = kind.rpartition(":")
+        if not namespace:
+            return None
+        own = self.session.project.get_recipe_type(type_id) if namespace == self.session.project.mod_id else None
+        if own is None:
+            raise ValueError(f"The project has no recipe type {kind!r}")
+        return own
+
+    def _slots_of(self, kind: str) -> tuple[Slot, ...]:
+        custom = self._custom_type(kind)
+        return tuple(range(custom.inputs)) if custom else slots_of(kind)
+
+    def _options_of(self, kind: str) -> dict[str, int | float | str]:
+        return _options(CustomRecipe) if self._custom_type(kind) else options_of(kind)
+
     def _check(self, slot: Slot) -> None:
-        if slot not in slots_of(self.kind) or isinstance(slot, bool):
-            raise ValueError(f"A {self.kind} recipe has no slot {slot!r}. It has: {', '.join(map(str, slots_of(self.kind)))}")
+        slots = self._slots_of(self.kind)
+        if slot not in slots or isinstance(slot, bool):
+            raise ValueError(f"A {self.kind} recipe has no slot {slot!r}. It has: {', '.join(map(str, slots))}")
 
     def _bounds(self) -> tuple[range, range]:
         rows, columns = [s // 3 for s in self.slots], [s % 3 for s in self.slots]
