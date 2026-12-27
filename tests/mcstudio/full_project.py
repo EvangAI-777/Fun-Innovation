@@ -21,6 +21,7 @@ from mcstudio.model.recipe import (
     BlastingRecipe, CampfireRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.screen import Screen, Widget, WidgetType
+from mcstudio.model.particle import Particle, ParticleShape
 from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
@@ -52,6 +53,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     )
     _blocks_and_items(p)
     _sounds(p)
+    _particles(p)
     _entities(p)
     _worldgen(p)
     _data(p)
@@ -192,6 +194,15 @@ def _screens(p: ModProject) -> None:
         Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"], packet="cast_spell",
                packet_values=["true", "7", "8", "1.5", '"clicked"', "minecraft.player.blockPosition()"]),
     ]))
+
+
+def _particles(p: ModProject) -> None:
+    p.add_particle(Particle("gem_spark", count=30, speed=0.2, gravity=0.5, min_lifetime=100, max_lifetime=120, glowing=True))
+    p.add_particle(Particle("magic/puff", ParticleShape.SPHERE, count=40, colors=[0xFF0000, 0x00FF00, 0x0000FF], fade_out=True, spread=0.1,
+                            min_lifetime=80, max_lifetime=80))
+    p.add_particle(Particle("halo", ParticleShape.RING, count=50, speed=0.01, colors=[0xFFD000], collision=False, min_lifetime=80, max_lifetime=80))
+    p.add_particle(Particle("geyser", ParticleShape.CONE, count=60, speed=0.3, gravity=1.0, colors=[0xB0E0FF, 0x3060FF], min_lifetime=60, max_lifetime=80))
+    p.add_particle(Particle("beam", ParticleShape.LINE, count=40, size=4.0, speed=0.0, colors=[0xFF40FF], fade_out=True, min_lifetime=80, max_lifetime=80))
 
 
 def _sounds(p: ModProject) -> None:

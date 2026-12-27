@@ -25,6 +25,7 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import JavaModExporter
+from mcstudio.visual.particle import fly
 
 TARGETS = [
     f"{name}-{version}"
@@ -152,6 +153,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
         "SOUNDS": ids(s.sound_id for s in project.sounds),
+        "PARTICLES": ids(p.particle_id for p in project.particles),
         "BLOCK_ENTITIES": ids(b.block_id for b in project.blocks if b.block_entity),
         "REGISTRIES": "helper.getLevel().registryAccess()" if mc.modern else "",
         "AND_REGISTRIES": ", helper.getLevel().registryAccess()" if mc.modern else "",
@@ -298,9 +300,14 @@ def look(target: str, out: Path) -> str | None:
 
     java = (root / "common" if loader == "architectury" else root) / "src/main/java/com/fullmod/fullmod"
     registry = "lookupOrThrow" if mc.modern else "registryOrThrow"
+    spark = project.particles[0]
     fill = {
         "MOBS": ", ".join(f'"fullmod:{e.entity_id}"' for e in [e for e in project.entities if is_mob(e)][:10]),
         "BLOCKS": ", ".join(f'"fullmod:{b.block_id}"' for b in project.blocks[:10]),
+        "FLIGHT": ", ".join(map(str, fly(spark, (0.5, 130, 0.5), (0.1, 0.3, 0), 20))),
+        "LANDING": ", ".join(map(str, fly(spark, (0.5, 131.5, 0.5), (0.02, 0.1, 0), 60, ground=130))),
+        "BURSTS": " ".join(f"FullmodParticles.{p.spawn_method}(level, {i * 3 - 6}, 102, 4);" for i, p in enumerate(project.particles)),
+        "PARTICLE_COUNT": str(sum(p.count for p in project.particles)),
         "GAME_RULES": "WorldDataConfiguration.DEFAULT.enabledFeatures()" if mc.modern else "",
         "FLAT_WORLD": f"{registry}(Registries.WORLD_PRESET).{'getOrThrow' if mc.modern else 'getHolderOrThrow'}(WorldPresets.FLAT)",
         "LAST_SCREEN": "" if version == "1.20.1" else ", client.screen",

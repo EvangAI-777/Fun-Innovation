@@ -14,6 +14,7 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
+from mcstudio.codegen.particles import generate_particle_class
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
@@ -74,6 +75,10 @@ class JavaModExporter(Exporter):
             self._write_items()
         if project.sounds:
             self._write_sound_registry()
+        if project.particles:
+            self._write_particle_registry()
+            for particle in project.particles:
+                self._write_java(particle.java_class_name, generate_particle_class(particle, self.pkg), "client")
         if project.entities:
             self._write_entities()
         if self._has_client_class():
@@ -168,6 +173,9 @@ class JavaModExporter(Exporter):
     def _write_sound_registry(self) -> None: ...
 
     @abstractmethod
+    def _write_particle_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_screen_registry(self) -> None: ...
 
     @abstractmethod
@@ -186,7 +194,7 @@ class JavaModExporter(Exporter):
     # --- Shared pieces ---
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self.project.screens)
+        return bool(self.project.entities or self.project.screens or self.project.particles)
 
     @property
     def packets(self) -> list[Packet]:

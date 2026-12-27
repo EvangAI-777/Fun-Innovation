@@ -5,14 +5,21 @@ import com.fullmod.fullmod.client.FullmodClientNetwork;
 import com.fullmod.fullmod.client.GemPressScreen;
 import com.fullmod.fullmod.client.WelcomeScreen;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
 
 /** Runs inside the real game window with the exported test mod: looks at it, clicks, types and takes pictures. */
@@ -21,6 +28,28 @@ public class ClientChecks {
 
     private static void check(boolean ok, String what) {
         if (!ok) problems.add(what);
+    }
+
+    private static void near(double[] got, double[] wanted, String what) {
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(got[i] - wanted[i]) > 1e-4) {
+                problems.add(what + " is at " + Arrays.toString(got) + " and not at " + Arrays.toString(wanted));
+                return;
+            }
+        }
+    }
+
+    /** Where one particle is after some ticks. */
+    private static double[] fly(GameWindow window, double height, double speedX, double speedY, int ticks) throws Exception {
+        return window.onClient(client -> {
+            Particle particle = client.particleEngine.createParticle(
+                (SimpleParticleType) BuiltInRegistries.PARTICLE_TYPE.getOptional(ResourceLocation.tryParse("fullmod:gem_spark")).get(),
+                0.5, height, 0.5, speedX, speedY, 0);
+            for (int i = 0; i < ticks; i++) particle.tick();
+            AABB box = particle.getBoundingBox();
+            particle.remove();
+            return new double[] {(box.minX + box.maxX) / 2, box.minY, (box.minZ + box.maxZ) / 2};
+        });
     }
 
     private static ServerPlayer player(MinecraftServer server) {
@@ -135,6 +164,29 @@ public class ClientChecks {
         });
         check(shown.equals("Mana 42"), "a packet to the player, which showed " + shown);
         window.takeScreenshot("packet");
+
+        // Particles fly and land where the Studio's preview says
+        window.command("gamemode spectator @p");
+        window.command("tp @p 0.5 100 -4 0 10");
+        window.waitTicks(10);
+        near(fly(window, 130, 0.1, 0.3, 20), new double[] {/*FLIGHT*/}, "a flying particle");
+        window.command("setblock 0 129 0 minecraft:stone");
+        window.waitTicks(10);
+        near(fly(window, 131.5, 0.02, 0.1, 60), new double[] {/*LANDING*/}, "a landing particle");
+        window.command("setblock 0 129 0 minecraft:air");
+        window.waitTicks(150);
+        int before = window.onClient(client -> Integer.parseInt(client.particleEngine.countParticles()));
+        window.onServer(s -> {
+            ServerLevel level = player(s).serverLevel();
+            /*BURSTS*/
+            return null;
+        });
+        window.waitTicks(12);
+        int shownParticles = window.onClient(client -> Integer.parseInt(client.particleEngine.countParticles())) - before;
+        check(shownParticles == /*PARTICLE_COUNT*/, "every particle of every burst, got " + shownParticles);
+        window.takeScreenshot("particles");
+        window.waitTicks(40);
+        window.takeScreenshot("particles_later");
 
         // Everything else the mod adds, to look at
         window.command("gamemode spectator @p");

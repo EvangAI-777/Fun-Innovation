@@ -312,6 +312,7 @@ public class ServerChecks {
 
         for (String type : new String[] {/*BLOCK_ENTITIES*/}) check(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(id(type)), "block entity " + type);
         for (String sound : new String[] {/*SOUNDS*/}) check(BuiltInRegistries.SOUND_EVENT.containsKey(id(sound)), "sound " + sound);
+        for (String particle : new String[] {/*PARTICLES*/}) check(BuiltInRegistries.PARTICLE_TYPE.containsKey(id(particle)), "particle " + particle);
 
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");

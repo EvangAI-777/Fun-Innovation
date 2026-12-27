@@ -115,6 +115,11 @@ def generate_project_textures(project: ModProject, assets_dir: Path) -> list[Pat
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_make_png(*_ENTITY_COLOR, size=64))
         generated.append(path)
+    for particle in project.particles:
+        path = assets_dir / "textures" / "particle" / f"{particle.particle_id}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(_make_png(255, 255, 255, size=8))  # white, so that it shows in the particle's own colors
+        generated.append(path)
     for screen in project.screens:
         for image in screen.of_type(WidgetType.IMAGE):
             path = assets_dir / "textures" / "gui" / f"{image.texture}.png"

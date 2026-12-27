@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
 from mcstudio.codegen.screens import block_of, write_openers
@@ -76,6 +77,7 @@ class DeferredExporter(JavaModExporter):
             (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.particles, "Particles"),
             (project.attachments, "Attachments"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -214,6 +216,26 @@ class DeferredExporter(JavaModExporter):
             )
         self._close_registry(w, "Sounds", [f"SOUNDS.register({self.bus});"])
 
+    def _write_particle_registry(self) -> None:
+        w = self._writer(
+            "net.minecraft.core.particles.ParticleType",
+            "net.minecraft.core.particles.SimpleParticleType",
+            "net.minecraft.core.registries.Registries",
+        )
+        self._open_registry(w, "Particles")
+        w.field(
+            "public static final", "DeferredRegister<ParticleType<?>>", "PARTICLES",
+            self._create_register("PARTICLE_TYPE"),
+        )
+        w.line()
+        for particle in self.project.particles:
+            w.field(
+                "public static final", self._holder("ParticleType<?>", "SimpleParticleType"), particle.java_constant,
+                f'PARTICLES.register("{particle.particle_id}", () -> {NEW_TYPE})',
+            )
+        write_bursts(w, self.project.particles, ".get()")
+        self._close_registry(w, "Particles", [f"PARTICLES.register({self.bus});"])
+
     def _write_screen_registry(self) -> None:
         w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.inventory.MenuType")
         self._open_registry(w, "Screens")
@@ -313,12 +335,15 @@ class DeferredExporter(JavaModExporter):
     def _write_client_class(self) -> None:
         w = self._writer(f"{self.bus_package}.IEventBus", sub_package="client")
         cls, entities, screens = f"{self.cls}Client", self.project.entities, self.project.screens
+        particles = self.project.particles
         w.open_block(f"public class {cls}")
         w.open_block("public static void register(IEventBus modEventBus)")
         if entities:
             w.line(f"modEventBus.addListener({cls}::registerRenderers);")
         if screens:
             w.line(f"modEventBus.addListener({cls}::registerScreens);")
+        if particles:
+            w.line(f"modEventBus.addListener({cls}::registerParticles);")
         w.close_block()
         if entities:
             w.add_import(f"{self.root_package}.client.event.EntityRenderersEvent", f"{self.pkg}.{self.cls}Entities")
@@ -336,6 +361,16 @@ class DeferredExporter(JavaModExporter):
             self._write_screen_factories(w, [
                 f"register({self.cls}Screens.{s.java_constant}.get(), {s.screen_class_name}::new);" for s in screens
             ])
+        if particles:
+            w.add_import(f"{self.root_package}.client.event.RegisterParticleProvidersEvent", f"{self.pkg}.{self.cls}Particles")
+            w.line()
+            w.open_block("private static void registerParticles(RegisterParticleProvidersEvent event)")
+            for particle in particles:
+                w.line(
+                    f"event.registerSpriteSet({self.cls}Particles.{particle.java_constant}.get(), "
+                    f"{particle.java_class_name}.Provider::new);"
+                )
+            w.close_block()
         w.close_block()
         self._write_java(cls, w.build(), "client")
 

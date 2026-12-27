@@ -1,4 +1,5 @@
 from .packet import Packet, PacketDirection
+from .particle import Particle, ParticleShape
 from .project import ModProject
 from .block import Block, BlockEntity, BlockMaterial, BlockDrop
 from .data import DataField, DataType
@@ -25,6 +26,7 @@ __all__ = [
     "Screen", "Widget", "WidgetType",
     "Command", "CommandNode", "ArgumentType",
     "Sound", "SoundVariant",
+    "Particle", "ParticleShape",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
     "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe",

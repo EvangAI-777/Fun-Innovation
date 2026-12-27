@@ -362,6 +362,7 @@ class _Validator:
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
+            "particle": [p.particle_id for p in project.particles],
             "attachment": [a.attachment_id for a in project.attachments],
             "packet": [p.packet_id for p in project.packets],
             "screen": [s.screen_id for s in project.screens],
@@ -398,6 +399,7 @@ class _Validator:
             + [(e.java_constant, e.entity_id) for e in project.entities]
             + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)],
             "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
+            "particle": [("PARTICLES", "")] + [(p.java_constant, p.particle_id) for p in project.particles],
             "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
             "screen": [("MENUS", "")] + [(s.java_constant, s.screen_id) for s in project.screens],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],

@@ -378,6 +378,7 @@ dependencies {{
             (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.particles, "Particles"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -409,6 +410,14 @@ dependencies {{
             w.line(
                 f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, "
                 f"{entity.java_class_name}Renderer::new);"
+            )
+        for particle in self.project.particles:
+            w.add_import(
+                "dev.architectury.registry.client.particle.ParticleProviderRegistry", f"{self.pkg}.{self.cls}Particles",
+            )
+            w.line(
+                f"ParticleProviderRegistry.register({self.cls}Particles.{particle.java_constant}, "
+                f"{particle.java_class_name}.Provider::new);"
             )
         for screen in self.project.screens:
             w.add_import("dev.architectury.registry.menu.MenuRegistry", f"{self.pkg}.{self.cls}Screens")

@@ -87,7 +87,7 @@ def _check_paths(project: ModProject) -> None:
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
         *(a.attachment_id for a in project.attachments),
-        *(p.packet_id for p in project.packets), *(s.screen_id for s in project.screens),
+        *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(s.screen_id for s in project.screens),
         *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
@@ -283,6 +283,8 @@ class Exporter(ABC):
 
         generate_project_textures(project, assets_dir)
         self._write_sounds(assets_dir, project)
+        for particle in project.particles:
+            self._write_json(assets_dir / "particles" / f"{particle.particle_id}.json", {"textures": [f"{mid}:{particle.particle_id}"]})
         lang = self._generate_lang(project)
         if lang:
             self._write_json(assets_dir / "lang" / "en_us.json", lang)

@@ -19,6 +19,7 @@ from .config import ModConfig
 from .attachment import Attachment
 from .command import Command
 from .packet import Packet
+from .particle import Particle
 from .screen import Screen
 from .sound import Sound
 
@@ -56,6 +57,7 @@ class ModProject:
     advancements: list[Advancement] = field(default_factory=list)
     event_handlers: list[EventHandler] = field(default_factory=list)
     sounds: list[Sound] = field(default_factory=list)
+    particles: list[Particle] = field(default_factory=list)
     commands: list[Command] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
     packets: list[Packet] = field(default_factory=list)
@@ -122,6 +124,12 @@ class ModProject:
             raise ValueError(f"Duplicate sound ID: {sound.sound_id!r}")
         self.sounds.append(sound)
         return sound
+
+    def add_particle(self, particle: Particle) -> Particle:
+        if any(p.particle_id == particle.particle_id for p in self.particles):
+            raise ValueError(f"Duplicate particle ID: {particle.particle_id!r}")
+        self.particles.append(particle)
+        return particle
 
     def add_command(self, command: Command) -> Command:
         if any(c.name == command.name for c in self.commands):
@@ -191,6 +199,7 @@ class ModProject:
                 classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
         classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.attachments]
         classes += [(p.java_class_name, f"packet {p.packet_id!r}") for p in self.packets]
+        classes += [(p.java_class_name, f"particle {p.particle_id!r}") for p in self.particles]
         for screen in self.screens:
             classes += [(c, f"screen {screen.screen_id!r}") for c in (screen.menu_class_name, screen.screen_class_name)]
         return classes
@@ -216,6 +225,7 @@ class ModProject:
             "advancements": [a.to_dict() for a in self.advancements],
             "event_handlers": [h.to_dict() for h in self.event_handlers],
             "sounds": [s.to_dict() for s in self.sounds],
+            "particles": [p.to_dict() for p in self.particles],
             "commands": [c.to_dict() for c in self.commands],
             "attachments": [a.to_dict() for a in self.attachments],
             "packets": [p.to_dict() for p in self.packets],
@@ -263,6 +273,8 @@ class ModProject:
             project.add_event_handler(EventHandler.from_dict(hd))
         for sd in data.get("sounds", []):
             project.add_sound(Sound.from_dict(sd))
+        for pd in data.get("particles", []):
+            project.add_particle(Particle.from_dict(pd))
         for cd in data.get("commands", []):
             project.add_command(Command.from_dict(cd))
         for ad in data.get("attachments", []):

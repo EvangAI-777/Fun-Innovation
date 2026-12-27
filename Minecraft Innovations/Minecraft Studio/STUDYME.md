@@ -103,7 +103,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table, entity AI, world gen, block, item and GUI editors done |
+| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine, undo/redo and the recipe, loot table, entity AI, world gen, block, item, GUI and particle editors done |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -171,7 +171,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1136 passing tests across 20 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1171 passing tests across 21 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -202,7 +202,7 @@ The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
-### Layer 3: Undo, and the recipe, loot table, entity AI, world gen, block, item and GUI editors (done)
+### Layer 3: Undo, and the recipe, loot table, entity AI, world gen, block, item, GUI and particle editors (done)
 
 The visual editors get their brains first and their windows later. Everything goes through an `EditSession`, so everything can be undone:
 
@@ -232,6 +232,8 @@ session.undo()
 - **The block and item editors** (`BlockEditor`, `ItemEditor`) start from templates such as `ore`, `glass`, `bread` or `diamond_axe`, and tell you how many seconds it takes to break your block with each tool. Items can set how good their enchantments get. Making this turned up that an enchanting table on 1.21 refused every tool the Studio exported, because newer versions go by item tags. Exported tools now carry them.
 
 - **The GUI editor** (`ScreenEditor`) drags widgets around with guides they snap to, lines them up, spreads them out and spots overlaps. New slots pick the block's next free slot by themselves, bars and text fields bind to its fields, and a button can now send one of the mod's packets.
+
+- **The particle editor** (`ParticleEditor`) sets a burst's shape, count, speed, spread, gravity, lifetime, collision and color gradient, with presets such as sparks and smoke. Its preview flies the way Minecraft does it: the check in the real game puts a particle exactly where the preview said. Mods get their own particle types, factories and a method that shows the burst to everyone nearby.
 
 ### The planks that couldn't count
 
