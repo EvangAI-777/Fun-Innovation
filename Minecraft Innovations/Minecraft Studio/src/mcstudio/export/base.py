@@ -21,6 +21,7 @@ _MINING_TOOLS = {
     BlockMaterial.PLANT: "hoe",
     BlockMaterial.SCULK: "hoe",
 }
+_VANILLA_MINING_TAGS = {f"mineable/{tool}" for tool in ("axe", "hoe", "pickaxe", "shovel")}
 
 
 class Exporter(ABC):
@@ -44,18 +45,20 @@ class Exporter(ABC):
         """Generate en_us.json translation entries from project content."""
         lang: dict[str, str] = {}
         mid = project.mod_id
+
+        def add(kind: str, thing_id: str, suffix: str = "") -> None:
+            # Minecraft looks names up with dots where the ID has slashes
+            key = f"{kind}.{mid}.{thing_id.replace('/', '.')}"
+            lang[key + suffix.lower().replace(" ", "_")] = thing_id.replace("_", " ").title() + suffix
+
         for block in project.blocks:
-            key = f"block.{mid}.{block.block_id}"
-            lang[key] = block.block_id.replace("_", " ").title()
+            add("block", block.block_id)
         for item in project.items:
-            key = f"item.{mid}.{item.item_id}"
-            lang[key] = item.item_id.replace("_", " ").title()
+            add("item", item.item_id)
         for entity in project.entities:
-            key = f"entity.{mid}.{entity.entity_id}"
-            lang[key] = entity.entity_id.replace("_", " ").title()
+            add("entity", entity.entity_id)
             if is_mob(entity):
-                egg_key = f"item.{mid}.{entity.entity_id}_spawn_egg"
-                lang[egg_key] = entity.entity_id.replace("_", " ").title() + " Spawn Egg"
+                add("item", entity.entity_id, " Spawn Egg")
         for adv in project.advancements:
             lang[f"advancement.{mid}.{adv.advancement_id}.title"] = adv.display.title
             lang[f"advancement.{mid}.{adv.advancement_id}.description"] = adv.display.description
@@ -71,17 +74,19 @@ class Exporter(ABC):
         def add(kind: str, tag: str, entry_id: str) -> None:
             namespace, _, path = tag.rpartition(":")
             key = f"{namespace or 'minecraft'}/tags/{version.data_dir(kind)}/{path}"
-            tags.setdefault(key, []).append(f"{project.mod_id}:{entry_id}")
+            entries = tags.setdefault(key, [])
+            if (entry := f"{project.mod_id}:{entry_id}") not in entries:
+                entries.append(entry)
 
         for block in project.blocks:
             for tag in block.tags:
                 add("blocks", tag, block.block_id)
-            if block.requires_tool and not any("mineable/" in tag for tag in block.tags):
+            if block.requires_tool and not _VANILLA_MINING_TAGS & {tag.removeprefix("minecraft:") for tag in block.tags}:
                 add("blocks", f"mineable/{_MINING_TOOLS.get(block.material, 'pickaxe')}", block.block_id)
         for item in project.items:
             for tag in item.tags:
                 add("items", tag, item.item_id)
-            if item.is_food and item.food.is_meat and version.at_least("1.20.5") and "meat" not in item.tags:
+            if item.is_food and item.food.is_meat and version.at_least("1.20.5"):
                 add("items", "meat", item.item_id)
         return tags
 

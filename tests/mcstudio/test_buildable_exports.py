@@ -10,7 +10,9 @@ from full_project import make_full_project
 from mcstudio import cli
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import default_attributes, generate_entity_class
-from mcstudio.codegen.worldgen import generate_dimension_json, generate_placed_feature_json, generate_worldgen_files
+from mcstudio.codegen.worldgen import (
+    generate_configured_feature_json, generate_dimension_json, generate_placed_feature_json, generate_worldgen_files,
+)
 from mcstudio.export.base import export_project
 from mcstudio.export.fabric import FabricExporter
 from mcstudio.export.forge import ForgeExporter
@@ -217,17 +219,67 @@ class TestWorldgen:
         expected = "heightmap" if kind == HeightRangeType.UNIFORM else "height_range"
         assert used & {"heightmap", "height_range"} == {expected}
 
-    def test_only_mobs_are_listed_to_spawn(self):
-        project = ModProject(mod_id="mm", name="M")
-        project.add_biome(Biome("here"))
-        for name, base in (("statue", EntityBase.LIVING_ENTITY), ("beast", EntityBase.MONSTER)):
-            project.add_entity(EntityType(name, base, spawn_rules=SpawnRules(biomes=["mm:here"])))
-        text = json.dumps(generate_worldgen_files(project, MODERN)["worldgen/biome/here.json"]["spawners"])
-        assert "mm:beast" in text and "mm:statue" not in text
+    def test_biomes_list_shared_features_in_one_order(self):
+        """The game stops with "Feature order cycle found" otherwise."""
+        a, b, c = (PlacedFeature(name) for name in "abc")
+        project = ModProject(mod_id="mm", name="M", biomes=[
+            Biome("one", features=[a, b]), Biome("two", features=[c, b, a]), Biome("three", features=[c, a, c]),
+        ])
+        files = generate_worldgen_files(project, MODERN)
+        lists = [sum(files[f"worldgen/biome/{name}.json"]["features"], []) for name in ("one", "two", "three")]
+        assert lists == [["mm:a", "mm:b"], ["mm:a", "mm:b", "mm:c"], ["mm:a", "mm:c"]]
+
+    @pytest.mark.parametrize("trunk,leaves", [
+        ("minecraft:birch_log", "birch"), ("minecraft:stripped_dark_oak_log", "dark_oak"),
+        ("minecraft:stripped_cherry_wood", "cherry"), ("minecraft:gold_block", "oak"), ("mod:birch_log", "oak"),
+    ])
+    def test_tree_leaves_exist(self, trunk, leaves):
+        tree = generate_configured_feature_json(PlacedFeature("t", FeatureType.TREE, trunk), "mm")["config"]
+        assert tree["foliage_provider"]["state"]["Name"] == f"minecraft:{leaves}_leaves"
+
+    def test_own_blocks_work_by_short_name(self, exports):
+        disk = _json(exports["fabric", "1.21.4"], "data/fullmod/worldgen/configured_feature/own_disk.json")
+        assert "fullmod:stone_block" in json.dumps(disk)
 
     def test_shared_features_reach_the_overworld_once(self, exports):
         code = "".join(p.read_text() for p in exports["fabric", "1.21.4"].rglob("*BiomeFeatures.java"))
         assert code.count('"some_ore"') == 1
+
+
+class TestSpawns:
+    """A biome that lists a mob itself and gets it from the loader too spawns it twice as often."""
+
+    @pytest.mark.parametrize("loader", [*EXPORTERS, "datapack"])
+    @pytest.mark.parametrize("name", ["here", "mm:here"])
+    def test_own_biome_gets_a_mob_once(self, loader, name, tmp_path):
+        project = ModProject(mod_id="mm", name="M")
+        project.add_biome(Biome("here"))
+        project.add_entity(EntityType("beast", EntityBase.MONSTER, spawn_rules=SpawnRules(biomes=[name])))
+        root = export_project(project, loader, tmp_path)
+        files = {p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*") if p.suffix in (".json", ".java")}
+        biome = next(text for path, text in files.items() if path.endswith("worldgen/biome/here.json"))
+        assert json.loads(biome)["spawners"] == {}
+        added = [t for p, t in files.items() if "BiomeModifications.addSpawn(" in t or "spawn_beast" in p]
+        assert len(added) == (loader != "datapack")
+        assert all('"mm:here"' in t or '"mm", "here"' in t or 'MOD_ID, "here"' in t for t in added)
+
+
+class TestTagsAndNames:
+    @pytest.mark.parametrize("tag,added", [
+        ("mm:mineable/special", True), ("needs_iron_tool", True), ("mineable/axe", False), ("minecraft:mineable/axe", False),
+    ])
+    def test_only_vanilla_mining_tags_replace_the_default(self, tag, added, tmp_path):
+        project = ModProject(mod_id="mm", name="M")
+        project.add_block(Block("ore", requires_tool=True, tags=[tag]))
+        root = export_project(project, "datapack", tmp_path)
+        assert (root / "data/minecraft/tags/block/mineable/pickaxe.json").exists() == added
+
+    def test_names_of_ids_with_a_slash(self, exports):
+        """Minecraft turns the slash into a dot when it looks a name up."""
+        lang = _json(exports["fabric", "1.21.4"], "assets/fullmod/lang/en_us.json")
+        assert "block.fullmod.slick.ice-block.2" in lang
+        assert lang["item.fullmod.shadow_beast_spawn_egg"] == "Shadow Beast Spawn Egg"
+        assert not any("/" in key for key in lang if not key.startswith("advancement"))
 
 
 class TestClientClass:

@@ -75,6 +75,10 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     def ids(names) -> str:
         return ", ".join(f'"fullmod:{n}"' for n in names)
 
+    def biome(name: str) -> str:
+        registry = f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.BIOME)"
+        return f"{registry}.{'getValue' if mc.modern else 'get'}(id(\"{name}\"))"
+
     puddler = "FullmodEntities.PUDDLER" + ("" if fabric else ".get()")
     old_recipe = "r.getId()" if version == "1.20.1" else "r.id()"
     fill = {
@@ -97,8 +101,8 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
                       if mc.modern else "server.getLootData().getLootTable(id(table))",
         "ADVANCEMENT": f"server.getAdvancements().{'getAdvancement' if version == '1.20.1' else 'get'}(id(advancement))",
-        "PLAINS": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.BIOME)"
-                  f".{'getValue' if mc.modern else 'get'}(id(\"minecraft:plains\"))",
+        "PLAINS": biome("minecraft:plains"),
+        "OWN_BIOME": biome("fullmod:crystal_caves"),
         "PUDDLER_PLACEMENT": f"SpawnPlacements.getPlacementType({puddler}) == "
                              + mc.spawn_placement_type("IN_WATER")[0],
     }

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
-from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
@@ -38,10 +39,12 @@ _SURFACE_FEATURES = {
 _FLUIDS = {"minecraft:water", "minecraft:lava"}
 
 
-def generate_biome_json(
-    biome: Biome, mod_id: str, version: McVersion = DEFAULT_VERSION, spawners: dict | None = None,
-) -> dict:
-    """Generate a Minecraft biome JSON. ``spawners`` maps a mob category to its spawn entries."""
+# The other logs are nether stems, which have no leaves
+_LEAFY_WOODS = {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"}
+
+
+def generate_biome_json(biome: Biome, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
+    """Generate a Minecraft biome JSON. Each loader adds the mod's mobs to it, as it does for vanilla biomes."""
 
     def hex_to_int(hex_str: str) -> int:
         return int(hex_str.lstrip("#"), 16)
@@ -62,7 +65,7 @@ def generate_biome_json(
         "temperature": biome.temperature,
         "downfall": biome.humidity,
         "effects": effects,
-        "spawners": spawners or {},
+        "spawners": {},
         "spawn_costs": biome.spawn_costs,
         "carvers": [] if version.at_least("1.21.2") else {},
         "features": [
@@ -158,10 +161,9 @@ def _ore_config(feature: PlacedFeature, version: McVersion) -> dict:
 
 
 def _tree_config(feature: PlacedFeature, version: McVersion) -> dict:
-    """``block`` is the trunk. A log gets its own leaves, any other block gets oak leaves."""
-    leaves = "minecraft:oak_leaves"
-    if feature.block.startswith("minecraft:") and feature.block.endswith("_log"):
-        leaves = feature.block.removesuffix("_log") + "_leaves"
+    """``block`` is the trunk. A log or wood block gets its own leaves, any other block gets oak leaves."""
+    wood = feature.block.removeprefix("minecraft:").removeprefix("stripped_").removesuffix("_log").removesuffix("_wood")
+    leaves = f"minecraft:{wood if wood in _LEAFY_WOODS else 'oak'}_leaves"
     return {
         "trunk_provider": _provider(feature.block),
         "trunk_placer": {
@@ -347,17 +349,19 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
     files: dict[str, dict] = {}
     if not project.biomes:
         return files
+    own_blocks = {b.block_id for b in project.blocks}
+    features = {
+        f.feature_id: replace(f, block=f"{project.mod_id}:{f.block}") if f.block in own_blocks else f
+        for f in unique_features(project.biomes)
+    }
+    order = list(features)
     for biome in project.biomes:
-        spawners: dict[str, list] = {}
-        for entity in filter(is_mob, project.entities):  # the game only spawns mobs
-            rules = entity.spawn_rules
-            if rules and f"{project.mod_id}:{biome.biome_id}" in rules.biomes:
-                spawners.setdefault(rules.category.value, []).append({
-                    "type": f"{project.mod_id}:{entity.entity_id}", "weight": rules.weight,
-                    "minCount": rules.min_group, "maxCount": rules.max_group,
-                })
-        files[f"worldgen/biome/{biome.biome_id}.json"] = generate_biome_json(biome, project.mod_id, version, spawners)
-    for feature in unique_features(project.biomes):
+        # The game refuses to start when two biomes list the same features in a different order
+        in_order = [features[i] for i in sorted({f.feature_id for f in biome.features}, key=order.index)]
+        files[f"worldgen/biome/{biome.biome_id}.json"] = generate_biome_json(
+            replace(biome, features=in_order), project.mod_id, version,
+        )
+    for feature in features.values():
         files[f"worldgen/configured_feature/{feature.feature_id}.json"] = generate_configured_feature_json(
             feature, project.mod_id, version,
         )

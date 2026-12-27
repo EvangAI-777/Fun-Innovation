@@ -274,9 +274,10 @@ class DeferredExporter(JavaModExporter):
         for entity in self._spawning_mobs():
             rules = entity.spawn_rules
             # One modifier takes either a list of biomes or one tag
-            ids = [b for b in rules.biomes if not b.startswith("#")]
+            spawn_biomes = self._spawn_biomes(entity)
+            ids = [b for b in spawn_biomes if not b.startswith("#")]
             groups: list = [ids] if ids else []
-            groups += [b for b in rules.biomes if b.startswith("#")]
+            groups += [b for b in spawn_biomes if b.startswith("#")]
             for i, biomes in enumerate(groups or ["#minecraft:is_overworld"]):
                 suffix = f"_{i + 1}" if i else ""
                 self._write_json(folder / f"spawn_{entity.entity_id}{suffix}.json", {

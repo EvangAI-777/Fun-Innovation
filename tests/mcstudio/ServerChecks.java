@@ -51,6 +51,7 @@ public class ServerChecks {
 
         check(FullmodBlocks.MAGIC_ORE/*GET*/.defaultBlockState().is(BlockTags.NEEDS_IRON_TOOL), "block tag");
         check(FullmodBlocks.WOOD_BLOCK/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE), "mining tool from material");
+        check(FullmodBlocks.ODD_TAGGED/*GET*/.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE), "tool tag next to a custom one");
         check(new ItemStack(FullmodItems.MAGIC_PICKAXE/*GET*/).getMaxDamage() == 77, "tool durability");
         check(new ItemStack(FullmodItems.MAGIC_AXE/*GET*/).hasFoil(), "glint on a tool");
         check(new ItemStack(FullmodItems.STAR/*GET*/).hasFoil(), "glint on an item");
@@ -72,6 +73,8 @@ public class ServerChecks {
         // What the mod changes in vanilla biomes
         Biome plains = /*PLAINS*/;
         check(plains.getMobSettings().getMobs(MobCategory.MONSTER).unwrap().toString().contains("shadow_beast"), "natural spawning");
+        check(/*OWN_BIOME*/.getMobSettings().getMobs(MobCategory.MONSTER).unwrap().stream()
+            .filter(entry -> entry.toString().contains("shadow_beast")).count() == 1, "spawning once in the mod's own biome");
         check(plains.getMobSettings().getMobs(MobCategory.CREATURE).unwrap().toString().contains("nibbler"), "spawning in the whole Overworld");
         check(SpawnPlacements.getHeightmapType(/*PUDDLER*/) == Heightmap.Types.MOTION_BLOCKING_NO_LEAVES
             && /*PUDDLER_PLACEMENT*/, "spawn placement");

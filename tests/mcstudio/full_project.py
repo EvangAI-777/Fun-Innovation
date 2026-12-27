@@ -78,6 +78,7 @@ def _blocks_and_items(p: ModProject) -> None:
     for material in BlockMaterial:
         p.add_block(Block(f"{material.value}_block", material, requires_tool=True))
     p.add_block(Block("slick/ice-block.2", BlockMaterial.ICE, slipperiness=0.98, transparent=True))
+    p.add_block(Block("odd_tagged", requires_tool=True, tags=["fullmod:mineable/special"]))
     p.add_block(Block("ghost", BlockMaterial.PLANT, no_collision=True, has_block_item=False))
 
     p.add_item(Item("magic_gem", max_stack_size=16, tags=["beacon_payment_items"]))
@@ -115,6 +116,8 @@ def _entities(p: ModProject) -> None:
 def _worldgen(p: ModProject) -> None:
     features = [PlacedFeature(f"some_{t.value}", t, FEATURE_BLOCKS[t], 6) for t in FeatureType]
     features += [
+        PlacedFeature("bare_tree", FeatureType.TREE, "minecraft:stripped_spruce_log"),
+        PlacedFeature("own_disk", FeatureType.DISK, "stone_block", 3),
         PlacedFeature("custom_geode", FeatureType.GEODE, "minecraft:stone"),
         PlacedFeature("rimmed_lake", FeatureType.LAKE, "minecraft:mud", placement=PlacementConfig(rarity=9)),
         PlacedFeature("rock_spring", FeatureType.SPRING, "minecraft:netherrack"),
@@ -126,7 +129,7 @@ def _worldgen(p: ModProject) -> None:
     ]
     p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
                       foliage_color="#11FF11", features=features))
-    p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:3]))
+    p.add_biome(Biome("dry_flats", temperature=1.8, humidity=0.0, erosion=0.4, features=features[2::-1]))
     p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
 
 

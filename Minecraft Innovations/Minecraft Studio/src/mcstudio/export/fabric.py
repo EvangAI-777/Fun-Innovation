@@ -238,9 +238,10 @@ rootProject.name = '{self.project.mod_id}'
             f"{rule_import.rsplit('.', 1)[-1]}::{rule});"
         )
         selectors = []
-        if not rules.biomes:
+        biomes = self._spawn_biomes(entity)
+        if not biomes:
             selectors.append("BiomeSelectors.foundInOverworld()")
-        for biome in rules.biomes:
+        for biome in biomes:
             w.add_import("net.minecraft.core.registries.Registries")
             location = self.mc.full_location(biome.removeprefix("#"))
             if biome.startswith("#"):

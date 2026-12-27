@@ -156,6 +156,11 @@ class JavaModExporter(Exporter):
     def _spawning_mobs(self) -> list[EntityType]:
         return [e for e in self._mobs() if e.spawn_rules]
 
+    def _spawn_biomes(self, entity: EntityType) -> list[str]:
+        """Biomes and tags a mob spawns in, with the mod's own biomes given their full ID."""
+        own = {b.biome_id for b in self.project.biomes}
+        return [f"{self.project.mod_id}:{b}" if b in own else b for b in entity.spawn_rules.biomes]
+
     def _tab_entries(self) -> list[str]:
         """Registry fields shown in the mod's creative tab, items first so one of them is the icon."""
         return (
