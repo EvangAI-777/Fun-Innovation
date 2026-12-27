@@ -18,9 +18,10 @@ OMNI INNOVATIONS/
   Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.0)
   Omni Writer/            — Creative writing tool (HTML/JS, v2.1.0)
   Omniversal Mathematics/ — Math framework (HTML/JS)
+  The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (1177 tests across 6 suites)
+tests/                    — All test suites (1227 tests across 6 suites)
 .github/workflows/        — CI (ci.yml) and GitHub Pages deployment (pages.yml)
 ```
 
@@ -28,13 +29,13 @@ tests/                    — All test suites (1177 tests across 6 suites)
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (1177 tests)
+make test             # Run all 6 test suites (1227 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # Roblox static analysis (102 tests)
 make test-originals   # Original project tests (48 tests)
 make test-automuse    # AutoMuse tests (426 tests)
 make test-mcstudio    # Minecraft Studio tests (219 tests)
-make test-omniversal  # Omniversal suite (293 tests)
+make test-omniversal  # Omniversal suite (343 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -49,7 +50,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## CI & Deployment
 
 - **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, AutoMuse, Minecraft Studio.
-- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, OvertaleRPG) are accessible via Pages.
+- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, OvertaleRPG) are accessible via Pages.
 
 ## Commit & Push Strategy
 
