@@ -849,7 +849,7 @@ function move(dt) {
   const slope = Math.max(Math.abs(groundAt(me.x, me.z + .3, me.y) - groundAt(me.x, me.z - .3, me.y)), Math.abs(groundAt(me.x + .3, me.z, me.y) - groundAt(me.x - .3, me.z, me.y)));
   me.stairs += ((slope > .1 ? 1 : 0) - me.stairs) * (1 - Math.exp(-dt * 8));
   // sideways is a sidestep: shorter and slower, one foot out and the other closing up to it
-  me.side += ((l > .1 ? Math.abs(s) / Math.hypot(f, s) : 0) - me.side) * (1 - Math.exp(-dt * 10));
+  me.side += ((l > .1 ? Math.abs(s) / (Math.hypot(f, s) || 1) : 0) - me.side) * (1 - Math.exp(-dt * 10));
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
   let sp = me.pace * (1.45 - .8 * me.stairs) * (1 - .4 * me.side) * (1 - .5 * Math.min(1, Math.abs(wrap(me.yaw - me.byaw))));
   // nobody outruns their own legs: wait for a foot that is still far from its hip
