@@ -104,7 +104,7 @@ class _FabricModule(_LoaderModule, FabricExporter):
     label = "Fabric"
 
     def _build_gradle(self) -> str:
-        widener = "\nloom {\n    accessWidenerPath = project(':common').loom.accessWidenerPath\n}\n"
+        widener = f"\nloom {{\n    accessWidenerPath = file('src/main/resources/{self.shared.widener}')\n}}\n"
         return self._module_gradle([
             f"modImplementation 'net.fabricmc:fabric-loader:{self.pins['loader']}'",
             f"modImplementation 'net.fabricmc.fabric-api:fabric-api:{self.pins['fabric_api']}'",
@@ -113,6 +113,13 @@ class _FabricModule(_LoaderModule, FabricExporter):
     def _metadata(self) -> dict:
         data = super()._metadata()
         if self.shared.needs_widener:
+            package = "net/minecraft/world/level/block/entity"
+            self._write_file(
+                self.resources / self.shared.widener,
+                "accessWidener v2 named\n"
+                f"accessible method {package}/BlockEntityType <init> "
+                f"(L{package}/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V\n",
+            )
             data["accessWidener"] = self.shared.widener
         return data
 
@@ -298,14 +305,9 @@ include 'common'
         names = ", ".join(f"'{m.loader_name()}'" for m in modules)
         widener = ""
         if self.needs_widener:
-            widener = f"\nloom {{\n    accessWidenerPath = file('src/main/resources/{self.widener}')\n}}\n"
-            package = "net/minecraft/world/level/block/entity"
-            self._write_file(
-                self.resources / self.widener,
-                "accessWidener v2 named\n"
-                f"accessible method {package}/BlockEntityType <init> "
-                f"(L{package}/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V\n",
-            )
+            # Fabric looks for this file in its own module when the game starts. The other loaders allow it anyway
+            path = f"src/main/resources/{self.widener}"
+            widener = f"\nloom {{\n    accessWidenerPath = project(':fabric').file('{path}')\n}}\n"
         self._write_file(self.module / "build.gradle", f"""architectury {{
     common({names})
 }}

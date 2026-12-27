@@ -168,11 +168,9 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
             imports.append(f"{package}.PrefixGameTestTemplate")
             annotations += "\n@PrefixGameTestTemplate(false)"
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
-    package = "com.fullmod.fullmod"
-    if shared:
-        code = code.replace(f"package {package};\n", f"package {package}.{loader};\n\nimport {package}.*;", 1)
-        package += f".{loader}"
-    (root / "src/main/java" / package.replace(".", "/") / "ServerChecks.java").write_text(code)
+    folder = root / "src/main/java/com/fullmod/fullmod"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "ServerChecks.java").write_text(code)
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
@@ -190,7 +188,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     if fabric:
         path = root / f"src/main/resources/{loader}.mod.json"
         data = json.loads(path.read_text())
-        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = [f"{package}.ServerChecks"]
+        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = ["com.fullmod.fullmod.ServerChecks"]
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
         f.write((SHARED_RUNS if shared else RUNS)[loader])

@@ -87,7 +87,8 @@ class TestEveryVersion:
 
     def test_access_widener_only_where_the_game_needs_one(self, exports, version):
         root, modern = exports[version], version != "1.20.4"
-        assert bool(list(root.rglob("*.accesswidener"))) == modern
+        found = [p.relative_to(root).as_posix() for p in root.rglob("*.accesswidener")]
+        assert found == (["fabric/src/main/resources/fullmod.accesswidener"] if modern else [])
         assert ("accessWidenerPath" in (root / "common/build.gradle").read_text()) == modern
         assert ("accessWidenerPath" in (root / "fabric/build.gradle").read_text()) == modern
         assert ("accessWidener" in json.loads((root / "fabric/src/main/resources/fabric.mod.json").read_text())) == modern
