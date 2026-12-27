@@ -162,7 +162,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 | Module | What it does |
 |--------|-------------|
 | `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Registry code reuses Fabric patterns through Fabric API, which runs on Quilt Loader. (Quilt's own library, QSL, stopped at Minecraft 1.21.1) |
-| `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules only start it, and keep the data attachments, which Architectury has no shared way for. Architectury has no event priorities, so handlers run in priority order within your own mod |
+| `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have the two things Architectury has no working way to share: data attachments, and the features and mobs that go into biomes. (It does have an API for biomes, but our server checks showed that it does nothing on NeoForge.) Architectury has no event priorities, so handlers run in priority order within your own mod |
 | `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
 
 **Export engine additions** (all exporters):
@@ -171,14 +171,14 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-672 passing tests across TESTFILES test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+966 passing tests across 13 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures. It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (for `fabric-1.21.4` and `architectury-1.21.4`). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
 python tests/mcstudio/build_exports.py --run                 # everything
 python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
-python tests/mcstudio/build_exports.py --look                # play it
+python tests/mcstudio/build_exports.py --look                 # play it
 ```
 
 ### Layer 3: Validation engine (done, first piece of v0.5.0)

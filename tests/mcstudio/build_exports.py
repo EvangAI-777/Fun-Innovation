@@ -33,6 +33,9 @@ TARGETS = [
 ]
 
 
+# The exports --look can play. It uses Fabric's client tests, which began with this version
+LOOKS = ["fabric-1.21.4", "architectury-1.21.4"]
+
 # Log lines that mean the game rejected something, whatever the checks say
 REJECTED = re.compile(
     r"Couldn't (?:parse|load)|Parsing error|Failed to (?:parse|load) (?!properties|eula)|Unbound values|Unknown registry key"
@@ -265,11 +268,12 @@ def serve(root: Path, log: Path, loader: str, prefix: str = "") -> str | None:
 
 
 def look(target: str, out: Path) -> str | None:
-    """Play one export in the real game window. Returns what went wrong, if anything. Fabric 1.21.4 only."""
+    """Play one export in the real game window. Returns what went wrong, if anything."""
     loader, version = target.split("-")
     root = out / "client" / version / f"fullmod-{loader}"
+    module = root / "fabric" if loader == "architectury" else root
     for old in ("src", "run-client"):
-        shutil.rmtree(root / old, ignore_errors=True)
+        shutil.rmtree(module / old, ignore_errors=True)
     project = make_full_project(version)
     export_project(project, loader, out / "client" / version)
     code = Path(__file__).with_name("ClientChecks.java").read_text()
@@ -277,16 +281,16 @@ def look(target: str, out: Path) -> str | None:
         ("MOBS", [e.entity_id for e in project.entities if is_mob(e)]), ("BLOCKS", [b.block_id for b in project.blocks]),
     ):
         code = code.replace(f"/*{key}*/", ", ".join(f'"fullmod:{name}"' for name in names[:10]))
-    (root / "src/main/java/com/fullmod/fullmod/ClientChecks.java").write_text(code)
-    mod_json = root / "src/main/resources/fabric.mod.json"
+    (module / "src/main/java/com/fullmod/fullmod/ClientChecks.java").write_text(code)
+    mod_json = module / "src/main/resources/fabric.mod.json"
     metadata = json.loads(mod_json.read_text())
     metadata["entrypoints"]["fabric-client-gametest"] = ["com.fullmod.fullmod.ClientChecks"]
     mod_json.write_text(json.dumps(metadata))
-    with (root / "build.gradle").open("a") as f:
+    with (module / "build.gradle").open("a") as f:
         f.write("\nloom.runs { look { client(); vmArg '-Dfabric.client.gametest'; runDir 'run-client' } }\n")
     log = out / f"{target}-client.log"
-    gradle(root, log, "runLook")
-    print(f"     pictures are in {root / 'run-client' / 'screenshots'}")
+    gradle(root, log, ":fabric:runLook" if module != root else "runLook")
+    print(f"     pictures are in {module / 'run-client' / 'screenshots'}")
     return None if "CLIENT CHECKS PASSED" in log.read_text(errors="replace") else f"checks failed, see {log}"
 
 
@@ -295,10 +299,12 @@ def main() -> int:
     parser.add_argument("targets", nargs="*", default=TARGETS, help=f"any of: {', '.join(TARGETS)}")
     parser.add_argument("--out", type=Path, help="where to put the projects (default: a temporary folder)")
     parser.add_argument("--run", action="store_true", help="also run the server checks")
-    parser.add_argument("--look", action="store_true", help="only play fabric-1.21.4 in the game window (needs a display)")
+    parser.add_argument("--look", action="store_true", help=f"only play in the game window: {' or '.join(LOOKS)} (needs a display)")
     args = parser.parse_args()
     if args.look:
-        args.targets = ["fabric-1.21.4"]
+        args.targets = [t for t in args.targets if t in LOOKS]
+        if not args.targets:
+            parser.error(f"--look can only play {' or '.join(LOOKS)}")
     out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
 
     failed = False
