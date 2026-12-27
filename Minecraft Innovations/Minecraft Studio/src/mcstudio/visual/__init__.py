@@ -4,5 +4,6 @@ from .entity import EntityEditor
 from .loot import LootTableEditor
 from .recipe import RecipeEditor, find_items
 from .session import EditSession
+from .worldgen import WorldgenEditor
 
-__all__ = ["EditSession", "EntityEditor", "LootTableEditor", "RecipeEditor", "find_items"]
+__all__ = ["EditSession", "EntityEditor", "LootTableEditor", "RecipeEditor", "WorldgenEditor", "find_items"]

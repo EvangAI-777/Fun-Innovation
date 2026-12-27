@@ -301,6 +301,20 @@ def generate_configured_feature_json(
     return {"type": f"minecraft:{name}", "config": config(feature, version)}
 
 
+def height_choice(feature: PlacedFeature) -> tuple[int, int, int | None] | None:
+    """Lowest and highest place, and the width of a trapezoid's flat top (None = all heights alike). None = the surface."""
+    placement, default = feature.placement, PlacementConfig()
+    default_height = all(
+        getattr(placement, name) == getattr(default, name) for name in ("height_min", "height_max", "height_range_type")
+    )
+    if feature.feature_type in _SURFACE_FEATURES and default_height:
+        return None
+    low, high = placement.height_min, placement.height_max
+    # A triangle is a trapezoid without its flat top
+    plateau = {HeightRangeType.UNIFORM: None, HeightRangeType.TRIANGLE: 0}.get(placement.height_range_type, (high - low) // 2)
+    return low, high, plateau
+
+
 def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
     """Generate a placed_feature JSON."""
     placement = feature.placement
@@ -316,23 +330,16 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: M
     else:
         modifiers.append({"type": "minecraft:in_square"})
 
-    default = PlacementConfig()
-    default_height = all(
-        getattr(placement, name) == getattr(default, name) for name in ("height_min", "height_max", "height_range_type")
-    )
-    if feature.feature_type in _SURFACE_FEATURES and default_height:
+    choice = height_choice(feature)
+    if choice is None:
         modifiers.append({"type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE_WG"})
     else:
+        low, high, plateau = choice
         height: dict = {
-            "type": "minecraft:uniform",
-            "min_inclusive": {"absolute": placement.height_min},
-            "max_inclusive": {"absolute": placement.height_max},
+            "type": "minecraft:uniform", "min_inclusive": {"absolute": low}, "max_inclusive": {"absolute": high},
         }
-        if placement.height_range_type != HeightRangeType.UNIFORM:
-            # A triangle is a trapezoid without its flat top
-            flat_top = placement.height_range_type == HeightRangeType.TRAPEZOID
-            height["type"] = "minecraft:trapezoid"
-            height["plateau"] = (placement.height_max - placement.height_min) // 2 if flat_top else 0
+        if plateau is not None:
+            height |= {"type": "minecraft:trapezoid", "plateau": plateau}
         modifiers.append({"type": "minecraft:height_range", "height": height})
 
     if feature.feature_type == FeatureType.TREE:
