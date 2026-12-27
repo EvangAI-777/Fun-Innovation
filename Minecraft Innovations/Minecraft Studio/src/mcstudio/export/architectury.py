@@ -236,11 +236,22 @@ subprojects {{
         archivesName = "{mod_id}-$project.name"
     }}
 
+    // Without this, Gradle asks every other repository for these first. The pattern leaves out Loom's own
+    // patched copies, which have a code after the group's name
     repositories {{
-        maven {{ url = 'https://maven.architectury.dev/' }}
-        maven {{ url = 'https://maven.fabricmc.net/' }}
-        maven {{ url = 'https://maven.minecraftforge.net/' }}
-        maven {{ url = 'https://maven.neoforged.net/releases/' }}
+        [
+            'dev.architectury'  : 'https://maven.architectury.dev/',
+            'net.fabricmc'      : 'https://maven.fabricmc.net/',
+            'net.minecraftforge': 'https://maven.minecraftforge.net/',
+            'net.neoforged'     : 'https://maven.neoforged.net/releases/',
+            'cpw.mods'          : 'https://maven.neoforged.net/releases/',
+            'de.oceanlabs.mcp'  : 'https://maven.minecraftforge.net/',
+        ].each {{ groupName, address ->
+            exclusiveContent {{
+                forRepository {{ maven {{ url = address }} }}
+                filter {{ includeGroupByRegex(groupName.replace('.', '\\\\.') + '(\\\\.[a-z-]+)?') }}
+            }}
+        }}
     }}
 
     loom {{

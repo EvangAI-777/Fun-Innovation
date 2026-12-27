@@ -103,6 +103,17 @@ class TestEveryVersion:
             assert {i.rsplit(".", 1)[1] for i in imports if not i.startswith("com.fullmod")} <= USED_CLASSES, path.name
 
 
+class TestRepositories:
+    def test_groups_are_only_looked_for_where_they_are(self, exports):
+        """Maven Central stops answering when Gradle keeps asking it for things it doesn't have."""
+        gradle = (exports["1.21.4"] / "build.gradle").read_text()
+        assert r"includeGroupByRegex(groupName.replace('.', '\\.') + '(\\.[a-z-]+)?')" in gradle
+        pattern = re.compile(re.escape("net.neoforged") + r"(\.[a-z-]+)?")
+        assert pattern.fullmatch("net.neoforged") and pattern.fullmatch("net.neoforged.fancymodloader")
+        # Loom keeps its own patched copies under names like this one, and those are only on the computer itself
+        assert not pattern.fullmatch("net.neoforged.fancymodloader.609a27f02637f02aaab28c485ee0dd84")
+
+
 class TestSmallProjects:
     def test_nothing_that_is_not_needed(self, tmp_path):
         _, export = _small(tmp_path)

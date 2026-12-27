@@ -6,15 +6,16 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.4.0)
 
-Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, vanilla data pack, or resource pack. 672 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 6 export targets, checked by building one mod that uses everything on all 13 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 672 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
-- Full data model: blocks (with tags), items (with tags), recipes (all 7 types), loot tables, entities (8 base classes, 15 AI goals), biomes/world gen (11 feature types), advancements, event handlers (14 event types), mod configs (typed entries with ranges)
+- Full data model: blocks (with tags), items (with tags), recipes (all 7 types), loot tables, entities (8 base classes, 15 AI goals), biomes/world gen (11 feature types), advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
 - Java code generation: JavaWriter, entity class generator, worldgen codegen, per-loader event handler codegen, per-loader config class codegen
 - Fabric export: ModInitializer, Registry.register, entity registry, BiomeModifications API, FabricItemGroup creative tab, event callbacks, JSON config loader, advancements, lang file, tag JSONs
 - Forge export: @Mod, DeferredRegister, @SubscribeEvent events, ForgeConfigSpec config, advancements, lang file, tag JSONs
 - NeoForge export: DeferredBlock/DeferredItem/DeferredHolder, NeoForge.EVENT_BUS events, ModConfigSpec config, advancements, lang file, tag JSONs
 - Quilt export: quilt.mod.json, Fabric API on Quilt Loader, ModContainer initializer, event callbacks, JSON config, advancements
+- Architectury export: one Gradle project with a common module and a module per loader, Architectury API registries, events, networking and biome changes, attachments through @ExpectPlatform
 - Data pack export: recipes, loot tables, tags, worldgen JSONs, advancements
 - Resource pack export: pack.mcmeta, blockstate/model JSONs, lang file, textures, sounds.json
 - Placeholder texture generation (stdlib-only PNG writer)
@@ -37,15 +38,15 @@ All core export tasks complete. Every modeled type generates correct output for 
 | Advancement model (display, criteria, triggers, requirements, JSON export) | **Done** |
 | Quilt exporter (quilt.mod.json, Fabric API on Quilt Loader, ModContainer initializer) | **Done** |
 | Resource pack exporter (pack.mcmeta, models, textures, lang, sounds) | **Done** |
-| Networking model (custom packet definitions, serialization schema) | Remaining |
-| Capability/data attachment model | Remaining |
-| Command model (brigadier command tree) | Remaining |
-| GUI/screen model (container screen layout) | Remaining |
-| Sound event model | Remaining |
-| Architectury/multiloader exporter | Remaining |
-| Block entity / tile entity model | Remaining |
+| Networking model (custom packet definitions, serialization schema) | **Done** |
+| Capability/data attachment model | **Done** |
+| Command model (brigadier command tree) | **Done** |
+| GUI/screen model (container screen layout) | **Done** |
+| Sound event model | **Done** |
+| Architectury/multiloader exporter | **Done** |
+| Block entity / tile entity model | **Done** |
 
-**Exit criteria (met for events/config/advancements):** A mod using events and configs can be defined in the model and exported. The abstraction layer is thin enough that generated code is readable.
+**Exit criteria (met):** A mod using events and configs can be defined in the model and exported. The abstraction layer is thin enough that generated code is readable.
 
 ### Layer 3 (v0.5.0) -- Visual Editor APIs (headless)
 
@@ -179,7 +180,7 @@ The hardest problems on the path to 1.0, in order of risk:
 
 2. **Bidirectional visual-to-code sync** (Layer 6) -- Parsing hand-edited Java back into the visual editor model is fragile. The fallback: visual editors are one-way generators, and hand-edited code is marked "detached" from the visual editor.
 
-3. **Abstraction layer completeness** (Layer 2) -- The layer must be thin enough that generated code is readable but complete enough that 95% of mod functionality doesn't require loader-specific code. v0.4.0 proves this for events and configs; networking and capabilities are the remaining test.
+3. **Abstraction layer completeness** (Layer 2) -- The layer must be thin enough that generated code is readable but complete enough that 95% of mod functionality doesn't require loader-specific code. v0.4.0 proves this for everything in the model, networking and capabilities included: one description of a packet, attachment or screen turns into each loader's own way of doing it.
 
 4. **Java/Kotlin port** (Layer 4) -- Rewriting the model and export engine from Python to Java/Kotlin is mechanical but large. The Python test suite provides a specification; the Java port must pass equivalent tests.
 
@@ -188,7 +189,7 @@ The hardest problems on the path to 1.0, in order of risk:
 Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
-- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, Quilt and resource pack exporters. 6 export targets, 672 tests.
+- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets, 672 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
