@@ -102,17 +102,34 @@ def _food_item(entity: EntityType) -> str:
     return "WHEAT"
 
 
-def default_attributes(entity: EntityType) -> str:
-    """Expression for the attribute builder to register. Every living entity needs one."""
-    if entity.attributes:
-        return f"{entity.java_class_name}.createAttributes()"
-    return "Mob.createMobAttributes()" if is_mob(entity) else "LivingEntity.createLivingAttributes()"
+def _attribute_base(entity: EntityType, version: McVersion) -> tuple[str, str]:
+    """Vanilla attribute builder to start from, and its import."""
+    if not is_mob(entity):
+        return "LivingEntity.createLivingAttributes()", "net.minecraft.world.entity.LivingEntity"
+    if entity.base_class == EntityBase.MONSTER:
+        return "Monster.createMonsterAttributes()", "net.minecraft.world.entity.monster.Monster"
+    if entity.base_class in _ANIMAL_BASES and version.modern:
+        return "Animal.createAnimalAttributes()", "net.minecraft.world.entity.animal.Animal"
+    return "Mob.createMobAttributes()", "net.minecraft.world.entity.Mob"
 
 
-def default_attributes_import(entity: EntityType) -> str | None:
-    if entity.attributes:
-        return None
-    return f"net.minecraft.world.entity.{'Mob' if is_mob(entity) else 'LivingEntity'}"
+def _needed_attributes(entity: EntityType, version: McVersion) -> list[tuple[str, float]]:
+    """Attributes the goals read but the builder doesn't have. The game crashes on a missing one."""
+    base, goals = _java_base(entity), {g.goal_type for g in entity.goals}
+    own = {a.attribute for a in entity.attributes}
+    needed = []
+    if AIGoalType.MELEE_ATTACK in goals and _goal_fits(AIGoalType.MELEE_ATTACK, base) and base != EntityBase.MONSTER:
+        needed.append(("attack_damage", 2.0))
+    if version.modern and AIGoalType.TEMPT in goals and _goal_fits(AIGoalType.TEMPT, base) and base not in _ANIMAL_BASES:
+        needed.append(("tempt_range", 10.0))
+    return [(name, value) for name, value in needed if name not in own]
+
+
+def default_attributes(entity: EntityType, version: McVersion = DEFAULT_VERSION) -> tuple[str, str | None]:
+    """Expression for the attributes to register, and the import it needs. Every living entity needs them."""
+    if entity.attributes or _needed_attributes(entity, version):
+        return f"{entity.java_class_name}.createAttributes()", None
+    return _attribute_base(entity, version)
 
 
 def generate_entity_class(entity: EntityType, package: str, version: McVersion = DEFAULT_VERSION) -> str:
@@ -157,20 +174,18 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
             w.line(f"this.{selector}.addGoal({goal.priority}, {expr});")
         w.close_block()
 
-    if entity.attributes:
+    attributes = [(a.attribute, a.value) for a in entity.attributes] + _needed_attributes(entity, version)
+    if attributes:
+        builder, builder_import = _attribute_base(entity, version)
         w.add_import(
             "net.minecraft.world.entity.ai.attributes.AttributeSupplier",
             "net.minecraft.world.entity.ai.attributes.Attributes",
+            builder_import,
         )
-        builder = f"{base_name}.createLivingAttributes()"
-        if is_mob(entity):
-            w.add_import("net.minecraft.world.entity.Mob")
-            builder = "Mob.createMobAttributes()"
         w.line()
         w.open_block("public static AttributeSupplier.Builder createAttributes()")
-        for attr in entity.attributes:
-            attr_const = _ATTRIBUTE_MAP.get(attr.attribute, f"Attributes.{attr.attribute.upper()}")
-            builder += f"\n            .add({attr_const}, {attr.value})"
+        for name, value in attributes:
+            builder += f"\n            .add({_ATTRIBUTE_MAP.get(name, f'Attributes.{name.upper()}')}, {value})"
         w.line(f"return {builder};")
         w.close_block()
 

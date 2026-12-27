@@ -120,7 +120,7 @@ rootProject.name = '{self.project.mod_id}'
         return [f"{package}.{c}" for c in ("DeferredBlock", "DeferredHolder", "DeferredItem", "DeferredRegister")]
 
     def _spawn_egg(self) -> tuple[str, str]:
-        if self.mc.at_least("1.21.4"):
+        if self.mc.modern:
             return "SpawnEggItem", "net.minecraft.world.item.SpawnEggItem"
         return "DeferredSpawnEggItem", "net.neoforged.neoforge.common.DeferredSpawnEggItem"
 

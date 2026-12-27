@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
-from mcstudio.codegen.entity import default_attributes, default_attributes_import, is_mob, spawn_placement
+from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
 
@@ -175,9 +175,10 @@ class DeferredExporter(JavaModExporter):
         w.line()
         w.open_block("private static void registerAttributes(EntityAttributeCreationEvent event)")
         for entity in self.project.entities:
-            if extra := default_attributes_import(entity):
-                w.add_import(extra)
-            w.line(f"event.put({entity.java_constant}.get(), {default_attributes(entity)}.build());")
+            attributes, attributes_import = default_attributes(entity, self.mc)
+            if attributes_import:
+                w.add_import(attributes_import)
+            w.line(f"event.put({entity.java_constant}.get(), {attributes}.build());")
         w.close_block()
 
         lines = [

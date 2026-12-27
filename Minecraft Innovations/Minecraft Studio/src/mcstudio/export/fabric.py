@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mcstudio.codegen.entity import default_attributes, default_attributes_import, is_mob, spawn_placement
+from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
 from mcstudio.model.entity import EntityType
@@ -206,9 +206,10 @@ rootProject.name = '{self.project.mod_id}'
         w.line()
         w.open_block("public static void register()")
         for entity in self.project.entities:
-            if extra := default_attributes_import(entity):
-                w.add_import(extra)
-            w.line(f"FabricDefaultAttributeRegistry.register({entity.java_constant}, {default_attributes(entity)});")
+            attributes, attributes_import = default_attributes(entity, self.mc)
+            if attributes_import:
+                w.add_import(attributes_import)
+            w.line(f"FabricDefaultAttributeRegistry.register({entity.java_constant}, {attributes});")
         for entity in self._spawning_mobs():
             self._write_spawning(w, entity)
         w.close_block()

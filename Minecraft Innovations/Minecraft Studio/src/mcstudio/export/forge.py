@@ -123,7 +123,13 @@ rootProject.name = '{self.project.mod_id}'
             w.add_import("net.minecraftforge.fml.config.ModConfig")
         w.open_block(f"public {self.cls}(FMLJavaModLoadingContext context)")
         w.line("IEventBus modEventBus = context.getModEventBus();")
-        return f"context.registerConfig(ModConfig.Type.COMMON, {self.cls}Config.SPEC);"
+        # The context only registers configs itself in newer versions
+        owner = "context"
+        if not self.mc.modern:
+            owner = "ModLoadingContext.get()"
+            if self.project.config:
+                w.add_import("net.minecraftforge.fml.ModLoadingContext")
+        return f"{owner}.registerConfig(ModConfig.Type.COMMON, {self.cls}Config.SPEC);"
 
     def _block_holder(self) -> tuple[str, str, str]:
         return (

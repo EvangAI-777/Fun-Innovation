@@ -293,7 +293,14 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str) -> dict:
     modifiers: list[dict] = []
     if placement.rarity is not None:
         modifiers.append({"type": "minecraft:rarity_filter", "chance": placement.rarity})
-    modifiers += [{"type": "minecraft:count", "count": placement.count}, {"type": "minecraft:in_square"}]
+    modifiers.append({"type": "minecraft:count", "count": placement.count})
+    if feature.feature_type == FeatureType.LAKE and feature.block != "minecraft:lava":
+        # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
+        # that isn't there yet and crashes the game, so stay off that column
+        spread = {"type": "minecraft:uniform", "min_inclusive": 0, "max_inclusive": 14}
+        modifiers.append({"type": "minecraft:random_offset", "xz_spread": spread, "y_spread": 0})
+    else:
+        modifiers.append({"type": "minecraft:in_square"})
 
     default = PlacementConfig()
     default_height = (placement.height_min, placement.height_max) == (default.height_min, default.height_max)
