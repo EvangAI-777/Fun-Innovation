@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from abc import abstractmethod
+from dataclasses import replace
 from pathlib import Path
 
 from mcstudio.codegen.compat import McVersion
@@ -15,7 +16,7 @@ from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.entity import EntityType
 from mcstudio.model.project import ModProject
 
-from .base import Exporter
+from .base import Exporter, full_item_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -146,6 +147,11 @@ class JavaModExporter(Exporter):
     def _write_entities(self) -> None:
         for entity in self.project.entities:
             name = entity.java_class_name
+            entity = replace(entity, goals=[
+                replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
+                if "item" in g.params else g
+                for g in entity.goals
+            ])
             self._write_java(name, generate_entity_class(entity, self.pkg, self.mc))
             self._write_java(f"{name}Renderer", generate_entity_renderer(entity, self.pkg, self.cls, self.mc), "client")
         self._write_entity_registry()

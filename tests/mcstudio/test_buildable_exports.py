@@ -264,6 +264,30 @@ class TestSpawns:
         assert all('"mm:here"' in t or '"mm", "here"' in t or 'MOD_ID, "here"' in t for t in added)
 
 
+class TestItemNames:
+    @pytest.mark.parametrize("item,modern,legacy", [
+        ("minecraft:carrot", "Items.CARROT", "Items.CARROT"),
+        ("carrot", "Items.CARROT", "Items.CARROT"),
+        ("other:magic.berry", 'BuiltInRegistries.ITEM.getValue(ResourceLocation.fromNamespaceAndPath("other", "magic.berry"))',
+         'BuiltInRegistries.ITEM.get(new ResourceLocation("other", "magic.berry"))'),
+        ("#minecraft:planks", 'TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("minecraft", "planks"))',
+         'TagKey.create(Registries.ITEM, new ResourceLocation("minecraft", "planks"))'),
+    ])
+    def test_what_tempts_a_mob(self, item, modern, legacy):
+        """Items only has constants for vanilla items, so any other name doesn't compile."""
+        mob = EntityType("pet", EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": item})])
+        assert f"stack -> stack.is({modern}), false" in generate_entity_class(mob, "com.x", MODERN)
+        assert f"return stack.is({modern});" in generate_entity_class(mob, "com.x", MODERN)
+        assert f"Ingredient.of({legacy}), false" in generate_entity_class(mob, "com.x", LEGACY)
+
+    def test_own_items_work_by_short_name(self, exports):
+        root = exports["fabric", "1.21.4"]
+        assert _java(root, "NibblerEntity").count('fromNamespaceAndPath("fullmod", "steak-2")') == 2
+        icon = _json(root, "data/fullmod/advancement/eat.json")["display"]["icon"]
+        assert icon["id"] == "fullmod:steak-2"
+        assert '"fullmod:magic_hoe"' in json.dumps(_json(root, "data/fullmod/loot_table/blocks/ghost.json"))
+
+
 class TestTagsAndNames:
     @pytest.mark.parametrize("tag,added", [
         ("mm:mineable/special", True), ("needs_iron_tool", True), ("mineable/axe", False), ("minecraft:mineable/axe", False),

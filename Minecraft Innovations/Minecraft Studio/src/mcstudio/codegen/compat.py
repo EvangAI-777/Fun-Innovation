@@ -92,6 +92,22 @@ class McVersion:
         namespace, _, path = resource_id.rpartition(":")
         return self.location(to_java_string(namespace or "minecraft"), path)
 
+    def food_choice(self, item_id: str) -> tuple[str, list[str]]:
+        """Java for an item or #tag that a mob likes, and its imports."""
+        if item_id.startswith("#"):
+            return f"TagKey.create(Registries.ITEM, {self.full_location(item_id[1:])})", [
+                "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceLocation",
+                "net.minecraft.tags.TagKey",
+            ]
+        namespace, _, path = item_id.rpartition(":")
+        if namespace in ("", "minecraft"):
+            return f"Items.{path.upper()}", ["net.minecraft.world.item.Items"]
+        # Items has constants for vanilla items only
+        lookup = "getValue" if self.modern else "get"
+        return f"BuiltInRegistries.ITEM.{lookup}({self.full_location(item_id)})", [
+            "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
+        ]
+
     def key_expr(self, registry: str, namespace: str, path: str) -> str:
         return f"ResourceKey.create(Registries.{registry}, {self.location(namespace, path)})"
 

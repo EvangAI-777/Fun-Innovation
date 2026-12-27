@@ -109,8 +109,10 @@ def _entities(p: ModProject) -> None:
     p.add_entity(EntityType("puddler", EntityBase.WATER_ANIMAL, spawn_rules=SpawnRules(MobCategory.WATER_CREATURE)))
     p.add_entity(EntityType(
         "nibbler", EntityBase.ANIMAL, spawn_rules=SpawnRules(),
-        goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "minecraft:carrot", "speed": 1.2})],
+        goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "steak-2", "speed": 1.2})],
     ))
+    for name, food in (("ore_eater", "fullmod:magic_ore"), ("plank_eater", "#minecraft:planks")):
+        p.add_entity(EntityType(name, EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": food})]))
 
 
 def _worldgen(p: ModProject) -> None:
@@ -152,14 +154,14 @@ def _data(p: ModProject) -> None:
     ])]))
     p.add_loot_table(LootTable("blocks/ghost", "block", [LootPool(entries=[LootEntry(
         "magic_gem", conditions=[c for c in LootCondition if c != LootCondition.RANDOM_CHANCE],
-        condition_params={"match_tool": {"items": ["minecraft:shears"]}},
+        condition_params={"match_tool": {"items": ["minecraft:shears", "magic_hoe"]}},
     )])]))
 
     def show(icon: str, frame: AdvancementFrame) -> AdvancementDisplay:
         return AdvancementDisplay(icon, "Title", "Text", frame)
 
     p.add_advancement(Advancement("root", show(gem, AdvancementFrame.TASK), criteria=[AdvancementCriterion("t", TICK)]))
-    p.add_advancement(Advancement("eat", show("fullmod:steak-2", AdvancementFrame.GOAL), "root", [
+    p.add_advancement(Advancement("eat", show("steak-2", AdvancementFrame.GOAL), "root", [
         AdvancementCriterion("a", CONSUME_ITEM), AdvancementCriterion("b", INVENTORY_CHANGED),
     ], [["a", "b"]]))
     p.add_advancement(Advancement("kill", show("minecraft:bow", AdvancementFrame.CHALLENGE), "root", [

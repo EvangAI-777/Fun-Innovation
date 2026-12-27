@@ -95,11 +95,11 @@ def _goal_fits(goal_type: AIGoalType, base: EntityBase) -> bool:
 
 
 def _food_item(entity: EntityType) -> str:
-    """Items constant this animal eats, from its tempt goal, or wheat."""
+    """ID of what this animal eats, from its tempt goal, or wheat."""
     for goal in entity.goals:
         if goal.goal_type == AIGoalType.TEMPT and "item" in goal.params:
-            return goal.params["item"].split(":")[-1].upper()
-    return "WHEAT"
+            return goal.params["item"]
+    return "minecraft:wheat"
 
 
 def _attribute_base(entity: EntityType, version: McVersion) -> tuple[str, str]:
@@ -167,8 +167,8 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
             expr = _goal_constructor(goal, version)
             if "Player.class" in expr:
                 w.add_import("net.minecraft.world.entity.player.Player")
-            if "Items." in expr:
-                w.add_import("net.minecraft.world.item.Items")
+            if goal.goal_type == AIGoalType.TEMPT:
+                w.add_import(*version.food_choice(goal.params.get("item", "minecraft:wheat"))[1])
             if "Ingredient." in expr:
                 w.add_import("net.minecraft.world.item.crafting.Ingredient")
             w.line(f"this.{selector}.addGoal({goal.priority}, {expr});")
@@ -223,11 +223,12 @@ def _write_ranged_attack(w: JavaWriter, version: McVersion) -> None:
 
 
 def _write_animal_methods(w: JavaWriter, entity: EntityType, version: McVersion) -> None:
+    food, food_imports = version.food_choice(_food_item(entity))
     w.add_import(
+        *food_imports,
         "net.minecraft.server.level.ServerLevel",
         "net.minecraft.world.entity.AgeableMob",
         "net.minecraft.world.item.ItemStack",
-        "net.minecraft.world.item.Items",
     )
     reason = ""
     if version.modern:
@@ -236,7 +237,7 @@ def _write_animal_methods(w: JavaWriter, entity: EntityType, version: McVersion)
     w.line()
     w.annotation("Override")
     w.open_block("public boolean isFood(ItemStack stack)")
-    w.line(f"return stack.is(Items.{_food_item(entity)});")
+    w.line(f"return stack.is({food});")
     w.close_block()
     w.line()
     w.annotation("Override")
@@ -285,7 +286,7 @@ def _goal_constructor(goal, version: McVersion = DEFAULT_VERSION) -> str:
         AIGoalType.RANGED_ATTACK: f", {speed}, {params.get('interval', 20)}, {params.get('range', 15.0)}f",
     }.get(goal.goal_type, "")
     if goal.goal_type == AIGoalType.TEMPT:
-        item = "Items." + params.get("item", "minecraft:wheat").split(":")[-1].upper()
+        item, _ = version.food_choice(params.get("item", "minecraft:wheat"))
         food = f"stack -> stack.is({item})" if version.modern else f"Ingredient.of({item})"
         args = f", {speed}, {food}, false"
     return f"new {name}(this{args})"

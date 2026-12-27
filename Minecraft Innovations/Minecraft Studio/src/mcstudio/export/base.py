@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from pathlib import Path
 
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
@@ -22,6 +23,13 @@ _MINING_TOOLS = {
     BlockMaterial.SCULK: "hoe",
 }
 _VANILLA_MINING_TAGS = {f"mineable/{tool}" for tool in ("axe", "hoe", "pickaxe", "shovel")}
+
+
+def full_item_id(project: ModProject, item_id: str) -> str:
+    """Give one of the project's own items its namespace. Other IDs stay as they are."""
+    own = {i.item_id for i in project.items} | {b.block_id for b in project.blocks if b.has_block_item}
+    own |= {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)}
+    return f"{project.mod_id}:{item_id}" if item_id in own else item_id
 
 
 class Exporter(ABC):
@@ -98,7 +106,7 @@ class Exporter(ABC):
             self._write_json(path, self._recipe_to_json(recipe, project, version))
         for table in self._loot_tables(project):
             path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
-            self._write_json(path, self._loot_table_to_json(table, project.mod_id, version))
+            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version))
         for entity in project.entities:
             # Minecraft looks for a mob's drops under its own ID, so that is where the chosen table is linked from
             own_table = f"entities/{entity.entity_id}"
@@ -114,9 +122,26 @@ class Exporter(ABC):
                 })
         for adv in project.advancements:
             path = mod_dir / version.data_dir("advancements") / f"{adv.advancement_id}.json"
-            self._write_json(path, adv.to_json(project.mod_id, version))
+            display = replace(adv.display, icon=full_item_id(project, adv.display.icon))
+            self._write_json(path, replace(adv, display=display).to_json(project.mod_id, version))
         for tag_path, values in self._generate_tags(project, version).items():
             self._write_json(data_dir / f"{tag_path}.json", {"replace": False, "values": values})
+
+    def _name_tools(self, table: LootTable, project: ModProject) -> LootTable:
+        """The table with full IDs for the tools its match_tool conditions ask for."""
+
+        def named(part):
+            params = part.condition_params or {}
+            tool = params.get("match_tool") or {}
+            if "items" not in tool:
+                return part
+            items = [tool["items"]] if isinstance(tool["items"], str) else tool["items"]
+            tool = {**tool, "items": [full_item_id(project, i) for i in items]}
+            return replace(part, condition_params={**params, "match_tool": tool})
+
+        return replace(table, pools=[
+            named(replace(pool, entries=[named(entry) for entry in pool.entries])) for pool in table.pools
+        ])
 
     def _loot_tables(self, project: ModProject) -> list[LootTable]:
         """The project's tables, plus one for each block that lists drops but has no table."""
@@ -183,11 +208,10 @@ class Exporter(ABC):
             ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
             SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
         )
-        own_ids = {b.block_id for b in project.blocks} | {i.item_id for i in project.items}
         components = version.at_least("1.20.5")
 
         def full(item_id: str) -> str:
-            return f"{project.mod_id}:{item_id}" if item_id in own_ids else item_id
+            return full_item_id(project, item_id)
 
         def ingredient(item_id: str) -> str | dict:
             return version.ingredient(full(item_id))

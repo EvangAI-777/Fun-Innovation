@@ -19,7 +19,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -36,6 +39,10 @@ public class ServerChecks {
 
     private static void check(boolean ok, String what) {
         if (!ok) PROBLEMS.add(what);
+    }
+
+    private static void checkFood(Animal mob, Item food) {
+        check(mob.isFood(new ItemStack(food)) && !mob.isFood(new ItemStack(Items.WHEAT)), "food of " + mob.getType());
     }
 
     @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 200)
@@ -65,6 +72,9 @@ public class ServerChecks {
             Entity entity = type.create(level/*SPAWN_REASON*/);
             check(entity != null, "creating " + name);
             if (entity == null) continue;
+            if (entity instanceof NibblerEntity mob) checkFood(mob, FullmodItems.STEAK_2/*GET*/);
+            if (entity instanceof OreEaterEntity mob) checkFood(mob, FullmodBlocks.MAGIC_ORE/*GET*/.asItem());
+            if (entity instanceof PlankEaterEntity mob) checkFood(mob, Items.OAK_PLANKS);
             BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
             entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
             check(level.addFreshEntity(entity), "spawning " + name);
