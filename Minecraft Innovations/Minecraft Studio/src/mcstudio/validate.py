@@ -21,7 +21,7 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
-from mcstudio.export.base import EXPORTERS
+from mcstudio.export.base import EXPORTERS, leaves_folder
 from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
 from mcstudio.model.loot import LootCondition, LootTable
 from mcstudio.model.project import ModProject
@@ -142,7 +142,12 @@ _PLAIN_TYPES = {
 
 
 def _wrong_types(project: ModProject) -> Iterator[Problem]:
-    """Values of another type than the model's own annotations promise. Project files can hold anything."""
+    """Values that the model itself doesn't allow. Project files and editors can put anything in a field."""
+    if isinstance(project.mod_id, str):
+        try:
+            project.__post_init__()
+        except ValueError as error:
+            yield Problem(ERROR, "", str(error))
     for name, hint in get_type_hints(ModProject).items():
         value = getattr(project, name)
         if get_origin(hint) is not list or not isinstance(value, (list, tuple)):
@@ -168,8 +173,17 @@ def _misfits(value, hint, path: str) -> Iterator[str]:
         return
     kind = get_origin(options[0]) or options[0]
     if is_dataclass(kind) and isinstance(value, kind):
-        for name, field_hint in get_type_hints(kind).items():
-            yield from _misfits(getattr(value, name), field_hint, f"{path} {name}".strip())
+        problems = [
+            problem for name, field_hint in get_type_hints(kind).items()
+            for problem in _misfits(getattr(value, name), field_hint, f"{path} {name}".strip())
+        ]
+        yield from problems
+        if not problems and hasattr(value, "__post_init__"):
+            # The model checks its limits only when something is made, and an editor can change it after that
+            try:
+                value.__post_init__()
+            except ValueError as error:
+                yield f"{path}: {error}" if path else str(error)
     elif kind not in _PLAIN_TYPES:
         if not isinstance(value, kind):
             yield f"{path} must be a {kind.__name__}, got {value!r}"
@@ -263,15 +277,17 @@ class _Validator:
         close = [path] if path in names else get_close_matches(path, sorted(names), n=1, cutoff=0.75)
         return f" Did you mean {names[close[0]]!r}?" if close else ""
 
-    def _range(self, where: str, what: str, low, high) -> None:
+    def _amount(self, where: str, what: str, low: int, high: int) -> None:
         if low > high:
             self.warn(where, f"{what} has a minimum of {low}, above its maximum of {high}")
+        elif high < 1:
+            self.warn(where, f"{what} is never above {high}, so it gives nothing")
 
     def _tags(self, where: str, tags: list[str], kind: str) -> None:
         for tag in tags:
             if tag.startswith("#"):
                 self.error(where, f"tag {tag!r} shouldn't start with #. That is only for using a tag")
-            elif not _FULL_ID.fullmatch(tag):
+            elif not _FULL_ID.fullmatch(tag) or leaves_folder(tag):
                 self.error(where, f"tag {tag!r} isn't a valid ID")
             elif tag.rpartition(":")[0] in ("", "minecraft"):
                 path, vanilla = tag.removeprefix("minecraft:"), vanilla_names(f"{kind}_tag", self.project.mc_version)
@@ -286,6 +302,10 @@ class _Validator:
             self.error("", f"mod ID {project.mod_id!r} is a word Java or a mod loader already uses. Pick another one")
         if not project.version.strip():
             self.error("", "the version is empty")
+        elif re.search(r"[/\\]", project.version):
+            self.error("", f"version {project.version!r} can't have slashes, because it is part of the mod's file name")
+        elif not project.version[0].isdigit():
+            self.warn("", f"version {project.version!r} doesn't start with a number, so Forge and NeoForge won't load the mod")
         if not self.mc.at_least("1.20") or self.mc.key > McVersion("1.21.4").key:
             self.error("", f"Minecraft {project.mc_version} isn't supported. Use 1.20 to 1.21.4")
         elif not any(project.mc_version in getattr(e, "versions", ()) for e in EXPORTERS.values()):
@@ -306,14 +326,19 @@ class _Validator:
             for repeat in _repeated(ids):
                 self.error(f"{kind} {repeat!r}", "defined more than once")
             for thing_id in dict.fromkeys(ids):
-                if not _PATH.fullmatch(thing_id):
-                    self.error(f"{kind} {thing_id!r}", "the ID can only have a-z, 0-9, underscore, dot, slash and hyphen")
+                self._id(f"{kind} {thing_id!r}", thing_id)
         # Blocks with an item, items and spawn eggs all share Minecraft's item registry
         items = groups["item"] + [b.block_id for b in project.blocks if b.has_block_item]
         items += [f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)]
         for repeat in _repeated(items):
             if groups["item"].count(repeat) < 2 and groups["block"].count(repeat) < 2 and repeat in groups["item"] + groups["block"]:
                 self.error(f"item {repeat!r}", "a block's item or a spawn egg already has this ID")
+
+    def _id(self, where: str, thing_id: str) -> None:
+        if not _PATH.fullmatch(thing_id):
+            self.error(where, "the ID can only have a-z, 0-9, underscore, dot, slash and hyphen")
+        elif leaves_folder(thing_id):
+            self.error(where, "every part of the ID between slashes needs a name, and it can't be . or ..")
 
     def _java_names(self) -> None:
         """Two IDs can differ and still turn into the same Java name, such as ``a-b`` and ``a_b``."""
@@ -350,7 +375,7 @@ class _Validator:
                 self.warn(where, "has a tag for the tool level it needs, but requires_tool is off, so any tool works")
             for drop in block.drops:
                 self._reference(where, drop.item_id, "item", what="drop", own_only=True)
-                self._range(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
+                self._amount(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
             if block.drops and f"blocks/{block.block_id}" in tables:
                 self.warn(where, f"its drops are ignored, because loot table 'blocks/{block.block_id}' decides instead")
 
@@ -436,7 +461,7 @@ class _Validator:
             where = f"biome {biome.biome_id!r}"
             for name in ("sky_color", "fog_color", "water_color", "water_fog_color", "grass_color", "foliage_color"):
                 color = getattr(biome, name)
-                if color and not _COLOR.fullmatch(color):
+                if color is not None and not _COLOR.fullmatch(color):
                     self.error(where, f"{name} {color!r} isn't a color. Colors look like #78A7FF")
             for name in _CLIMATE:
                 if not -2 <= getattr(biome, name) <= 2:
@@ -461,8 +486,7 @@ class _Validator:
 
     def _feature(self, feature) -> None:
         where, placement = f"feature {feature.feature_id!r}", feature.placement
-        if not _PATH.fullmatch(feature.feature_id):
-            self.error(where, "the ID can only have a-z, 0-9, underscore, dot, slash and hyphen")
+        self._id(where, feature.feature_id)
         self._reference(where, feature.block, "block", what="block")
         if not 0 <= placement.count <= 256:
             self.error(where, f"count must be 0 to 256, got {placement.count}")
@@ -565,13 +589,14 @@ class _Validator:
                 if thing != table.table_id and thing not in self.own[kind]:
                     self.warn(where, f"this mod has no {kind} {thing!r}, so nothing uses it")
             for number, pool in enumerate(table.pools, 1):
-                self._range(where, f"the roll count of pool {number}", pool.rolls_min, pool.rolls_max)
+                if pool.rolls_max > 0 or pool.bonus_rolls <= 0:  # with bonus rolls, luck can still give something
+                    self._amount(where, f"the roll count of pool {number}", pool.rolls_min, pool.rolls_max)
                 if not pool.entries:
                     self.warn(where, f"pool {number} is empty, so it gives nothing")
                 self._conditions(where, table, f"pool {number}", pool)
                 for entry in pool.entries:
                     self._reference(where, entry.item_id, "item", own_only=True)
-                    self._range(where, f"the count of {entry.item_id!r}", entry.count_min, entry.count_max)
+                    self._amount(where, f"the count of {entry.item_id!r}", entry.count_min, entry.count_max)
                     if entry.weight < 1:
                         self.warn(where, f"{entry.item_id!r} has weight {entry.weight}, so it is never picked")
                     self._conditions(where, table, repr(entry.item_id), entry)
@@ -594,12 +619,12 @@ class _Validator:
                 elif not 0 < chance <= 1:
                     self.warn(where, f"the chance of {what} is {chance}, but it goes from 0 (never) to 1 (always)")
             elif condition == LootCondition.MATCH_TOOL:
-                items = settings.get("items") or []
-                if not items:
-                    self.warn(where, f"{what} has match_tool without items, so any tool matches")
+                items = settings.get("items", [])
                 if not isinstance(items, (str, list, tuple)):
                     self.error(where, f"the items of match_tool in {what} must be a list of IDs, got {items!r}")
                     continue
+                if not items:
+                    self.warn(where, f"{what} has match_tool without items, so any tool matches")
                 items = [items] if isinstance(items, str) else items
                 for item in items:
                     self._reference(where, item, "item", what="tool", tag=len(items) == 1)
@@ -624,8 +649,7 @@ class _Validator:
             for repeat in _repeated(names):
                 self.error(where, f"has more than one criterion called {repeat!r}")
             for criterion in advancement.criteria:
-                if not criterion.trigger.startswith(f"{mod_id}:"):
-                    self._reference(where, criterion.trigger, "trigger", what="trigger")
+                self._reference(where, criterion.trigger, "trigger", what="trigger")
             if advancement.requirements is not None:
                 needed = {name for group in advancement.requirements for name in group}
                 for name in sorted(needed - set(names)):

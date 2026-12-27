@@ -7,7 +7,7 @@ import pytest
 from full_project import make_full_project
 from mcstudio import cli
 from mcstudio.codegen.config import generate_config_class
-from mcstudio.export.base import EXPORTERS
+from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.model.advancement import TICK, Advancement, AdvancementCriterion, AdvancementDisplay
 from mcstudio.model.block import Block, BlockDrop
 from mcstudio.model.config import ConfigEntry, ConfigSection, ModConfig
@@ -148,7 +148,46 @@ class TestTypes:
         assert [str(x) for x in validate(p)] == [message]
 
 
+    @pytest.mark.parametrize("change,message", [
+        (lambda p: setattr(p.recipes[0], "pattern", []), "error: recipe 'r': Pattern must have 1-3 rows, got 0"),
+        (lambda p: setattr(p.items[0], "max_stack_size", 99), "error: item 'gem': Max stack size must be 1-64, got 99"),
+        (lambda p: setattr(p.config.sections[0].entries[0], "value_type", "number"), "Invalid value_type: 'number'"),
+        (lambda p: setattr(p, "mod_id", "../up"), "error: Invalid mod ID: '../up'"),
+    ])
+    def test_limits_hold_after_an_edit(self, change, message):
+        p = project()
+        p.add_recipe(ShapedRecipe("r", ["d"], {"d": DIRT}, STICK))
+        p.config = ModConfig([ConfigSection("s", entries=[ConfigEntry("a", "int", 1)])])
+        change(p)
+        only([str(x) for x in validate(p)], message)
+
+
+class TestVersion:
+    @pytest.mark.parametrize("version,severity,message", [
+        ("", ERROR, "is empty"), ("1/2", ERROR, "slashes"), ("beta", WARNING, "Forge and NeoForge won't load"),
+        ("v1.0", WARNING, "Forge and NeoForge won't load"),
+    ])
+    def test_versions_that_cause_trouble(self, version, severity, message):
+        p = project()
+        p.version = version
+        only(found(p, severity), message)
+
+
 class TestIds:
+    @pytest.mark.parametrize("bad", ["../../up", "a/../b", "./a", "/etc/thing", "a//b", "a/"])
+    @pytest.mark.parametrize("add", [
+        lambda p, i: p.add_recipe(ShapelessRecipe(i, [DIRT], STICK)), lambda p, i: p.add_loot_table(LootTable(i)),
+        lambda p, i: p.add_biome(Biome("b", features=[PlacedFeature(i)])), lambda p, i: p.items[0].tags.append(f"demo:{i}"),
+    ])
+    def test_no_file_leaves_the_export(self, add, bad, tmp_path):
+        p = project()
+        add(p, bad)
+        assert len(found(p)) == 1
+        for loader in EXPORTERS:  # not even when forced
+            with pytest.raises(ValueError, match="wrong folder"):
+                export_project(p, loader, tmp_path)
+        assert not list(tmp_path.iterdir())
+
     def test_an_item_of_your_own_called_air(self):
         p = project()
         p.add_item(Item("air", tags=["demo:air"]))
@@ -295,6 +334,7 @@ class TestWorldgen:
 
     def test_colors(self):
         only(self.biomes(Biome("b", sky_color="blue")), "Colors look like #78A7FF")
+        only(self.biomes(Biome("b", fog_color="")), "Colors look like #78A7FF")
 
     def test_climate(self):
         only(self.biomes(Biome("a"), Biome("b"), severity=WARNING), "same climate as biome 'a'")
@@ -395,6 +435,11 @@ class TestLootTables:
         p.add_loot_table(LootTable("a", kind, [LootPool(entries=[LootEntry("gem")])]))
         assert any("isn't a type" in m for m in found(p, WARNING)) != ok
 
+    def test_amounts_that_give_nothing(self):
+        only(self.table(LootEntry("gem"), rolls_min=-1, rolls_max=-1, severity=WARNING), "the roll count of pool 1 is never above -1")
+        only(self.table(LootEntry("gem", count_min=0, count_max=0), severity=WARNING), "gives nothing")
+        assert self.table(LootEntry("gem"), rolls_min=0, rolls_max=0, bonus_rolls=1.0, severity=WARNING) == []
+
     def test_empty_pool_and_unused_table(self):
         only(self.table(severity=WARNING), "is empty")
         only(self.table(LootEntry("gem"), table_id="blocks/nope", severity=WARNING), "nothing uses it")
@@ -402,7 +447,7 @@ class TestLootTables:
     @pytest.mark.parametrize("items,ok", [
         ("minecraft:shears", True), ("#minecraft:axes", True), (["#minecraft:axes"], True), (["gem_axe", "shears"], True),
         (["minecraft:shear"], False), (["#minecraft:axes", "minecraft:shears"], False),
-        (5, False), ([5], False),
+        (5, False), ([5], False), (None, False), (0, False),
     ])
     def test_tools(self, items, ok):
         entry = LootEntry("gem", conditions=[LootCondition.MATCH_TOOL], condition_params={"match_tool": {"items": items}})
@@ -421,6 +466,7 @@ class TestAdvancements:
 
     @pytest.mark.parametrize("fields,message", [
         ({"icon": "minecraft:bow1"}, "icon"), ({"trigger": "minecraft:tik"}, "Did you mean 'minecraft:tick'?"),
+        ({"trigger": "demo:tick"}, "'demo:tick' isn't a trigger in this mod. Did you mean 'minecraft:tick'?"),
         ({"parent": "nope"}, "parent 'nope' isn't an advancement in this mod"),
         ({"parent": "minecraft:story/rot"}, "Did you mean 'minecraft:story/root'?"), ({"parent": "demo:a"}, "its own ancestor"),
         ({"criteria": ("x", "x")}, "more than one criterion"), ({"requirements": [["x"], ["y"]]}, "no criterion with that name"),

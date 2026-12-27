@@ -162,7 +162,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-614 passing tests across 6 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
+650 passing tests across 6 test files. 6 export targets: Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 13 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated. It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from abc import ABC, abstractmethod
 from dataclasses import replace
 from pathlib import Path
@@ -30,6 +31,25 @@ def full_item_id(project: ModProject, item_id: str) -> str:
     own = {i.item_id for i in project.items} | {b.block_id for b in project.blocks if b.has_block_item}
     own |= {f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)}
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
+
+
+def leaves_folder(thing_id: str) -> bool:
+    """Whether a file named after this ID could land outside its own folder."""
+    return any(part in ("", ".", "..") for part in re.split(r"[:/\\]", thing_id))
+
+
+def _check_paths(project: ModProject) -> None:
+    """Refuse to write anywhere but the export's own folder, even for a project nobody validated."""
+    ids = [
+        project.mod_id,
+        *(b.block_id for b in project.blocks), *(i.item_id for i in project.items),
+        *(e.entity_id for e in project.entities), *(b.biome_id for b in project.biomes),
+        *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
+        *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
+        *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
+    ]
+    if unsafe := [i for i in ids if leaves_folder(i)]:
+        raise ValueError(f"{unsafe[0]!r} can't be used as an ID, because its file would land in the wrong folder")
 
 
 class Exporter(ABC):
@@ -363,6 +383,7 @@ def export_project(project: ModProject, loader: str, output_dir: str | Path) -> 
         raise ValueError(
             f"Unknown loader: {loader!r}. Available: {', '.join(sorted(EXPORTERS))}"
         )
+    _check_paths(project)
     exporter = EXPORTERS[loader]()
     return exporter.export(project, Path(output_dir))
 
