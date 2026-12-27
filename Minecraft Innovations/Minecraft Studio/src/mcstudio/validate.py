@@ -18,7 +18,7 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
-from mcstudio.codegen import attachments
+from mcstudio.codegen import attachments, network
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
@@ -252,7 +252,8 @@ class _Validator:
         self._java_names()
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._config,
+            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets,
+            self._config,
         ):
             check()
         return self.problems
@@ -355,6 +356,7 @@ class _Validator:
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
             "attachment": [a.attachment_id for a in project.attachments],
+            "packet": [p.packet_id for p in project.packets],
         }
         for kind, ids in groups.items():
             for repeat in _repeated(ids):
@@ -410,6 +412,7 @@ class _Validator:
             if block.block_entity:
                 classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
         classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.project.attachments]
+        classes += [(p.java_class_name, f"packet {p.packet_id!r}") for p in self.project.packets]
         for name, thing in dict.fromkeys(classes):
             message = f"turns into the same Java name as {owners.setdefault(name, thing)}. Rename one of them"
             # Two of the same kind that clash were reported already
@@ -835,6 +838,16 @@ class _Validator:
                 self.warn(where, "has no fields, so it saves nothing")
             if attachment.copy_on_death and attachment.target != AttachmentTarget.PLAYER:
                 self.warn(where, f"copy_on_death does nothing for a {attachment.target.value}. Only players come back")
+
+    def _packets(self) -> None:
+        for packet in self.project.packets:
+            where = f"packet {packet.packet_id!r}"
+            self._data_fields(where, packet.fields, network.RESERVED_FIELDS)
+            for field in packet.fields:
+                if field.default is not None:
+                    self.warn(where, f"the default of field {field.name!r} does nothing. Whoever sends a packet fills in every field")
+            if not packet.body_lines:
+                self.warn(where, "does nothing when it arrives. Give it body_lines")
 
     def _config(self) -> None:
         if not self.project.config:

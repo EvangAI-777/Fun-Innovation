@@ -1,3 +1,4 @@
+from .packet import Packet, PacketDirection
 from .project import ModProject
 from .block import Block, BlockEntity, BlockMaterial, BlockDrop
 from .data import DataField, DataType
@@ -19,6 +20,7 @@ __all__ = [
     "Item", "FoodProperties", "ToolProperties", "ToolTier", "CreativeTab",
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
     "Attachment", "AttachmentTarget",
+    "Packet", "PacketDirection",
     "Command", "CommandNode", "ArgumentType",
     "Sound", "SoundVariant",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",

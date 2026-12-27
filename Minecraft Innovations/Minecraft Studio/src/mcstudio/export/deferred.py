@@ -72,6 +72,8 @@ class DeferredExporter(JavaModExporter):
         ):
             if present:
                 w.line(f"{self.cls}{part}.register(modEventBus);")
+        if project.packets:
+            w.line(f"{self.cls}Network.register({'modEventBus' if self.loader_name() == 'neoforge' else ''});")
         if project.entities:
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")

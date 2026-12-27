@@ -1,5 +1,6 @@
 package com.fullmod.fullmod;
 
+import io.netty.buffer.Unpooled;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -97,6 +99,28 @@ public class ServerChecks {
         check(run(level, 0, "add 1 half-of 6") == 0 && run(level, 0, "add 1 half-of 0.5") == 1, "/add half-of");
     }
 
+    private static ServerPlayer connectedPlayer(GameTestHelper helper) {
+        /*CONNECTED_PLAYER*/
+    }
+
+    private static void checkPackets(GameTestHelper helper) {
+        CastSpellPacket packet = new CastSpellPacket(true, -5, 1L << 40, 1.5f, "hi", new BlockPos(1, -2, 3));
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        packet.write(buffer);
+        CastSpellPacket copy = CastSpellPacket.read(buffer);
+        check(copy.equals(packet) && !buffer.isReadable(), "sending every type of field");
+        ServerPlayer player = connectedPlayer(helper);
+        try {
+            copy.handle(player);
+        } catch (UnsupportedOperationException refused) {
+            // Newer NeoForge won't send a mod's packet to a game without the mod, and this player isn't a real game
+            check(refused.getMessage().contains("fullmod:show-mana may not be sent"), refused.getMessage());
+        }
+        check(FullmodAttachments.getMana(player).getSomeInteger() == -5 && FullmodAttachments.getMana(player).getSomeText().equals("hi1, -2, 3"), "handling a packet");
+        new PingPacket().handle(player);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+    }
+
     private static void checkAttachments(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         /*PLAYER*/
@@ -111,7 +135,7 @@ public class ServerChecks {
         check(FullmodAttachments.getMana(other).getSomeInteger() == 99 && FullmodAttachments.getLostOnDeath(other).getCount() == 50,
             "saving a player's attachment");
 
-        ServerPlayer real = helper.makeMockServerPlayerInLevel();
+        ServerPlayer real = connectedPlayer(helper);
         FullmodAttachments.getMana(real).setSomeInteger(123);
         FullmodAttachments.getLostOnDeath(real).setCount(50);
         ServerPlayer reborn = level.getServer().getPlayerList().respawn(real, /*AFTER_DEATH*/);
@@ -192,6 +216,7 @@ public class ServerChecks {
         checkCommands(level);
         checkBlockEntities(helper);
         checkAttachments(helper);
+        checkPackets(helper);
 
         for (String name : new String[] {/*MOBS*/}) {
             EntityType<?> type = EntityType.byString(name).orElse(null);

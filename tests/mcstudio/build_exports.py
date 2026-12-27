@@ -82,6 +82,17 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
     puddler = "FullmodEntities.PUDDLER" + ("" if fabric else ".get()")
     old_recipe = "r.getId()" if version == "1.20.1" else "r.id()"
     mock_player = f"helper.makeMockPlayer({'net.minecraft.world.level.GameType.SURVIVAL' if mc.modern else ''})"
+    connected_player = "return helper.makeMockServerPlayerInLevel();"
+    if version == "1.20.1":
+        # The game's own fake player has no channel yet in this version, and Forge needs one
+        connected_player = """net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer player = new ServerPlayer(
+            server, helper.getLevel(), new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test"));
+        net.minecraft.network.Connection connection =
+            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, player);
+        return player;"""
     fill = {
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
@@ -95,6 +106,7 @@ def add_server_checks(root: Path, loader: str, version: str) -> None:
         "BLOCK_ENTITIES": ids(b.block_id for b in project.blocks if b.block_entity),
         "REGISTRIES": "helper.getLevel().registryAccess()" if mc.modern else "",
         "AND_REGISTRIES": ", helper.getLevel().registryAccess()" if mc.modern else "",
+        "CONNECTED_PLAYER": connected_player,
         "PLAYER": f"Player player = {mock_player};",
         "OTHER_PLAYER": f"Player other = {mock_player};",
         "AFTER_DEATH": "false" + (", Entity.RemovalReason.KILLED" if mc.modern else ""),

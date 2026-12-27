@@ -5,6 +5,7 @@ from __future__ import annotations
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
+from mcstudio.codegen.network import split
 from mcstudio.model.entity import EntityType
 
 from .base import _register
@@ -79,7 +80,7 @@ rootProject.name = '{self.project.mod_id}'
         return [b.java_constant for b in self.project.blocks if b.transparent]
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self._transparent_blocks())
+        return bool(self.project.entities or self._transparent_blocks() or split(self.project.packets)[1])
 
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
@@ -130,6 +131,7 @@ rootProject.name = '{self.project.mod_id}'
             (project.items, "Items"),
             (project.sounds, "Sounds"),
             (project.attachments, "Attachments"),
+            (project.packets, "Network"),
             (project.entities, "Entities"),
             (self._tab_entries(), "CreativeTab"),
             (project.event_handlers, "Events"),
@@ -313,6 +315,8 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
             w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
+        if split(self.project.packets)[1]:
+            w.line(f"{self.cls}ClientNetwork.register();")
         w.close_block()
         w.close_block()
         self._write_java(f"{self.cls}Client", w.build(), "client")

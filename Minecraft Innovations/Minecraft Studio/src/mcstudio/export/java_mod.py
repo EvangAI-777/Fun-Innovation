@@ -15,6 +15,9 @@ from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.network import (
+    generate_client_network_class, generate_network_class, generate_packet_class,
+)
 from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
@@ -93,6 +96,14 @@ class JavaModExporter(Exporter):
                 f"{self.cls}Attachments",
                 generate_attachments_class(project.attachments, self.pkg, self.cls, loader, self.mc),
             )
+        if project.packets:
+            for packet in project.packets:
+                self._write_java(
+                    packet.java_class_name, generate_packet_class(packet, self.pkg, self.cls, loader, self.mc),
+                )
+            arguments = (project.packets, self.pkg, self.cls, loader, self.mc)
+            self._write_java(f"{self.cls}Network", generate_network_class(*arguments))
+            self._write_java(f"{self.cls}ClientNetwork", generate_client_network_class(*arguments), "client")
         if project.commands:
             self._write_java(
                 f"{self.cls}Commands", generate_commands_class(project.commands, self.pkg, self.cls, loader),

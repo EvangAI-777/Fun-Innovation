@@ -15,6 +15,7 @@ from mcstudio.model.entity import (
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
 from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
     BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
@@ -65,6 +66,7 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     ]
     _commands(p)
     _attachments(p)
+    _packets(p)
     p.config = ModConfig([
         ConfigSection("general", "Main settings", [
             ConfigEntry("enabled", "bool", True, "Turns the mod on"),
@@ -141,6 +143,20 @@ def _attachments(p: ModProject) -> None:
     p.add_attachment(Attachment("lost-on/death", fields=[DataField("count", default=1)]))
     for target in list(AttachmentTarget)[1:]:
         p.add_attachment(Attachment(f"{target.value}_info", target, [DataField("count", default=5)]))
+
+
+def _packets(p: ModProject) -> None:
+    fields = [DataField(f"some_{t.value}", t) for t in EVERY_DATA_TYPE]
+    p.add_packet(Packet("cast_spell", PacketDirection.TO_SERVER, fields, [
+        "FullmodAttachments.getMana(player).setSomeInteger(someInteger);",
+        "FullmodAttachments.getMana(player).setSomeText(someText + someBlockPos.toShortString());",
+        "FullmodNetwork.sendTo(player, new ShowManaPacket(someBoolean, someInteger, someLong, someDecimal, someText, someBlockPos));",
+    ]))
+    p.add_packet(Packet("show-mana", PacketDirection.TO_CLIENT, fields, [
+        'player.displayClientMessage(net.minecraft.network.chat.Component.literal(someText + someInteger), true);',
+        "client.getSoundManager();",
+    ]))
+    p.add_packet(Packet("ping", PacketDirection.TO_SERVER, body_lines=["player.heal(1);"]))
 
 
 def _sounds(p: ModProject) -> None:
