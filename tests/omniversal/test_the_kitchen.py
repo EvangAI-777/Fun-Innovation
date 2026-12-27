@@ -191,6 +191,9 @@ class TestSaving:
         for field in ("v:", "log:", "film:", "knives:"):
             assert field in snapshot
 
+    def test_shift_waits_on_the_title_screen(self, lights_on):
+        assert "lighting(T, dt); if (started) gameTick(dt);" in lights_on
+
     def test_walking_out_clears_the_save(self, lights_on):
         assert "setState('end'); keep();" in lights_on
         assert "if (game.state === 'end') localStorage.removeItem(SAVE);" in lights_on

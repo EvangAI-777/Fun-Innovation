@@ -1559,7 +1559,7 @@ function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, .05); T += dt;
   if (started) { move(dt); gait(dt); }
   heights(dt); pose(T, dt); embody(dt);
-  lighting(T, dt); gameTick(dt); knivesTick(dt); dentsTick(dt); drawClock();
+  lighting(T, dt); if (started) gameTick(dt); knivesTick(dt); dentsTick(dt); drawClock();
   if (chain.t > 0) { chain.t = Math.max(0, chain.t - dt * 1.4); chain.mesh.position.z = Math.sin(T * 38) * .005 * chain.t; chain.mesh.position.y = -Math.abs(Math.sin(T * 27)) * .004 * chain.t; }
   const dp = dust.geometry.attributes.position;
   for (let i = 0; i < dp.count; i++) { let y = dp.getY(i) - dt * .012; if (y < .1) y = 2.6; dp.setY(i, y); dp.setX(i, dp.getX(i) + Math.sin(T * .3 + i) * dt * .004); }
