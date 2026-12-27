@@ -174,9 +174,13 @@ Played start to finish on a phone the day it was built, December 17, 2026.
 
 ## Next Build
 
-Claude's pick is the first other person in the game, built the same way as the player. The two fixes that had to come first, the leg through the apron and a real sidestep, are done.
+The first other person is in: the tall boss, in Lights On, on the same body as the player. How he behaves there is Claude's reading of the notes above, for Charlie to change:
 
-The first person could be the tall boss who walks up fast.
+- He comes twice in a shift, the second time with the knives.
+- He says "Hey," then names the first thing on your list that isn't done. If everything is done, he looks at you and says nothing.
+- He has no rank yet.
+
+Claude's pick for what comes next is a second person who is already working when you arrive, so that someone is living the day without you.
 
 ## Still Open
 
