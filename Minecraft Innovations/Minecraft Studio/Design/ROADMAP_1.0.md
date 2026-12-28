@@ -104,7 +104,7 @@ The Python model and export engine remain as the reference implementation and ca
 
 | Task | Effort | Priority |
 |------|--------|----------|
-| Choose UI framework (JavaFX vs. Compose Desktop -- prototype both, pick one) | Medium | Critical |
+| Choose UI framework (JavaFX vs. Compose Desktop -- prototype both, pick one) -- **done: Compose Desktop** | Medium | Critical |
 | Application frame with dockable panels | Large | Critical |
 | Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) | Medium | Critical |
 | Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |

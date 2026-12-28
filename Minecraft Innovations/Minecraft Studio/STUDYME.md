@@ -81,7 +81,7 @@ See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design 
 
 - **Java 21+** -- core language (matches Minecraft)
 - **Kotlin** -- first-class alternative language support
-- **JavaFX or Compose Desktop** -- IDE shell and UI framework
+- **Compose Desktop** -- IDE shell and UI framework
 - **Embedded Minecraft client** -- classloader isolation with hot-reload hooks
 - **Eclipse ECJ / Kotlin compiler daemon** -- incremental compilation for sub-second rebuild
 - **Mojang mappings + intermediary** -- decompiled source browsing and autocomplete
@@ -105,9 +105,9 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
 | **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- first window done**, built and tried out on Windows for every change |
-| **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window in both, to [pick one](./desktop/PICKME.md) |
+| **4** | **IDE Shell + Explorer** | Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window was built in JavaFX and Compose, and [Charlie picked Compose](./desktop/PICKME.md) |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
-| **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive JavaFX/Compose panels with drag-and-drop | Planned |
+| **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
 | **8** | **Testing + Publishing** | In-viewport test harness, performance profiler, one-click CurseForge/Modrinth publish | Planned |
 
@@ -392,7 +392,7 @@ Each layer of the export engine (model, codegen, export) is developed and tested
 
 1. **Near-term: `mcstudio.exe` (desktop IDE, Python-based)** — PyInstaller/Nuitka, GitHub Actions CI. Roblox Studio-inspired panel UX wrapping the Layers 1-3 export engine. Ships with visual project management, export to all loaders, and the editor APIs. The first window is here, and the panels grow from there.
 
-2. **Long-term: Full IDE (Java/Kotlin)** — jlink/jpackage with embedded JRE. Layers 4-8: embedded Minecraft viewport, code editor with hot-reload, full visual editors. The complete Roblox-Studio-for-Minecraft vision. The standalone installer ships with full dependencies: JavaFX for the IDE shell, rich GUI libraries, embedded Minecraft client, full compilation toolchain — everything the design docs describe. Users don't install Java, don't configure PATH, don't care about JDK versions.
+2. **Long-term: Full IDE (Java/Kotlin)** — jlink/jpackage with embedded JRE. Layers 4-8: embedded Minecraft viewport, code editor with hot-reload, full visual editors. The complete Roblox-Studio-for-Minecraft vision. The standalone installer ships with full dependencies: Compose Desktop for the IDE shell, rich GUI libraries, embedded Minecraft client, full compilation toolchain — everything the design docs describe. Users don't install Java, don't configure PATH, don't care about JDK versions.
 
 The Python CLI remains available as the modular development/testing harness for contributors and CI.
 

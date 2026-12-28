@@ -30,7 +30,7 @@ Minecraft Studio is a monolithic desktop application with five major subsystems 
 
 The outer application frame. Manages window layout, panel docking, menus, keybindings, preferences, and the plugin system.
 
-**Technology:** JavaFX or Jetpack Compose Desktop. JavaFX is the conservative choice (mature, well-documented, Java-native). Compose Desktop is the modern choice (Kotlin-first, declarative, better DPI scaling). Decision deferred until prototyping.
+**Technology:** Compose Desktop. JavaFX is the conservative choice (mature, well-documented, Java-native). Compose Desktop is the modern choice (Kotlin-first, declarative, better DPI scaling). We built the same window in both, and Charlie picked Compose. See [`PICKME.md`](../desktop/PICKME.md).
 
 **Responsibilities:**
 - Window management and panel layout (dockable, resizable, hideable)
@@ -308,7 +308,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
 | Visual Editors -- Panels, Java data generation classes, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
-| IDE Shell | JavaFX and Compose Desktop get compared first | Next (Layer 4) |
+| IDE Shell | Compose Desktop, picked after trying the same window in JavaFX too. The first window is in `desktop/compose` | Started (Layer 4) |
 
 Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 

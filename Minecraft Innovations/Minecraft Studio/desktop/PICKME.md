@@ -1,6 +1,8 @@
 # Pick me!
 
-The same small window, built twice. Layer 4 of the [roadmap](../STUDYME.md#roadmap) says "JavaFX or Compose Desktop", and this is how we find out which. Try both, and Charlie picks the one that feels better.
+**Charlie picked Compose Desktop: "Compose 100,000%".** Layer 4 continues with that one.
+
+This is how we found out. Layer 4 of the [roadmap](../STUDYME.md#roadmap) said "JavaFX or Compose Desktop", so we built the same small window twice.
 
 ## Try them
 
@@ -45,8 +47,8 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 
 ## How it's built
 
-- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows use it, so whichever one wins, this part stays.
+- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows use it, so this part stays.
 - `javafx/` and `compose/` are the two windows.
-- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in after the choice.
+- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in next.
 
 With Java 21 and Gradle 8.14: `gradle :javafx:run` or `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :javafx:packageApp` for a finished app. Start an app with `--check some_folder` to let it click through itself.
