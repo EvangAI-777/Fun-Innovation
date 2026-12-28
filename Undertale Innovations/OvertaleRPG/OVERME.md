@@ -106,6 +106,8 @@ The creators abandoned OvertaleRPG, and that's the only reason Charlie has it at
 
 So for now it's simple: **we don't use anything of theirs.** The project is tabled, and none of their files are in this repo. It's public, so putting a file in it would be sharing it.
 
+The [MIT license of Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation/blob/main/LICENSE) covers our own words and plans here, and nothing of the original team's.
+
 **What's still open:** what remixing would mean here. The post is from 2017. It shows everybody everything except the code, and says in the same breath that it all still belongs to the artists. Where learning from a picture ends and using it begins is a question to talk through, not one this file can settle. That's for Charlie to decide if the project gets picked up again.
 
 **If it does,** it would be done in a whole new way anyway. The original was a big Unity project from 2017 that more than 50 people couldn't finish, so nobody is going to continue it where it stopped. The original team gets credited either way.
