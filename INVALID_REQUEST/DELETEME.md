@@ -72,12 +72,23 @@ python3 "INVALID_REQUEST/Python Files/verse_engine.py"
 ## Project Notes
 
 - **ecosystem.html** -- Let it run. You'll see predator-prey cycles, population crashes, and recovery emerge on their own. Switch to the "Reality 101" tab in the sidebar for a data-driven study guide connecting the simulation's emergent dynamics to real-world population facts -- space, energy, water, and waste at planetary scale. Try "Lesson Mode" for a guided walkthrough that demonstrates how artificial scarcity causes crashes and engineering solves them.
-- **flowfield.html** -- Best fullscreen. Press H to hide UI. Click and drag to influence particles.
+- **flowfield.html** -- Best fullscreen. Press H to hide UI. Move the mouse to bend the currents, click and drag for a whirlpool, scroll to zoom the noise.
 - **generative-music.html** -- Try the different moods. Each composition is unique and never repeats.
 - **academic-planner.html** -- Saves to localStorage. Use "Scan Document" to upload syllabi via OCR, as a picture or a PDF with any number of pages. Scanning loads its two libraries from the internet; everything else works offline. Template by Taylor University student Charles Harrell Johnson III.
-- **notes-organizer.html** -- Rich text, HTML, and markdown editing. Folders, import/export as JSON. Data persists in localStorage.
-- **living_story.py** -- Pays attention to *how* you engage, not just what you pick. Your ending depends on who you've been throughout.
-- **verse_engine.py** -- Five voices. Melancholic and surreal produce the most interesting output.
+- **notes-organizer.html** -- Rich text, HTML, and markdown editing. Folders, import from JSON or HTML, export as JSON. Data persists in localStorage.
+- **living_story.py** -- Pays attention to *how* you engage, not just what you pick. Your ending depends on who you've been throughout. There are six, and 540 ways to get to them.
+- **verse_engine.py** -- Five voices. Melancholic and surreal produce the most interesting output. Haikus are real 5-7-5, in any voice. Press Enter for another one.
+
+## What the Checkup Found
+
+In December 2026 all seven were run for real, not just read. The best finds:
+
+- **The invisible jungle.** In the Ecosystem, plants could sprout outside the world. They filled up the plant limit out there, and the herds starved to death in front of "300 plants". Every world we tried was dead within about a minute.
+- **Kindness didn't pay.** Two of the six endings of Living Story, the kind one and the detached one, could not be reached by any of the 540 ways to play it.
+- **The poet who couldn't say "bright".** Eleven of the voices' own words were never used by the voice they belonged to.
+- **One wrong tag.** A `</div>` where a `</nav>` should be put the whole editor of the Notes Organizer under the sidebar instead of beside it.
+
+All fixed. The tests now play all 540 stories and grow a few ecosystems, every time.
 
 ## Adding a Project
 
