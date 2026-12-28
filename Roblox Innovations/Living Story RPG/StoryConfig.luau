@@ -118,7 +118,6 @@ StoryConfig.WorldMoods = {
 			candles = true,
 			npcs = {
 				guide    = Vector3.new(-46, 0, -26),
-				scholar  = Vector3.new(-50, 0, 20),
 			},
 		},
 		music = {notes = {0, 3, 7, 10, 12}, bpm = 54, pitch = 0.4, busy = 0.35},
@@ -243,7 +242,7 @@ StoryConfig.NPCs = {
 		id          = "scholar",
 		name        = "The Scholar",
 		role        = "Library keeper",
-		position    = Vector3.new(-50, 0, 30),
+		position    = Vector3.new(-50, 0, 18),  -- in front of the library, which is solid
 		bodyColor   = Color3.fromRGB(100, 100, 120),
 		shirtColor  = Color3.fromRGB(70, 70, 100),
 		dialogueKey = "scholar_dialogue",

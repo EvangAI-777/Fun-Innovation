@@ -352,12 +352,20 @@ class TestFirstPitches:
             assert f"look.{wish}" in manager, wish
 
     def test_nobody_stands_inside_a_building(self):
-        """The Merchant did, inside a solid market stall, so nobody could see them."""
+        """The Merchant and the Scholar did, inside solid blocks, so nobody could see them."""
         config = _read("Living Story RPG", "StoryConfig")
         vector = r"Vector3\.new\((-?\d+), (-?\d+), (-?\d+)\)"
         solid = [tuple(map(int, b)) for b in re.findall(rf"center\s+= {vector},\s+size\s+= {vector}", config) if int(b[4]) > 2]
         people = re.findall(rf"(?:position|keeper|guide|stranger|merchant|scholar|guardian|voice)\s+= {vector}", config)
-        assert len(solid) == 5 and len(people) > 20
+        assert len(solid) == 5 and len(people) >= 20
         for x, _, z in people:
             for bx, _, bz, width, _, depth in solid:
                 assert abs(int(x) - bx) >= width / 2 or abs(int(z) - bz) >= depth / 2, (x, z)
+
+    def test_notes_show_markdown(self):
+        config, manager, client = (_read("Notes Organizer Bulletin Board", s) for s in ("BulletinConfig", "NoteManager", "BulletinClient"))
+        assert "function Config.markdown(" in config
+        assert "bodyLabel.RichText = true" in manager and "bodyLabel.Text = Config.signText(note.body)" in manager
+        assert "readBody.RichText = true" in client and "readBody.Text = Config.markdown(noteData.body" in client
+        # What somebody types is never a tag, and that comes before everything else
+        assert config.index('"<", "&lt;"') < config.index("string.split(text")

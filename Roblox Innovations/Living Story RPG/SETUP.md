@@ -1,6 +1,6 @@
 # Living Story RPG -- Studio Setup
 
-**Version 1.1.0** -- The town itself changes with its mood: walls or market stalls, people in other places, other music. And the Merchant no longer stands inside the stall
+**Version 1.1.0** -- The town itself changes with its mood: walls or market stalls, people in other places, other music. And the Merchant and the Scholar no longer stand inside solid buildings
 
 A persistent multiplayer town where NPCs remember you. Your choices accumulate into a personality tracked across sessions via DataStore. The town's mood — its lighting, music, buildings, and where people stand — shifts based on the collective personality of everyone who visits. Same map, different feel every server.
 
