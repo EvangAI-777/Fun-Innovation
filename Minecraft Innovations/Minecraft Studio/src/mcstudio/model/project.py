@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .block import Block
 from .item import Item
+from .look import BlockLook, ColorFilter, Shader
 from .recipe import CustomRecipeType, Recipe
 from .loot import LootTable
 from .entity import EntityType
@@ -69,6 +70,9 @@ class ModProject:
     packets: list[Packet] = field(default_factory=list)
     screens: list[Screen] = field(default_factory=list)
     textures: list[Texture] = field(default_factory=list)  # hand-drawn ones. Everything else gets a placeholder
+    block_looks: list[BlockLook] = field(default_factory=list)  # other looks for blocks, Minecraft's too
+    shaders: list[Shader] = field(default_factory=list)
+    color_filter: ColorFilter | None = None  # the colors of the whole world; None = as they are
     config: ModConfig | None = None
     structure_pieces: list[StructurePiece] = field(default_factory=list)
     structure_pools: list[StructurePool] = field(default_factory=list)
@@ -227,6 +231,25 @@ class ModProject:
     def get_texture(self, texture_id: str) -> Texture | None:
         return next((t for t in self.textures if t.texture_id == texture_id), None)
 
+    def add_block_look(self, look: BlockLook) -> BlockLook:
+        if self.get_block_look(look.block_id):
+            raise ValueError(f"Duplicate block look: {look.block_id!r}")
+        self.block_looks.append(look)
+        return look
+
+    def get_block_look(self, block_id: str) -> BlockLook | None:
+        """The look of a block, whether or not the ID has this mod's own name in front."""
+        return next((x for x in self.block_looks if self._full(x.block_id) == self._full(block_id)), None)
+
+    def _full(self, thing_id: str) -> str:
+        return thing_id if ":" in thing_id else f"{self.mod_id}:{thing_id}"
+
+    def add_shader(self, shader: Shader) -> Shader:
+        if any(s.place == shader.place for s in self.shaders):
+            raise ValueError(f"Duplicate shader: {shader.shader_id!r}")
+        self.shaders.append(shader)
+        return shader
+
     def add_advancement(self, advancement: Advancement) -> Advancement:
         if any(a.advancement_id == advancement.advancement_id for a in self.advancements):
             raise ValueError(f"Duplicate advancement ID: {advancement.advancement_id!r}")
@@ -306,6 +329,9 @@ class ModProject:
             "packets": [p.to_dict() for p in self.packets],
             "screens": [s.to_dict() for s in self.screens],
             "textures": [t.to_dict() for t in self.textures],
+            "block_looks": [x.to_dict() for x in self.block_looks],
+            "shaders": [s.to_dict() for s in self.shaders],
+            "color_filter": self.color_filter.to_dict() if self.color_filter else None,
             "config": self.config.to_dict() if self.config else None,
             "structure_pieces": [s.to_dict() for s in self.structure_pieces],
             "structure_pools": [s.to_dict() for s in self.structure_pools],
@@ -370,6 +396,12 @@ class ModProject:
             project.add_screen(Screen.from_dict(sd))
         for td in data.get("textures", []):
             project.add_texture(Texture.from_dict(td))
+        for ld in data.get("block_looks", []):
+            project.add_block_look(BlockLook.from_dict(ld))
+        for sd in data.get("shaders", []):
+            project.add_shader(Shader.from_dict(sd))
+        if data.get("color_filter"):
+            project.color_filter = ColorFilter.from_dict(data["color_filter"])
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)

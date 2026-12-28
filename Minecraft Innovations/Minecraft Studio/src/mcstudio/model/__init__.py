@@ -10,6 +10,7 @@ from .recipe import (
     SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, BrewingRecipe,
     CustomRecipe, CustomRecipeType,
 )
+from .look import BlockLook, ColorFilter, LookVariant, Shader
 from .loot import LootTable, LootPool, LootEntry, LootEntryType, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
 from .attachment import Attachment, AttachmentTarget
@@ -28,7 +29,7 @@ __all__ = [
     "Block", "BlockEntity", "DataField", "DataType", "BlockMaterial", "BlockDrop",
     "Item", "FoodProperties", "ToolProperties", "ToolTier", "CreativeTab",
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
-    "Texture",
+    "Texture", "BlockLook", "LookVariant", "ColorFilter", "Shader",
     "Attachment", "AttachmentTarget",
     "Packet", "PacketDirection",
     "Screen", "Widget", "WidgetType",
