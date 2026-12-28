@@ -99,6 +99,8 @@
             flex-wrap: wrap;
         }
         .color-preset {
+            flex: none;
+            padding: 0;
             width: 24px;
             height: 24px;
             border-radius: 4px;
@@ -210,14 +212,14 @@
                 <span>Color Palette</span>
             </div>
             <div class="color-presets">
-                <div class="color-preset active" data-palette="cyber" style="background: linear-gradient(135deg, #8be9fd, #ff79c6);"></div>
-                <div class="color-preset" data-palette="fire" style="background: linear-gradient(135deg, #ff6b35, #f7c59f);"></div>
-                <div class="color-preset" data-palette="ocean" style="background: linear-gradient(135deg, #0077b6, #90e0ef);"></div>
-                <div class="color-preset" data-palette="forest" style="background: linear-gradient(135deg, #2d6a4f, #95d5b2);"></div>
-                <div class="color-preset" data-palette="sunset" style="background: linear-gradient(135deg, #7400b8, #e63946);"></div>
-                <div class="color-preset" data-palette="mono" style="background: linear-gradient(135deg, #ffffff, #666666);"></div>
-                <div class="color-preset" data-palette="rainbow" style="background: linear-gradient(135deg, #ff0000, #00ff00, #0000ff);"></div>
-                <div class="color-preset" data-palette="aurora" style="background: linear-gradient(135deg, #00ff87, #60efff);"></div>
+                <button class="color-preset active" data-palette="cyber" style="background: linear-gradient(135deg, #8be9fd, #ff79c6);" aria-label="Cyber colors" title="Cyber"></button>
+                <button class="color-preset" data-palette="fire" style="background: linear-gradient(135deg, #ff6b35, #f7c59f);" aria-label="Fire colors" title="Fire"></button>
+                <button class="color-preset" data-palette="ocean" style="background: linear-gradient(135deg, #0077b6, #90e0ef);" aria-label="Ocean colors" title="Ocean"></button>
+                <button class="color-preset" data-palette="forest" style="background: linear-gradient(135deg, #2d6a4f, #95d5b2);" aria-label="Forest colors" title="Forest"></button>
+                <button class="color-preset" data-palette="sunset" style="background: linear-gradient(135deg, #7400b8, #e63946);" aria-label="Sunset colors" title="Sunset"></button>
+                <button class="color-preset" data-palette="mono" style="background: linear-gradient(135deg, #ffffff, #666666);" aria-label="Mono colors" title="Mono"></button>
+                <button class="color-preset" data-palette="rainbow" style="background: linear-gradient(135deg, #ff0000, #00ff00, #0000ff);" aria-label="Rainbow colors" title="Rainbow"></button>
+                <button class="color-preset" data-palette="aurora" style="background: linear-gradient(135deg, #00ff87, #60efff);" aria-label="Aurora colors" title="Aurora"></button>
             </div>
         </div>
 
@@ -230,7 +232,7 @@
         <div id="info">
             Click and drag to create swirls • Scroll to zoom noise • Press H to hide UI
         </div>
-    </div>
+    </aside>
 
     <script>
         // === PERLIN NOISE IMPLEMENTATION ===
@@ -359,6 +361,9 @@
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
+            // Resizing empties the canvas, and a saved image should have its black background
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
         resize();
         window.addEventListener('resize', resize);
@@ -414,17 +419,13 @@
                     const dy = mouseY - this.y;
                     const dist = Math.sqrt(dx * dx + dy * dy);
 
-                    if (dist < CONFIG.mouseInfluence) {
+                    if (dist > 0 && dist < CONFIG.mouseInfluence) {
                         const force = (1 - dist / CONFIG.mouseInfluence) * 3;
-                        if (mousePressed) {
-                            // Attract when pressed
-                            vx += (dx / dist) * force;
-                            vy += (dy / dist) * force;
-                        } else {
-                            // Swirl around mouse
-                            vx += (-dy / dist) * force;
-                            vy += (dx / dist) * force;
-                        }
+                        // Bend around the mouse. Pressed: a whirlpool, stronger and pulling in
+                        const turn = mousePressed ? force * 2 : force;
+                        const pull = mousePressed ? force * 0.5 : 0;
+                        vx += (-dy / dist) * turn + (dx / dist) * pull;
+                        vy += (dx / dist) * turn + (dy / dist) * pull;
                     }
                 }
 
@@ -510,6 +511,14 @@
             mousePressed = false;
         });
 
+        // Scrolling zooms the noise: up for bigger currents, down for smaller ones
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const slider = document.getElementById('noise-scale');
+            slider.value = CONFIG.noiseScale + Math.sign(e.deltaY) * parseFloat(slider.step);
+            slider.dispatchEvent(new Event('input'));
+        }, { passive: false });
+
         // Touch support
         canvas.addEventListener('touchmove', (e) => {
             e.preventDefault();
@@ -539,7 +548,7 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'h' || e.key === 'H') {
+            if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 uiVisible = !uiVisible;
                 controls.classList.toggle('hidden', !uiVisible);
             }
