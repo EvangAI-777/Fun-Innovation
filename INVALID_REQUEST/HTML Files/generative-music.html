@@ -405,7 +405,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </section>
 
     <script>
         // === SCALES (intervals from root) ===
@@ -973,11 +973,13 @@
             if (!audioCtx) initAudio();
             if (audioCtx.state === 'suspended') audioCtx.resume();
 
-            generateBassPattern();
-            generateArpPattern();
-
-            nextNoteTime = audioCtx.currentTime;
-            currentStep = 0;
+            // The clock stands still during a pause, so the music goes on where it was
+            if (bassPattern.length === 0) {
+                generateBassPattern();
+                generateArpPattern();
+                nextNoteTime = audioCtx.currentTime;
+                currentStep = 0;
+            }
             isPlaying = true;
 
             schedulerInterval = setInterval(scheduleNotes, 25);
@@ -989,6 +991,7 @@
         function stopMusic() {
             isPlaying = false;
             clearInterval(schedulerInterval);
+            audioCtx.suspend(); // Or the notes already on their way would ring on for seconds
 
             document.getElementById('play-btn').textContent = '▶ Play';
             document.getElementById('play-btn').classList.remove('playing');
@@ -1040,9 +1043,18 @@
         }
 
         // Event listeners
-        document.getElementById('start-overlay').addEventListener('click', () => {
-            document.getElementById('start-overlay').classList.add('hidden');
+        const startOverlay = document.getElementById('start-overlay');
+        startOverlay.addEventListener('click', () => {
+            if (isPlaying) return;
+            startOverlay.classList.add('hidden');
             startMusic();
+        });
+        startOverlay.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                startOverlay.click();
+                document.getElementById('play-btn').focus();
+            }
         });
 
         document.getElementById('play-btn').addEventListener('click', toggleMusic);
