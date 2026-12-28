@@ -18,7 +18,7 @@ Audio Innovations/
 OMNI INNOVATIONS/
   Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.1)
   Omni Writer/            — Creative writing tool (HTML/JS, v2.1.0)
-  Omniversal Mathematics/ — Math framework (HTML/JS)
+  Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.0)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
@@ -64,7 +64,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
 - **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
 - **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe.
-- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
+- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Mathematics, Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
 
 ## Checking Things for Real
 
