@@ -136,7 +136,7 @@ class Texture(val textureId: String, val width: Int, val height: Int, val pixels
 
     companion object {
         private val KINDS = listOf("block", "item", "entity", "particle", "gui")
-        private const val LARGEST = 1024
+        const val LARGEST = 1024
 
         private fun check(id: String, width: Int, height: Int) {
             val name = id.substringAfter("/", "")

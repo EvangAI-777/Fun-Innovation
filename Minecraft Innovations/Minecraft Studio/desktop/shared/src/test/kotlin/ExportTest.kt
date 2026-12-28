@@ -75,4 +75,16 @@ class ExportTest {
         assertEquals<Set<Any?>>(TARGETS.keys, targets)
         assertTrue(wrong.isEmpty(), wrong.entries.take(20).joinToString("\n") { (what, where) -> "${where.size}x, such as ${where[0]}: $what" })
     }
+
+    @Test
+    fun `odd texts and huge pictures still make a project`() {
+        val screens = example["screens"] as List<*>
+        val image = mapOf("widget_type" to "image", "x" to 0, "y" to 0, "width" to 2000000, "height" to 1, "texture" to "huge")
+        val screen = (screens[0] as Thing).let { it + ("widgets" to (it["widgets"] as List<*>) + image) }
+        val files = export(ModProject.read(example + mapOf("name" to "Two\r\nlines", "screens" to listOf(screen) + screens.drop(1))), "fabric")
+        val picture = files.all.entries.single { it.key.endsWith("textures/gui/huge.png") }.value
+        assertEquals(1024, ImageIO.read(picture.inputStream()).width)
+        assertTrue(files.all.filterKeys { it.endsWith(".java") }.values.any { "Initializing Two\\r\\nlines" in it.decodeToString() })
+        assertTrue(files.all.filterKeys { it.endsWith(".java") }.values.none { '\r' in it.decodeToString() })
+    }
 }

@@ -174,10 +174,10 @@ def _generate_json_config(
 
     for section in config.sections:
         if section.comment:
-            w.comment(section.comment.replace("\n", " "))
+            w.comment(section.comment)
         for entry in section.entries:
             if entry.comment:
-                w.comment(entry.comment.replace("\n", " "))
+                w.comment(entry.comment)
             w.field("public static", _java_type(entry.value_type), names[section.name, entry.key], _java_default(entry))
 
     w.line()

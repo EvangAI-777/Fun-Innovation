@@ -12,7 +12,7 @@ const val GRADLE_VERSION = "8.14.3"
 typealias Pins = Map<String, Map<String, String>>
 
 /** Single-quoted Groovy literal, which leaves `$` alone. */
-fun groovyString(text: String): String = "'${text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")}'"
+fun groovyString(text: String): String = "'${text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")}'"
 
 /** Base for the mod loaders. */
 abstract class JavaModExporter(project: ModProject, files: Files, final override val loader: String, versions: Pins) : Exporter(project, files) {

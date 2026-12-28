@@ -38,7 +38,8 @@ class JavaWriter(private val pkg: String, vararg names: String) {
     fun field(modifiers: String, type: String, name: String, value: String? = null) =
         line("$modifiers $type $name${if (value != null) " = $value" else ""};")
 
-    fun comment(text: String) = line("// $text")
+    /** All in one line. Java reads a backslash with a u as a character, in a comment too. */
+    fun comment(text: String) = line("// " + text.replace('\n', ' ').replace('\r', ' ').replace("\\u", "\\ u"))
 
     fun build(): String = buildString {
         append("package $pkg;\n\n")
@@ -51,7 +52,7 @@ class JavaWriter(private val pkg: String, vararg names: String) {
 }
 
 /** A text as Java writes it, quotes included. */
-fun toJavaString(text: String): String = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+fun toJavaString(text: String): String = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
 
 internal fun capitalize(word: String) = word.take(1).uppercase() + word.drop(1).lowercase()
 

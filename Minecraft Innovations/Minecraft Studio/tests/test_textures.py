@@ -282,3 +282,15 @@ def test_every_texture_of_the_test_mod_can_be_edited():
 def test_checks(session):
     session.project.textures = [Texture("block/ruby_ore", 16, 32), Texture("item/lost")]
     assert [str(p.message) for p in validate(session.project)] == ["is 16x32. The game squeezes it into a square", "nothing in the mod uses it"]
+
+
+def test_a_huge_image_and_an_odd_name_still_make_a_project(tmp_path):
+    project = make_full_project()
+    project.name = "Two\r\nlines"
+    image = next(w for s in project.screens for w in s.widgets if w.texture == "gem_icon")
+    image.width = 2_000_000
+    export_project(project, "fabric", tmp_path)
+    icon = next(tmp_path.rglob("textures/gui/gem_icon.png"))
+    assert read_png(icon.read_bytes())[:2] == (1024, 16)
+    java = [p.read_bytes() for p in tmp_path.rglob("*.java")]
+    assert any(b"Initializing Two\\r\\nlines" in j for j in java) and not any(b"\r" in j for j in java)

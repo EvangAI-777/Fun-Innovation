@@ -54,7 +54,9 @@ fun placeholders(project: ModProject): Map<String, Picture> {
     for (entity in project.entities) add("entity/${entity.entityId}", listOf(110, 110, 130), 64, 64)  // the size the humanoid model reads
     // White, so that it shows in the particle's own colors
     for (particle in project.particles) add("particle/${particle.particleId}", listOf(255, 255, 255), 8, 8)
-    for (image in project.screens.flatMap { it.ofType(WidgetType.IMAGE) }) add("gui/${image.texture}", ITEM_COLOR, max(image.width, 1), max(image.height, 1))
+    for (image in project.screens.flatMap { it.ofType(WidgetType.IMAGE) }) {
+        add("gui/${image.texture}", ITEM_COLOR, image.width.coerceIn(1, Texture.LARGEST), image.height.coerceIn(1, Texture.LARGEST))  // stretched if it shows bigger
+    }
     return found
 }
 

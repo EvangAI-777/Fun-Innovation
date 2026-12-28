@@ -24,6 +24,7 @@ class SharedTest {
             assertEquals(number, Json.write(Json.read(number)))
         assertEquals("\"\\u00e9\\ud83d\\udc14\\t\\n\\u007f\\u0001\\\"\\\\/\"", Json.write("é🐔\t\n\u007f\u0001\"\\/"))
         assertEquals("""{"a": [1, "é", null, "two\nlines"]}""", Json.show(mapOf("a" to listOf(1, "é", null, "two\nlines"))))
+        assertEquals("""{"a \"b\"\n": 1}""", Json.show(mapOf("a \"b\"\n" to 1)))
     }
 
     @Test

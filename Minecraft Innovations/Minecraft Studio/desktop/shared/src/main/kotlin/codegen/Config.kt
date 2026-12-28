@@ -115,9 +115,9 @@ private fun generateJsonConfig(config: ModConfig, pkg: String, clsName: String, 
     w.line()
     w.block("public class ${clsName}Config") {
         for (section in config.sections) {
-            if (section.comment.isNotEmpty()) w.comment(section.comment.replace("\n", " "))
+            if (section.comment.isNotEmpty()) w.comment(section.comment)
             for (entry in section.entries) {
-                if (entry.comment.isNotEmpty()) w.comment(entry.comment.replace("\n", " "))
+                if (entry.comment.isNotEmpty()) w.comment(entry.comment)
                 w.field("public static", javaType(entry.valueType), names.getValue(section.name to entry.key), javaDefault(entry))
             }
         }

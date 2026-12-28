@@ -112,6 +112,8 @@ class TestHelpers:
         assert to_java_string("hello") == '"hello"'
         assert to_java_string('say "hi"') == '"say \\"hi\\""'
         assert to_java_string("line\nbreak") == '"line\\nbreak"'
+        assert to_java_string("old\r\nWindows") == '"old\\r\\nWindows"'
+        assert "// two lines in C:\\ users" in JavaWriter().comment("two\rlines in C:\\users").build()
 
     def test_to_pascal_case(self):
         assert to_pascal_case("cool_mod") == "CoolMod"
