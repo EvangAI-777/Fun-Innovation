@@ -213,12 +213,12 @@ class TestGeneration:
             lines = couplet.split("\n")
             assert len(lines) == 2, f"Couplet has {len(lines)} lines: {lines}"
 
-    def test_generate_fragment_has_one_line(self):
+    def test_generate_fragment_has_a_line_or_two(self):
         e = VerseEngine()
         for _ in range(10):
             frag = e.generate_fragment()
             lines = frag.split("\n")
-            assert len(lines) == 1, f"Fragment has {len(lines)} lines: {lines}"
+            assert len(lines) in (1, 2), f"Fragment has {len(lines)} lines: {lines}"
 
     def test_different_voices_produce_different_output(self):
         """Not a strict test — just checks that voices don't always produce identical text."""
@@ -238,3 +238,41 @@ class TestGeneration:
         e = VerseEngine()
         e.set_voice("nonexistent_voice")
         assert e.voice is not None, "Setting invalid voice should fall back to random"
+
+
+class TestWhatTheDocsPromise:
+    def test_syllables(self):
+        words = {1: "stone holds fades aches tongue scarred", 2: "touches rises trembles beyond quiet simple",
+                 3: "familiar collapses memory everything", 4: "impossible necessary eternity", 5: "inevitable"}
+        for count, line in words.items():
+            for word in line.split():
+                assert verse_engine.syllables(word) == count, word
+
+    def test_a_haiku_is_5_7_5_in_every_voice(self):
+        e = VerseEngine()
+        for voice_name in EXPECTED_VOICES:
+            for _ in range(20):
+                haiku = e.generate_haiku(voice_name)
+                assert [verse_engine.syllables(line) for line in haiku.split("\n")] == [5, 7, 5], haiku
+
+    def test_every_voice_uses_all_its_own_words(self):
+        """'Bright' and ten more once belonged to a voice that never said them."""
+        for voice_name in EXPECTED_VOICES:
+            e = VerseEngine()
+            e.set_voice(voice_name)
+            said = set()
+            for _ in range(2000):
+                e.used_words.clear()
+                said |= {e.get_word("adjectives"), e.get_word("verbs")}
+            assert said >= set(e.voice["adjective_bias"] + e.voice["verb_bias"])
+
+    def test_an_ancient_river(self):
+        e = VerseEngine()
+        poems = " ".join(e.generate_poem() for _ in range(300)).replace("\n", " ")
+        assert not re.search(r"\ba [aeiou]", poems) and re.search(r"\ban [aeiou]", poems)
+
+    def test_enter_gives_the_next_poem_of_the_same_kind(self, monkeypatch, capsys):
+        answers = iter(["2", "5", "2", "", "", "q"])  # A voice (fierce), a form (haiku), and two more
+        monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+        verse_engine.main()
+        assert capsys.readouterr().out.count("[fierce]") == 3

@@ -7,6 +7,8 @@ Different voices, different forms, occasionally surprising output.
 
 import random
 import re
+import sys
+import time
 
 # === WORD BANKS BY CONCEPT ===
 WORDS = {
@@ -36,8 +38,8 @@ WORDS = {
                        'fierce', 'gentle', 'raw', 'numb', 'alive', 'quiet', 'loud']
     },
     'body': {
-        'nouns': ['hands', 'eyes', 'heart', 'bones', 'skin', 'breath', 'voice', 'blood',
-                  'mouth', 'fingers', 'chest', 'shoulders', 'spine', 'tongue', 'teeth'],
+        'nouns': ['hand', 'eye', 'heart', 'bone', 'skin', 'breath', 'voice', 'blood',
+                  'mouth', 'finger', 'chest', 'shoulder', 'spine', 'tongue', 'tooth'],
         'verbs': ['holds', 'sees', 'beats', 'breaks', 'touches', 'breathes', 'speaks',
                   'carries', 'reaches', 'closes', 'opens', 'trembles', 'steadies'],
         'adjectives': ['tired', 'young', 'old', 'empty', 'full', 'open', 'closed',
@@ -84,17 +86,17 @@ TEMPLATES = {
     ],
     'question': [
         "what {verb} in the {noun}?",
-        "where does the {noun} {verb}?",
+        "where {verb} the {noun}?",
         "why {verb} the {adj} {noun}?",
         "who {verb} the {noun}?",
-        "is this {article} {noun} or {article} {noun2}?",
+        "is it {article} {noun} or {article} {noun2}?",
     ],
     'statement': [
         "this is the {noun}",
         "here, the {noun} {verb}",
         "there is no {adj} {noun}",
         "only the {noun} {verb}",
-        "all {noun} {verb}",
+        "every {noun} {verb}",
     ]
 }
 
@@ -142,17 +144,18 @@ VOICES = {
     }
 }
 
-# === HAIKU TEMPLATES (5-7-5 approximation) ===
+# === HAIKU TEMPLATES (lines are only used when they really have 5 or 7 syllables) ===
 HAIKU_LINES = {
-    5: [  # ~5 syllables
+    5: [
         "{adj} {noun}",
         "the {noun} {verb}",
         "{noun} and {noun2}",
         "{preposition} the {noun}",
         "a {adj} {noun}",
         "{verb} the {noun}",
+        "the {adj} {noun} {verb}",
     ],
-    7: [  # ~7 syllables
+    7: [
         "the {adj} {noun} {verb}",
         "{noun} {verb} {preposition} {noun2}",
         "{adj} {noun}, {adj} {noun2}",
@@ -160,6 +163,27 @@ HAIKU_LINES = {
         "{preposition} the {adj} {noun}",
     ]
 }
+
+# Words that don't sound the way they are written
+SYLLABLES = {'quiet': 2, 'beyond': 2, 'familiar': 3, 'tired': 2, 'tongue': 1, 'aches': 1, 'everything': 3}
+
+
+def syllables(line):
+    """Count the syllables of a line of verse."""
+    count = 0
+    for word in re.findall(r"[a-z]+", line.lower()):
+        if word in SYLLABLES:
+            count += SYLLABLES[word]
+            continue
+        # The silent e: stone, holds, fades. But not in: touches, rises, trembles, people
+        if re.search(r"(?<![cgsxz])(?<!sh)(?<!ch)(?<![^aeiou]l)es$", word):
+            word = word[:-2] + 's'
+        elif re.search(r"(?<![td])ed$", word):
+            word = word[:-2] + 'd'
+        elif re.search(r"(?<![^aeiou]l)e$", word) and re.search(r"[aeiouy].*e$", word):
+            word = word[:-1]
+        count += max(1, len(re.findall(r"[aeiouy]+", word)))
+    return count
 
 
 class VerseEngine:
@@ -183,9 +207,9 @@ class VerseEngine:
         # Apply bias if exists
         bias_key = f'{word_type[:-1]}_bias'  # 'adjectives' -> 'adjective_bias'
         if bias_key in self.voice:
-            bias_words = [w for w in self.voice[bias_key] if w in word_list]
-            if bias_words and random.random() < 0.6:
-                word = random.choice(bias_words)
+            # A voice's own words fit in any of its lines
+            if random.random() < 0.6:
+                word = random.choice(self.voice[bias_key])
             else:
                 word = random.choice(word_list)
         else:
@@ -233,7 +257,7 @@ class VerseEngine:
             result = re.sub(r'\{preposition\}', random.choice(PREPOSITIONS), result, count=1)
             result = re.sub(r'\{connector\}', random.choice(CONNECTORS), result, count=1)
 
-        return result
+        return re.sub(r'\ba (?=[aeiou]|hour\b)', 'an ', result)
 
     def generate_line(self, template_type=None):
         """Generate a single line."""
@@ -271,12 +295,14 @@ class VerseEngine:
 
             # Sometimes create short lines for rhythm
             if random.random() < self.voice['short_line_chance']:
-                # Truncate to first phrase
+                # Truncate to first phrase, if that leaves more than a lone word
+                short = line
                 if ',' in line:
-                    line = line.split(',')[0]
-                elif ' the ' in line[4:]:  # Keep at least first word
-                    idx = line.index(' the ', 4)
-                    line = line[:idx]
+                    short = line.split(',')[0]
+                elif ' the ' in line[4:]:
+                    short = line[:line.index(' the ', 4)]
+                if ' ' in short:
+                    line = short
 
             lines.append(line)
 
@@ -287,37 +313,42 @@ class VerseEngine:
 
         return '\n'.join(lines)
 
-    def generate_haiku(self):
+    def generate_haiku(self, voice_name=None):
         """Generate a haiku (5-7-5)."""
         self.used_words.clear()
-        self.set_voice(random.choice(['observational', 'melancholic', 'surreal']))
+        self.set_voice(voice_name or random.choice(['observational', 'melancholic', 'surreal']))
 
         lines = []
         for syllable_count in [5, 7, 5]:
-            template = random.choice(HAIKU_LINES[syllable_count])
-            lines.append(self.fill_template(template))
+            line = ''
+            while syllables(line) != syllable_count:
+                before = set(self.used_words)
+                line = self.fill_template(random.choice(HAIKU_LINES[syllable_count]))
+                if syllables(line) != syllable_count:
+                    self.used_words = before  # Not used after all
+            lines.append(line)
 
         return '\n'.join(lines)
 
-    def generate_couplet(self):
+    def generate_couplet(self, voice_name=None):
         """Generate a two-line poem."""
         self.used_words.clear()
-        self.set_voice(random.choice(list(VOICES.keys())))
+        self.set_voice(voice_name or random.choice(list(VOICES.keys())))
 
         line1 = self.generate_line('medium')
         line2 = self.generate_line('simple')
 
         return f"{line1}\n{line2}"
 
-    def generate_fragment(self):
+    def generate_fragment(self, voice_name=None):
         """Generate a poetic fragment - just a line or two."""
         self.used_words.clear()
-        self.set_voice(random.choice(list(VOICES.keys())))
+        self.set_voice(voice_name or random.choice(list(VOICES.keys())))
 
+        lines = [self.generate_line(random.choice(['simple', 'medium']))]
         if random.random() < 0.5:
-            return self.generate_line('simple')
-        else:
-            return self.generate_line('medium')
+            lines.append(self.generate_line('simple'))
+        return '\n'.join(lines)
 
 
 def display_menu():
@@ -326,11 +357,12 @@ def display_menu():
     print("  A poetry generator with personality")
     print("=" * 50)
     print("\n  [1] Generate poem (random voice)")
-    print("  [2] Generate poem (choose voice)")
+    print("  [2] Choose a voice and a form")
     print("  [3] Generate haiku")
     print("  [4] Generate couplet")
     print("  [5] Generate fragment")
     print("  [6] Batch generate (5 poems)")
+    print("  [Enter] Again")
     print("  [q] Quit")
     print()
 
@@ -345,69 +377,98 @@ def voice_menu():
     print()
 
 
+def form_menu():
+    print("\n  Forms:")
+    print("    [1] Poem")
+    print("    [2] Haiku")
+    print("    [3] Couplet")
+    print("    [4] Fragment")
+    print()
+
+
+def recite(text, delay=0.35):
+    """Let a poem appear line by line. Without anyone watching, there is no need to wait."""
+    for line in text.split('\n'):
+        print(line, flush=True)
+        if sys.stdout.isatty():
+            time.sleep(delay)
+
+
+def show(text, title=None):
+    print("\n" + "-" * 40)
+    if title:
+        print(f"  [{title}]\n")
+    recite(text)
+    print("-" * 40)
+
+
+def pick(options):
+    """Ask for a number. Gives back None if it isn't one of the options."""
+    answer = input("  > ").strip()
+    if answer.isdecimal() and 1 <= int(answer) <= len(options):
+        return options[int(answer) - 1]
+    print("  Invalid choice.")
+    return None
+
+
 def main():
     engine = VerseEngine()
     voices = ['melancholic', 'hopeful', 'surreal', 'observational', 'fierce']
+    forms = [engine.generate_poem, engine.generate_haiku, engine.generate_couplet, engine.generate_fragment]
+
+    def batch():
+        print("\n" + "=" * 50)
+        for i, voice in enumerate(voices):
+            print(f"\n  [{voice}]\n")
+            recite(engine.generate_poem(voice))
+            if i < len(voices) - 1:
+                print("\n" + "~" * 40)
+        print("\n" + "=" * 50)
+
+    actions = {
+        '1': lambda: show(engine.generate_poem()),
+        '3': lambda: show(engine.generate_haiku()),
+        '4': lambda: show(engine.generate_couplet()),
+        '5': lambda: show(engine.generate_fragment()),
+        '6': batch,
+    }
+    again = actions['1']
 
     print("\n" + "~" * 50)
     print("  Welcome to Verse Engine")
     print("  Press Enter after each poem for the next")
     print("~" * 50)
 
+    display_menu()
     while True:
-        display_menu()
         choice = input("  > ").strip().lower()
 
         if choice == 'q':
             print("\n  // end transmission //\n")
             break
 
-        elif choice == '1':
-            print("\n" + "-" * 40)
-            print(engine.generate_poem())
-            print("-" * 40)
+        elif choice == '':
+            again()
 
         elif choice == '2':
             voice_menu()
-            v = input("  > ").strip()
-            try:
-                voice_idx = int(v) - 1
-                if 0 <= voice_idx < len(voices):
-                    print("\n" + "-" * 40)
-                    print(f"  [{voices[voice_idx]}]\n")
-                    print(engine.generate_poem(voices[voice_idx]))
-                    print("-" * 40)
-                else:
-                    print("  Invalid choice.")
-            except ValueError:
-                print("  Invalid choice.")
+            voice = pick(voices)
+            if voice:
+                form_menu()
+                form = pick(forms)
+                if form:
+                    again = lambda voice=voice, form=form: show(form(voice), voice)
+                    again()
+            display_menu()
 
-        elif choice == '3':
-            print("\n" + "-" * 40)
-            print(engine.generate_haiku())
-            print("-" * 40)
-
-        elif choice == '4':
-            print("\n" + "-" * 40)
-            print(engine.generate_couplet())
-            print("-" * 40)
-
-        elif choice == '5':
-            print("\n" + "-" * 40)
-            print(engine.generate_fragment())
-            print("-" * 40)
-
-        elif choice == '6':
-            print("\n" + "=" * 50)
-            for i, voice in enumerate(voices):
-                print(f"\n  [{voice}]\n")
-                print(engine.generate_poem(voice))
-                if i < len(voices) - 1:
-                    print("\n" + "~" * 40)
-            print("\n" + "=" * 50)
+        elif choice in actions:
+            again = actions[choice]
+            again()
+            display_menu()
 
         else:
             print("  Unknown option.")
+            display_menu()
 
 
 if __name__ == "__main__":
