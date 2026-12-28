@@ -74,7 +74,7 @@ python3 "INVALID_REQUEST/Python Files/verse_engine.py"
 - **ecosystem.html** -- Let it run. You'll see predator-prey cycles, population crashes, and recovery emerge on their own. Switch to the "Reality 101" tab in the sidebar for a data-driven study guide connecting the simulation's emergent dynamics to real-world population facts -- space, energy, water, and waste at planetary scale. Try "Lesson Mode" for a guided walkthrough that demonstrates how artificial scarcity causes crashes and engineering solves them.
 - **flowfield.html** -- Best fullscreen. Press H to hide UI. Click and drag to influence particles.
 - **generative-music.html** -- Try the different moods. Each composition is unique and never repeats.
-- **academic-planner.html** -- Saves to localStorage. Use "Scan Document" to upload syllabi via OCR. Template by Taylor University student Charles Harrell Johnson III.
+- **academic-planner.html** -- Saves to localStorage. Use "Scan Document" to upload syllabi via OCR, as a picture or a PDF with any number of pages. Scanning loads its two libraries from the internet; everything else works offline. Template by Taylor University student Charles Harrell Johnson III.
 - **notes-organizer.html** -- Rich text, HTML, and markdown editing. Folders, import/export as JSON. Data persists in localStorage.
 - **living_story.py** -- Pays attention to *how* you engage, not just what you pick. Your ending depends on who you've been throughout.
 - **verse_engine.py** -- Five voices. Melancholic and surreal produce the most interesting output.
