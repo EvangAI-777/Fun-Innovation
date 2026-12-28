@@ -906,13 +906,14 @@
             progressFill.style.width = '0%';
             progressText.textContent = 'Loading file...';
 
+            let pdf = null;
             try {
                 let pages, pageCount = 1;
 
                 if (file.type === 'application/pdf') {
                     // Handle PDF
                     progressText.textContent = 'Opening the PDF...';
-                    const pdf = await pdfjsLib.getDocument(await file.arrayBuffer()).promise;
+                    pdf = await pdfjsLib.getDocument(await file.arrayBuffer()).promise;
                     pageCount = pdf.numPages;
                     pages = pdfPages(pdf);
                     progressFill.style.width = '30%';
@@ -957,6 +958,8 @@
                 console.error('OCR Error:', error);
                 progressText.textContent = 'Error: ' + error.message;
                 progressFill.style.width = '0%';
+            } finally {
+                if (pdf) await pdf.destroy();
             }
         }
 
@@ -964,26 +967,22 @@
         async function* pdfPages(pdf) {
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d');
-            try {
-                for (let number = 1; number <= pdf.numPages; number++) {
-                    const page = await pdf.getPage(number);
+            for (let number = 1; number <= pdf.numPages; number++) {
+                const page = await pdf.getPage(number);
 
-                    const scale = 2; // Higher scale = better OCR
-                    const viewport = page.getViewport({ scale });
+                const scale = 2; // Higher scale = better OCR
+                const viewport = page.getViewport({ scale });
 
-                    canvas.width = viewport.width;
-                    canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
 
-                    await page.render({
-                        canvasContext: context,
-                        viewport: viewport
-                    }).promise;
+                await page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                }).promise;
 
-                    yield canvas;
-                    page.cleanup();
-                }
-            } finally {
-                await pdf.destroy();
+                yield canvas;
+                page.cleanup();
             }
         }
 
