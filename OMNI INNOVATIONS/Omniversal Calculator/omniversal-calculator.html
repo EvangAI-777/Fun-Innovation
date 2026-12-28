@@ -1549,6 +1549,12 @@
             return false;
         }
 
+        /** A result to count on with. 1e-8 would be 1 times e minus 8 here, so it becomes (1×10^-8). */
+        function realResult(n) {
+            const big = fmt(n).match(/^(-?)([0-9.]+)e([+-][0-9]+)$/);
+            return big ? big[1] + '(' + big[2] + '\u00D710^' + Number(big[3]) + ')' : fmt(n);
+        }
+
         function realReplace(from, to, text) {
             real.expr = real.expr.slice(0, from) + text + real.expr.slice(to);
             real.cursor = from + text.length;
@@ -1559,7 +1565,7 @@
         function realSquare() {
             // A negative number gets brackets: the square of -3 is 9, and -3² is -9
             const before = real.expr.slice(0, real.cursor);
-            if (/^[-\u2212]([0-9.]+|\u03C0|e)$/.test(before)) realReplace(0, real.cursor, '(' + before + ')\u00B2');
+            if (/^[-\u2212]([0-9.]+|\u03C0|e)$/.test(before) || (real.justEvaluated && before[0] === '-')) realReplace(0, real.cursor, '(' + before + ')\u00B2');
             else realInsert('\u00B2');
         }
 
@@ -1917,7 +1923,7 @@
                             displayExpr.textContent = exprStr + ' =';
                             displayExpr.classList.remove('has-result');
                             addHistory('real', exprStr, fmt(result));
-                            real.expr = fmt(result);
+                            real.expr = realResult(result);
                             real.cursor = real.expr.length;
                             real.justEvaluated = true;
                             renderRealDisplay();

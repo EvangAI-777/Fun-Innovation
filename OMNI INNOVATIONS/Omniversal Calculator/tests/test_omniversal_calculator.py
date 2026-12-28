@@ -66,6 +66,11 @@ class TestStructure:
             assert re.search(rf'data-action="{action}"[^>]*>{re.escape(label)}</button>', html), f"missing button: {label}"
             assert f"case '{action}':" in html, f"{label} does nothing"
 
+    def test_real_counts_on_with_big_and_small_results(self, html):
+        """1e-8 in an expression would be 1 times e minus 8."""
+        assert "real.expr = realResult(result);" in html
+        assert "real.expr = fmt(result)" not in html
+
     def test_universe_descriptions_present(self, html):
         descriptions = [
             "Real Numbers", "Complex Numbers", "Modular Arithmetic",

@@ -83,7 +83,7 @@ See [`Audio Innovations/HEARME.md`](./Audio%20Innovations/HEARME.md) for the the
 
 ## Testing
 
-2945 tests in 7 suites. They run through pytest and are wired into CI (GitHub Actions) and a top-level Makefile. Each project keeps its tests in its own `tests/` folder, so they come along when you pull it out.
+2946 tests in 7 suites. They run through pytest and are wired into CI (GitHub Actions) and a top-level Makefile. Each project keeps its tests in its own `tests/` folder, so they come along when you pull it out.
 
 | Suite | What it covers | Tests | Run with |
 |-------|---------------|-------|----------|

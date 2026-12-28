@@ -60,7 +60,7 @@ Both modes share the state grid (dimension level, angle, polarity, wave state, b
 
 ## Testing
 
-172 tests in `tests/test_omniversal_calculator.py`:
+173 tests in `tests/test_omniversal_calculator.py`:
 
 - **24 structural tests** -- validate the HTML file has all 9 universes, UI elements, responsive tags, omni operator buttons (including metaCW/metaCCW), notation file, no external dependencies, and dark theme
 - **14 real arithmetic tests** -- trig, powers, roots, logarithms
@@ -101,6 +101,9 @@ All notable changes to the Omniversal Calculator are documented here.
 
 ### Added
 - **x², |x| and ± are back** -- The Real universe had these three in its first version, and the restyle of February 2026 left them out. They have a row of their own above the others, and work with the expression: x² puts a ² at the cursor, |x| puts `abs(`, and ± changes the sign of the number at the cursor. Right after =, they work on the result.
+
+### Fixed
+- **Counting on with very big and very small results** -- A result such as 1e-8 was read as 1 times e minus 8 when you kept going with it. It shows as (1×10^-8) now, and the next step is right.
 
 ## [v1.4.1] - 2026-03-30
 
