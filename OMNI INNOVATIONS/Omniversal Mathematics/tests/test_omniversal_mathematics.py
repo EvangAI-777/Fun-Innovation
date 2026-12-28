@@ -39,6 +39,10 @@ class TestPage:
         for room, _ in rooms:
             assert f'id="{room}" role="tabpanel" aria-labelledby="tab-{room}"' in PAGE
 
+    def test_opens_at_the_top(self):
+        """The address names the open room. Without this, a browser scrolls past the title and the tabs."""
+        assert re.search(r"section\.room \{[^}]*scroll-margin-top: 100vh;", PAGE)
+
     def test_ids_exist_once(self):
         ids = re.findall(r'\sid="([\w-]+)"', PAGE)
         assert len(ids) == len(set(ids))

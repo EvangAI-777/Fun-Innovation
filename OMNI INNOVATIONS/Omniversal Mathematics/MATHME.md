@@ -2,7 +2,7 @@
 
 ## The Playground
 
-[`omniversal-mathematics.html`](./omniversal-mathematics.html) (v1.0.0) is five rooms of math you can touch. Open it in any browser: no installation, no internet, one file.
+[`omniversal-mathematics.html`](./omniversal-mathematics.html) (v1.0.1) is five rooms of math you can touch. Open it in any browser: no installation, no internet, one file.
 
 | Room | What you can do there |
 |------|----------------------|
@@ -315,6 +315,11 @@ This is equivalent to the Unicode form:
 ```
 Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm
 ```
+
+## Version History
+
+- **1.0.1** (December 2026) -- The page opens at the top. It writes the open room into its address, so you can share a link to a room, and browsers took that as a wish to scroll down to it
+- **1.0.0** (December 2026) -- Five rooms: proofs, numbers, algebra, paths in 3D, categories
 
 ## A Small Repo of Its Own
 
