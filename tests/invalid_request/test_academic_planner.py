@@ -12,6 +12,7 @@ def test_quotes_survive_in_the_table():
 
 def test_every_page_of_a_pdf_is_read():
     assert "number <= pdf.numPages" in PAGE and "getPage(1)" not in PAGE
+    assert "yield canvas" in PAGE  # one at a time, or a long PDF fills up the memory
 
 
 def test_an_empty_schedule_stays_empty():

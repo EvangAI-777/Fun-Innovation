@@ -907,16 +907,18 @@
             progressText.textContent = 'Loading file...';
 
             try {
-                let images;
+                let pages, pageCount = 1;
 
                 if (file.type === 'application/pdf') {
                     // Handle PDF
-                    progressText.textContent = 'Converting PDF to images...';
-                    images = await pdfToImages(file);
+                    progressText.textContent = 'Opening the PDF...';
+                    const pdf = await pdfjsLib.getDocument(await file.arrayBuffer()).promise;
+                    pageCount = pdf.numPages;
+                    pages = pdfPages(pdf);
                     progressFill.style.width = '30%';
                 } else if (file.type.startsWith('image/')) {
                     // Handle image
-                    images = [await fileToDataURL(file)];
+                    pages = [await fileToDataURL(file)];
                     progressFill.style.width = '30%';
                 } else {
                     throw new Error('Unsupported file type');
@@ -930,14 +932,14 @@
                 const worker = await Tesseract.createWorker('eng', 1, {
                     logger: m => {
                         if (m.status === 'recognizing text') {
-                            const progress = (done + m.progress) / images.length;
+                            const progress = (done + m.progress) / pageCount;
                             progressFill.style.width = 30 + progress * 60 + '%';
                             progressText.textContent = `Recognizing text... ${Math.round(progress * 100)}%`;
                         }
                     }
                 });
                 try {
-                    for (const image of images) {
+                    for await (const image of pages) {
                         texts.push((await worker.recognize(image)).data.text);
                         done += 1;
                     }
@@ -958,30 +960,31 @@
             }
         }
 
-        // Convert every page of a PDF to an image
-        async function pdfToImages(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-            const images = [];
-            for (let number = 1; number <= pdf.numPages; number++) {
-                const page = await pdf.getPage(number);
+        // Draw the pages of a PDF one by one, on the same canvas, so a long one doesn't fill up the memory
+        async function* pdfPages(pdf) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            try {
+                for (let number = 1; number <= pdf.numPages; number++) {
+                    const page = await pdf.getPage(number);
 
-                const scale = 2; // Higher scale = better OCR
-                const viewport = page.getViewport({ scale });
+                    const scale = 2; // Higher scale = better OCR
+                    const viewport = page.getViewport({ scale });
 
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
 
-                await page.render({
-                    canvasContext: context,
-                    viewport: viewport
-                }).promise;
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
 
-                images.push(canvas.toDataURL('image/png'));
+                    yield canvas;
+                    page.cleanup();
+                }
+            } finally {
+                await pdf.destroy();
             }
-            return images;
         }
 
         // Convert file to data URL
