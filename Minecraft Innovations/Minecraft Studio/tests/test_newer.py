@@ -97,6 +97,21 @@ class TestLoot:
         assert table() == {"rolls": 1}
         assert table("minecraft:a", "minecraft:b")["condition"] == {"type": "minecraft:all_of", "terms": [{"type": "minecraft:a"}, {"type": "minecraft:b"}]}
 
+    @pytest.mark.parametrize("version,name,steps", [
+        ("1.21.11", "minecraft:map", []), ("26.4.1", "minecraft:filled_map", ["exploration_map", "filtered", "set_custom_data"]),
+    ])
+    def test_a_map_that_leads_somewhere_is_a_filled_one(self, version, name, steps):
+        """Since 26.3 a plain map stays one, whatever is on it."""
+        functions = [{"function": f"minecraft:{f}", **more} for f, more in (
+            ("exploration_map", {"destination": "minecraft:village"}), ("set_custom_data", {"tag": "{a:1}"}))]
+        table = {"type": "minecraft:chest", "pools": [{"rolls": 1, "entries": [
+            {"type": "minecraft:item", "name": "minecraft:map", "functions": functions}, {"type": "minecraft:item", "name": "minecraft:map"}]}]}
+        found, plain = loot_table(table, McVersion(version))["pools"][0]["entries"]
+        assert found["name"] == name and plain["name"] == "minecraft:map"
+        if version == "26.4.1":
+            assert [m["type"].removeprefix("minecraft:") for m in found["modifier"]] == steps
+            assert found["modifier"][1]["on_fail"]["item"] == "minecraft:map"
+
     def test_a_table_never_asks_what_it_cannot_know(self):
         """26.4 doesn't open the world otherwise."""
         asked = {"type": "minecraft:chest", "pools": [{"conditions": [{"condition": "minecraft:killed_by_player"}],

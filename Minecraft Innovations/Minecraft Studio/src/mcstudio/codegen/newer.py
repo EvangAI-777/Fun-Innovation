@@ -278,6 +278,20 @@ def _loot(data, knows: set[str]):
             done[key] = _loot(value, knows)
     if done.get("type") == "minecraft:exploration_map" and not done["destination"].startswith("#"):
         done["destination"] = f"#{done['destination']}"
+    if done.get("type") == "minecraft:item" and done["name"] in ("map", "minecraft:map"):
+        _real_map(done)
     if done.get("type") == "minecraft:tag" and "name" in done:
         done["items"] = f"#{done.pop('name')}"
     return done
+
+
+def _real_map(entry: dict) -> None:
+    """Since 26.3 an exploration map is a filled map from the start. If there's nothing to find, it's an empty one, as before."""
+    modifiers = entry.get("modifier", [])
+    at = next((i for i, m in enumerate(modifiers) if m["type"] == "minecraft:exploration_map"), None)
+    if at is not None:
+        entry["name"] = "minecraft:filled_map"
+        modifiers.insert(at + 1, {
+            "type": "minecraft:filtered", "item_filter": {"predicates": {"minecraft:map_id": {}}},
+            "on_fail": {"type": "minecraft:set_item", "item": "minecraft:map"},
+        })
