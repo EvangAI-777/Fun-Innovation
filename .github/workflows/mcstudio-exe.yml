@@ -88,10 +88,15 @@ jobs:
             ${{ runner.temp }}/try/window.png
             ${{ runner.temp }}/try/check/report.txt
 
+  window:
+    name: The new window
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/mcstudio-desktop.yml
+
   release:
     name: Release it
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, window]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -102,6 +107,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mcstudio-windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcstudio-desktop
+          path: desktop
+      - name: Pack the new window
+        run: cd desktop/compose/build/app && test -f StudioCompose/StudioCompose.exe && zip -qr "$GITHUB_WORKSPACE/mcstudio-window.zip" StudioCompose
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,10 +120,12 @@ jobs:
         run: |
           notes="Download \`mcstudio.exe\` and double-click it. It needs no Python and no installation. It opens with the Studio's own test mod, so there is something to look at right away. Windows may warn you that it doesn't know the publisher, because the file isn't signed.
 
+          \`mcstudio-window.zip\` is the new window, made in Kotlin. Unzip all of it and double-click \`StudioCompose.exe\` in there. It needs no Java. Start a mod, add blocks, items, mobs and recipes, change them, and export.
+
           You don't need the two \"Source code\" files. GitHub adds the whole repo to every release by itself."
           # Somebody may have made the release on GitHub's website, which makes the tag too. Then it only needs the file
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" mcstudio.exe --clobber
+            gh release upload "$GITHUB_REF_NAME" mcstudio.exe mcstudio-window.zip --clobber
             # Notes that are there already stay, with the instructions below them
             body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
             case "$body" in
@@ -123,6 +136,6 @@ jobs:
             esac
             exit
           fi
-          gh release create "$GITHUB_REF_NAME" mcstudio.exe --verify-tag \
+          gh release create "$GITHUB_REF_NAME" mcstudio.exe mcstudio-window.zip --verify-tag \
             --title "Minecraft Studio ${GITHUB_REF_NAME#mcstudio-v}" \
             --notes "$notes"

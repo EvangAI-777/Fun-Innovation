@@ -1,12 +1,12 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.5.3 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.6.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.5.3)
+## Where We Are (v0.6.0)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1635 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1635 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -98,15 +98,15 @@ Before the Java/Kotlin transition, the Python export engine ships as `mcstudio.e
 
 What the first window already covers of Layer 4, and what is left:
 
-| Layer 4 wants | The first window has |
-|---|---|
-| Explorer panel | Everything in the mod, sorted by kind |
-| Properties panel | Simple values can be changed. Lists and IDs can't yet |
-| New, open, save | Done |
-| Adding things | Blocks and items. Recipes, mobs and the rest are missing |
-| Dockable panels | Panels can be resized, not moved |
-| Light and dark theme | Dark only |
-| Keyboard shortcuts | Five fixed ones: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z and Ctrl+Y |
+| Layer 4 wants | The first window has | The Compose window has |
+|---|---|---|
+| Explorer panel | Everything in the mod, sorted by kind | The same, with a search |
+| Properties panel | Simple values can be changed. Lists and IDs can't yet | Lists and maps too. IDs can't yet |
+| New, open, save | Done | Done |
+| Adding things | Blocks and items. Recipes, mobs and the rest are missing | Blocks, items, mobs and recipes. The rest is missing |
+| Dockable panels | Panels can be resized, not moved | Resized and moved |
+| Light and dark theme | Dark only | Both |
+| Keyboard shortcuts | Five fixed ones: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z and Ctrl+Y | Twelve, and all of them can be changed |
 
 ### Language Transition Point
 
@@ -119,15 +119,15 @@ The Python model and export engine remain as the reference implementation and ca
 | Task | Effort | Priority |
 |------|--------|----------|
 | Choose UI framework (JavaFX vs. Compose Desktop -- prototype both, pick one) -- **done: Compose Desktop** | Medium | Critical |
-| Application frame with dockable panels | Large | Critical |
-| Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) | Medium | Critical |
+| Application frame with dockable panels -- **done** | Large | Critical |
+| Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) -- **done** | Medium | Critical |
 | Adding blocks, items, mobs and recipes from templates, editing lists, and exporting, in the Compose window -- **done** | Medium | High |
-| Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |
-| Project creation/open/save flow | Medium | High |
+| Properties panel (context-sensitive property editor for selected registry entry) -- **done** | Medium | High |
+| Project creation/open/save flow -- **done** | Medium | High |
 | Port data model from Python to Java/Kotlin -- **done**, in `desktop/shared` | Large | Critical |
 | Port export engine from Python to Java/Kotlin -- **done**, in `desktop/shared`. All 7 targets make the same files as the Python one | Large | Critical |
-| Theme support (light/dark) | Small | Medium |
-| Keybinding system | Small | Medium |
+| Theme support (light/dark) -- **done** | Small | Medium |
+| Keybinding system -- **done** | Small | Medium |
 
 **Exit criteria:** A desktop application that can create a mod project, add blocks/items/recipes/entities via the Explorer and Properties panels, save to disk, and export to all loaders. No code editing, no viewport -- just the visual project editor.
 
@@ -199,7 +199,7 @@ The Python model and export engine remain as the reference implementation and ca
 | 2 | v0.4.0 | **Done** -- events, configs, advancements, Quilt, resource pack |
 | 3 | v0.5.0 | **Done** -- headless editor APIs, validation, undo |
 | Binary | v0.5.x | **First window done (v0.5.1)** -- CI-built `mcstudio.exe` desktop IDE via PyInstaller |
-| 4 | v0.6.0 | **Started**, in Compose Desktop -- Java/Kotlin port, desktop app shell, Explorer/Properties |
+| 4 | v0.6.0 | **Done**, in Compose Desktop -- Java/Kotlin port, desktop app shell, Explorer/Properties |
 | 5 | v0.7.0 | Code editor with ECJ, autocomplete |
 | 6 | v0.8.0 | Visual editor GUIs, bidirectional sync |
 | 7 | v0.9.0 | Embedded Minecraft viewport, hot-reload |
@@ -225,7 +225,7 @@ Each layer is a usable product on its own:
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation. v0.5.3 adds a picture for each side of a block, looks for blocks, and shaders.
-- **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
+- **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional. **It's built**, and comes with the v0.6.0 release as `mcstudio-window.zip`, next to `mcstudio.exe`.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
 

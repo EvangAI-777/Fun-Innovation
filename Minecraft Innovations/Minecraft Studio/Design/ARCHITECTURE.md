@@ -325,7 +325,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
 | CLI | 9 commands: new, add-block, add-item, validate, export, info, loaders, window, server | Done |
 | First window | `mcstudio.app` -- one simple version of the explorer, the pictures and the properties, shipped as `mcstudio.exe` | Done |
-| Explorer Panel | A first version in `mcstudio.app.explorer`; the full one comes with the IDE shell | Started (Layer 4) |
+| Explorer Panel | A first version in `mcstudio.app.explorer`; the full one comes with the IDE shell: it's in `desktop/compose` | Done (Layer 4) |
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
 | Visual Editors -- Textures, seeds, server settings | `mcstudio.visual.texture`, `seeds` and `server`, with simple panels in the first window | Done |
@@ -333,7 +333,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
 | Visual Editors -- Panels, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
-| IDE Shell | Compose Desktop, picked after trying the same window in JavaFX too. The first window is in `desktop/compose` | Started (Layer 4) |
+| IDE Shell | Compose Desktop, picked after trying the same window in JavaFX too. The first window is in `desktop/compose` | Done (Layer 4) |
 
 Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md), and what this table looked like at v0.2.0 is in [`HISTORY.md`](./HISTORY.md).
 

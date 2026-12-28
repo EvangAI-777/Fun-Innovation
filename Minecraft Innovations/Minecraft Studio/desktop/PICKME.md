@@ -12,6 +12,8 @@ GitHub builds it for Windows after every change here.
 2. Download `mcstudio-desktop` at the bottom, and unzip all of it.
 3. Double-click `compose/build/app/StudioCompose/StudioCompose.exe`.
 
+From v0.6.0 on, it also comes with every [release](https://github.com/EvangAI-777/Fun-Innovation/releases), as `mcstudio-window.zip`. Unzip that and double-click `StudioCompose/StudioCompose.exe`.
+
 It needs no Java and no installation. It isn't signed, so Windows may ask whether you trust it.
 
 ## What to try
@@ -28,6 +30,8 @@ Both windows could do exactly the same things:
 
 New in the Compose one since then:
 
+- Press New to start a mod of your own. If you have changes that would be lost, the window asks first.
+- Press Shortcuts, click one, and press the keys you want for it. The window remembers them.
 - Press Add, pick a block, an item, a mob or a recipe, and say what it should be like. It works as it is, and everything about it can be changed.
 - Click a list in the properties to open it. The + puts one more in, and the × takes one out.
 - Take out removes the whole thing you picked. Undo brings it back.
@@ -67,7 +71,7 @@ Layer 4 goes in four steps:
 - [x] The mod data moves to Kotlin
 - [x] The exporters move to Kotlin, all 7 of them. Each makes the same files as the Python one
 - [x] Adding things in the window: blocks, items, mobs and recipes, and editing lists
-- [ ] Your own keyboard shortcuts, and the v0.6.0 release
+- [x] Your own keyboard shortcuts, and everything for the v0.6.0 release. Charlie makes the release itself
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
