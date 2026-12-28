@@ -80,7 +80,7 @@ _REWORDED = {
         r"\b(c|client)\.screen\b": r"\1.gui.screen()",
         r" && c\.getOverlay\(\) == null": "",
         r"Integer\.parseInt\(client\.particleEngine\.countParticles\(\)\)":
-            'java.util.Arrays.stream(client.particleEngine.countParticles().split("[^0-9]+")).filter(n -> !n.isEmpty()).mapToInt(Integer::parseInt).sum()',
+            'Integer.parseInt(client.particleEngine.countParticles().replaceAll(".*T ", ""))',  # it says how many of each kind, and then the total
         r"Gui\.class": "net.minecraft.client.gui.Hud.class",
         r"field\.get\(client\.gui\)": "field.get(client.gui.hud)",
         r"c\.getMainRenderTarget\(\)": "c.gameRenderer.mainRenderTarget()",
