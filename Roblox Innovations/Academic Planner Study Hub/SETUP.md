@@ -112,6 +112,16 @@ Key values in `PlannerConfig.luau`:
 - `MaxGroupMembers` -- Players per study group (default 6)
 - `DeskInteractionRange` -- How close to interact with a desk (default 8)
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Paste a real syllabus. Does it find the right assignments and dates?
+- [ ] Can you read the sticky notes on the desk, and the board in the library?
+- [ ] Leave, come back, and see whether everything is still there.
+- [ ] Does the text filter let normal schoolwork through? Try this one in a published game.
+- [ ] Start a timer with two players in one study room.
+
 ## No Dependencies
 
 Everything is self-contained. DataStore is the only Roblox service that requires API Services enabled. `HttpService` is used solely for `JSONEncode`/`JSONDecode` (DataStore serialization) -- no network requests are made. No plugins, no external assets.

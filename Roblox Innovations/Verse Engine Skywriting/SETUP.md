@@ -95,6 +95,15 @@ Shared (PoetryEngine)
   |-- generate(form, voice) returns { lines, voice }
 ```
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Can you read the poems in the sky, from the ground and from both sides?
+- [ ] Do they fade in, drift and dissolve the way they should?
+- [ ] Do other players see your poem?
+- [ ] F2 hides everything for a screenshot. Does it come back?
+
 ## No Dependencies
 
 Everything is self-contained. The poetry engine is pure Luau string manipulation -- no HTTP calls, no external word lists, no plugins.

@@ -130,6 +130,15 @@ All tuning is in `StoryConfig.luau`:
 - **Timing**: Typewriter speed, line pauses, auto-save interval, world state update rate
 - **Template tokens**: `{name}`, `{tendency}`, `{memory_reflection}`, `{ending_*}` for dynamic text
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Talk to all seven people, and finish at the Voice. Does the story hold together?
+- [ ] Leave, come back, and see whether they remember you.
+- [ ] Do the light and the greetings change with the mood of the town?
+- [ ] Can you pick answers on a phone and with a controller?
+
 ## The Original → The Reimagining
 
 The Python version was a solo terminal experience: linear story, typewriter text, branching choices, one playthrough at a time. The personality died when you closed the terminal.

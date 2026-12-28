@@ -115,6 +115,15 @@ Key values in `EcosystemConfig.luau`:
 - `SimTickRate` -- Seconds between NPC AI updates (default 0.5)
 - `EmergencyPlantThreshold` -- Plant count that triggers emergency seeding
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Play a herbivore and a predator for 10 minutes each. Is it too easy, or too hard?
+- [ ] Does the ecosystem keep going for half an hour, or does everything die out?
+- [ ] What happens when you run out of energy: red screen, then back after 5 seconds?
+- [ ] Can you play it on a phone? The buttons are there, but nobody has pressed them.
+
 ## No Dependencies
 
 Everything is self-contained. No Terrain service, no DataStore, no plugins, no HTTP calls, no external assets. Terrain is built from standard Parts with biome colors.

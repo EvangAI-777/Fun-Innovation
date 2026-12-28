@@ -28,9 +28,9 @@ Plugin-dependent projects. Experiences that require external services or API key
 | Verse Engine Skywriting | `Verse Engine Skywriting/` | `verse_engine.py` | 1.0.3 | Built |
 | Ecosystem Survival | `Ecosystem Survival/` | `ecosystem.html` | 1.0.3 | Built |
 | Generative Music Rooms | `Generative Music Rooms/` | `generative-music.html` | 1.0.3 | Built |
-| Living Story RPG | `Living Story RPG/` | `living_story.py` | 1.0.3 | Built |
-| Academic Planner Study Hub | `Academic Planner Study Hub/` | `academic-planner.html` | 1.0.3 | Built |
-| Notes Organizer Bulletin Board | `Notes Organizer Bulletin Board/` | `notes-organizer.html` | 1.0.3 | Built |
+| Living Story RPG | `Living Story RPG/` | `living_story.py` | 1.0.4 | Built |
+| Academic Planner Study Hub | `Academic Planner Study Hub/` | `academic-planner.html` | 1.0.4 | Built |
+| Notes Organizer Bulletin Board | `Notes Organizer Bulletin Board/` | `notes-organizer.html` | 1.0.4 | Built |
 
 ## Implementation Details
 
@@ -185,6 +185,21 @@ The three servers ran through all of this outside Roblox, in a small pretend ver
 | DataStore usage accurate | Verified | Flow Field Obby, Verse Engine, Ecosystem, and Music Rooms use no DataStore. Academic Planner, Notes Organizer, and Living Story RPG use DataStore as documented. |
 | Script types match SETUP.md | Verified | All 7 projects: 2 ModuleScript + 1 Script + 1 LocalScript, placed as documented |
 | No deprecated APIs | Verified (1.0.3) | `task.*` used throughout, no legacy `spawn`/`wait`/`delay`, no `FindPartOnRay`, no `Instance.new` with parent arg. `Velocity` replaced with `AssemblyLinearVelocity` in v1.0.2. All `tick()` calls replaced with `os.clock()` in v1.0.3. |
+
+## For Later: What Needs a Person and Roblox Studio
+
+Roblox Studio needs Windows or a Mac and a Roblox account, so none of the seven games has been opened in it by the tests. This is what the tests can't tell, saved here for whoever wants to play.
+
+| Not checked yet | What was checked instead | How to check it |
+|---|---|---|
+| **Playing it** -- nobody has seen or played these games in Roblox | All 28 scripts compile. Every class, property, method and enum the checker could follow exists in Roblox's docs. It doesn't notice a script writing to something that is only for reading | Follow the game's SETUP.md, press Play, and keep the Output window open: red lines are errors |
+| **More players** -- no two real players have met | The three servers that save ran with pretend players, one and two at a time | In Studio's testing menu, pick **Server & Clients** with 2 players |
+| **Saving** -- no save has gone to Roblox's real storage | A pretend storage that can fail, for the three games that save | Publish the game (private is fine), turn on API access, play, leave, and come back |
+| **The text filter** -- it has never seen a real text | A pretend filter that can fail | Try it in a published game, because as far as we know Studio doesn't really filter. Join with two accounts and write to each other |
+| **Phones and controllers** -- nobody has tried | Nothing | Studio can pretend to be a phone. A real one is better |
+| **Sound** -- the music rooms come without sounds | The beat and the layers are in the code | Fill in `MusicConfig.SoundAssets`, and listen |
+
+Each SETUP.md has its own list to tick off, under "What Needs a Person". One evening with a friend covers most of it.
 
 ### Versioning
 

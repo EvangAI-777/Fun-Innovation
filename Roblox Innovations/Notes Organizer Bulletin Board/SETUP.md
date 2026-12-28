@@ -93,6 +93,16 @@ Key values in `BulletinConfig.luau`:
 - `PlacementRange` -- How far you can place a note from your character
 - `PublicByDefault` -- Whether new notes start as public or private
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Hang a note on a wall, on the floor and on a table. Does it sit right, and can you read it?
+- [ ] With two players: make a note private. Does the other one see only "Private Note", while you still read your own?
+- [ ] Does the text filter let normal notes through? Try this one in a published game.
+- [ ] Leave, come back, and see whether all notes and rooms are where you left them.
+- [ ] Do the rooms of two players stay apart?
+
 ## No Dependencies
 
 Everything is self-contained. DataStore is the only Roblox service that requires API Services enabled. `HttpService` is used solely for `JSONEncode`/`JSONDecode` (DataStore serialization) -- no network requests are made. No plugins, no external assets.

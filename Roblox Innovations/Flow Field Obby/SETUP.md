@@ -69,6 +69,15 @@ Client (RenderStepped loop)
   |-- Handles checkpoint notifications
 ```
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Is it possible to get from the start to all 8 checkpoints, and is it fun?
+- [ ] Do the platforms carry you along, or do you slide off?
+- [ ] Does the camera shake feel right in the turbulent zones?
+- [ ] Does it stay smooth with 120 moving platforms, also on a phone?
+
 ## No Dependencies
 
 Everything is self-contained. No plugins, no external APIs, no HTTP calls. Just Luau and stock Studio services.

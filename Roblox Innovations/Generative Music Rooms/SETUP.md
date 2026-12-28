@@ -110,6 +110,15 @@ All tuning is in `MusicConfig.luau`:
 - **Activity**: speed thresholds for running/still detection, jump cooldown
 - **Visual**: wave resolution, amplitude, floor tile size, pulse duration, crossfade time
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Do the walls look like their waves, and do the floors pulse on the beat?
+- [ ] Pick real sounds from the Creator Store (the game comes without any). Do they fade when you walk from room to room?
+- [ ] Do more players, running, jumping and standing still really change the music?
+- [ ] Does everybody see the beat at the same moment?
+
 ## Notes
 
 - No plugins, no external APIs, no HTTP calls — runs on stock Roblox Studio
