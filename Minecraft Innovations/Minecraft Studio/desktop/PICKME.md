@@ -47,13 +47,22 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 
 ## How it's built
 
-- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows used it.
+- `shared/` has everything that isn't a window: the mod itself, undo, the panels, and drawing blocks. Both windows used it.
+- `shared/src/main/kotlin/model/` is what a mod is made of: blocks, items, mobs, recipes and everything else. It checks every value like the Python side, and saves the same file, letter for letter.
 - `compose/` is the window.
-- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in next.
+- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`.
+- `tools/save_mods.py` asks Python what becomes of 2,665 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 7,510.
+
+Layer 4 goes in four steps:
+
+- [x] The mod data moves to Kotlin
+- [ ] The exporters move to Kotlin, Fabric first. Each has to make the same files as the Python one
+- [ ] Adding things in the window: blocks, items, mobs and recipes, and editing lists
+- [ ] Your own keyboard shortcuts, and the v0.6.0 release
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
-*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included. So does this `desktop/` folder alone. Only `tools/save_pictures.py` asks for the Studio itself (`pip install` its folder).*
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included. So does this `desktop/` folder alone. Only the two scripts in `tools/` ask for the Studio itself (`pip install` its folder).*
 
 ---
 

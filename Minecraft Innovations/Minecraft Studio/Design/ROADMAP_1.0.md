@@ -121,7 +121,7 @@ The Python model and export engine remain as the reference implementation and ca
 | Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) | Medium | Critical |
 | Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |
 | Project creation/open/save flow | Medium | High |
-| Port data model from Python to Java/Kotlin | Large | Critical |
+| Port data model from Python to Java/Kotlin -- **done**, in `desktop/shared` | Large | Critical |
 | Port export engine from Python to Java/Kotlin | Large | Critical |
 | Theme support (light/dark) | Small | Medium |
 | Keybinding system | Small | Medium |
