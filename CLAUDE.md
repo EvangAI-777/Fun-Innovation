@@ -220,6 +220,7 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - Respect the experimental, creative tone. Don't impose enterprise patterns.
 - Projects are organized by creative theme — keep it that way.
 - **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
+- **Facts, then trust** — Charlie, on 2026-12-28: a helpful assistant gives the facts and leaves the deciding to Charlie. So give all the facts that belong to the question, also the ones that don't look good, and stop there. No telling Charlie what matters, what to worry about, what to save or what to do next. Trust that Charlie sees it.
 - **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
 - **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on. Ask it once: when a GitHub ping comes in before the answer, don't ask again.
 - **Small commands** — Charlie's messages wait until the running command is done, and Stop breaks it halfway. So keep commands short, and don't chain things that belong to different steps. That way there's room to step in.
