@@ -25,7 +25,7 @@ jobs:
         run: python -m pytest -v
 
   roblox:
-    name: Roblox Static Analysis
+    name: Roblox Games
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,8 +34,13 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest
-      - name: Run Roblox tests
-        run: pytest tests/roblox/ -v
+      - name: Install Luau, Roblox's language
+        run: |
+          curl -sSfL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip luau -d "$RUNNER_TEMP/luau"
+          echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
+      - name: Play all seven games in a pretend Roblox
+        run: make test-roblox
 
   originals:
     name: Original Projects
@@ -48,10 +53,10 @@ jobs:
       - name: Install pytest
         run: pip install pytest
       - name: Run original project tests
-        run: pytest tests/invalid_request/ -v
+        run: make test-originals
 
   omniversal:
-    name: Omniversal Calculator
+    name: Omniversal Projects
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +66,7 @@ jobs:
       - name: Install pytest
         run: pip install pytest
       - name: Run omniversal tests
-        run: pytest tests/omniversal/ -v
+        run: make test-omniversal
 
   modular:
     name: Every Project on Its Own
@@ -71,10 +76,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pytest
-        run: pip install pytest
-      - name: Run modular tests
-        run: pytest tests/modular/ -v
+      - name: Install pytest, and what GeoVox needs
+        run: pip install pytest numpy Pillow
+      - name: Install Luau, Roblox's language
+        run: |
+          curl -sSfL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip luau -d "$RUNNER_TEMP/luau"
+          echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
+      - name: Pull every project out and run its tests there
+        run: make test-modular
 
   automuse:
     name: AutoMuse Tests
