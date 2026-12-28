@@ -3,11 +3,12 @@
     python tests/update_vanilla_ids.py [--work DIR]
 
 Downloads each server from Mojang and lets it write its own reports, and each game to see the names of its pictures.
-Needs Java 21 and a few hundred MB of disk.
+Needs Java 21, Java 25 for 26.1 and up, and a few hundred MB of disk.
 """
 
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 import urllib.request
@@ -15,7 +16,9 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-VERSIONS = ["1.20.1", "1.20.4", "1.21.3", "1.21.4"]
+from mcstudio.codegen.compat import McVersion
+
+VERSIONS = ["1.20.1", "1.20.4", "1.21.3", "1.21.4", "1.21.11", "26.4.1"]
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 TARGET = Path(__file__).parents[1] / "src/mcstudio/vanilla_ids.json"
 
@@ -38,19 +41,34 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
+def java(version: str) -> str:
+    """The Java that this Minecraft runs on. ``JAVA_25_HOME`` or ``JAVA_21_HOME`` says where it is, if not in the usual place."""
+    number = 25 if McVersion(version).at_least("26.1") else 21
+    homes = [os.environ.get(f"JAVA_{number}_HOME"), *sorted(map(str, Path("/usr/lib/jvm").glob(f"*{number}*")))]
+    return next((str(Path(h) / "bin/java") for h in homes if h and (Path(h) / "bin/java").exists()), "java")
+
+
+def download(version: str, work: Path, name: str) -> Path:
+    """The game (``client``) or its server, once."""
+    path = work / version / f"{name}.jar"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        meta = next(v["url"] for v in json.loads(fetch(MANIFEST))["versions"] if v["id"] == version)
+        path.write_bytes(fetch(json.loads(fetch(meta))["downloads"][name]["url"]))
+    return path
+
+
+def get_server(version: str, work: Path) -> Path:
+    return download(version, work, "server")
+
+
 def generate(version: str, work: Path) -> Path:
     """The ``generated`` folder with a version's reports and data. The game is next to it."""
     folder = work / version
-    if not (folder / "client.jar").exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        meta = next(v["url"] for v in json.loads(fetch(MANIFEST))["versions"] if v["id"] == version)
-        (folder / "client.jar").write_bytes(fetch(json.loads(fetch(meta))["downloads"]["client"]["url"]))
+    download(version, work, "client")
     if not (folder / "generated" / "reports" / "registries.json").exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        meta = next(v["url"] for v in json.loads(fetch(MANIFEST))["versions"] if v["id"] == version)
-        (folder / "server.jar").write_bytes(fetch(json.loads(fetch(meta))["downloads"]["server"]["url"]))
         subprocess.run(
-            ["java", "-DbundlerMainClass=net.minecraft.data.Main", "-jar", "server.jar", "--reports", "--server"],
+            [java(version), "-DbundlerMainClass=net.minecraft.data.Main", "-jar", get_server(version, work).name, "--reports", "--server"],
             cwd=folder, check=True, capture_output=True,
         )
     return folder / "generated"
