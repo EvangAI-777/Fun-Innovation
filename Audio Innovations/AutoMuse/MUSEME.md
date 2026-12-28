@@ -173,7 +173,7 @@ Each module below is developed and tested in the Python CLI, then compiled direc
 |--------|-------------|
 | `automuse.muse.engine` | The Muse -- conversational interface with 27 commands (scale, chord, key, progression, tempo, time, voicing, analyze, modulate, transpose, suggest, melody, motif, arrange, drums, bass, counter, score build/export/exportxml, save, load, export, exportxml, play, help, quit), mood-responsive chat, session state with save/load, full workflow from key selection through multi-track MIDI and MusicXML export |
 
-426 passing tests across 17 test files covering every module.
+427 passing tests across 17 test files covering every module.
 
 The audio engine (Layer 3) is a solved engineering problem (JUCE, PortAudio, RtMidi). The visual canvas (Layer 2) is an IDE problem. Layer 1 is the hard kernel -- the music knowledge, composition, and generation engine that everything else builds on. That kernel is now real.
 

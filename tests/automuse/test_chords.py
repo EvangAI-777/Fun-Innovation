@@ -153,3 +153,10 @@ class TestChordEquality:
     def test_hash(self):
         s = {Chord("C"), Chord("C"), Chord("A", "m")}
         assert len(s) == 2
+
+
+class TestEveryChordType:
+    def test_all_25_are_there(self):
+        """MUSEME promises 25."""
+        assert len({t.name for t in CHORD_TYPES.values()}) == 25
+        assert [p.name for p in Chord.parse("G7sus4").pitch_classes()] == ["G", "C", "D", "F"]
