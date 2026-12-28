@@ -173,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1346 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1347 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -265,6 +265,8 @@ To preview a structure, the Studio has to roll the same dice as Minecraft, in th
 
 For the importer we used Minecraft's own buildings. It read 1,146 of the 1,201 in 1.21.4 and wrote them back unchanged. The other 55 have villagers, paintings or other entities in them, which a piece can't hold, so the Studio says that instead of dropping them.
 
+A review by Codex then asked about number types, and "unchanged" turned out to be a bit too proud. Minecraft tells a small number from a big one, and a list of numbers from an array of them, and our copy had forgotten which was which. Our comparison had forgotten too, so it saw nothing wrong. A campfire's cooking times in the Ancient City would have been lost. Now the kinds are kept, also in a saved project, and a second reader that knows them compared all 1,146 again.
+
 ### The brewing stand that eats bottles
 
 Mods can add their own potions now, so the check brews one in a real brewing stand, next to a bottle of plain water that should be left alone. On Forge for 1.21.3 and 1.21.4 the water vanished, bottle and all. That's Forge's own bug in the versions we build with (53.1.0 and 54.1.0): when no recipe fits a bottle, its brewing code hands back nothing instead of the bottle. It happens whatever mods are installed.
@@ -333,6 +335,8 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | The finished jar is empty | Quilt Loom 1.8.5 with our Gradle version | A bad match | Uses Loom 1.11.1 |
 | No ores in the mod's own ground | The export | Ours | Tells Minecraft that the ground counts as stone |
 | `lava` without `minecraft:` turns into water | The export | Ours | Reads both names |
+| Imported pieces forget their number types | The importer | Ours | Keeps the type of every number |
+| Rails and crafters don't turn with their piece | The structure preview | Ours | Turns them like Minecraft does |
 | The path stops at the edge | Our server check | Ours | Lets the path go as high and as low as the land |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 

@@ -70,6 +70,10 @@ def turn(place: Place, turns: int) -> Place:
     return [(x, y, z), (-z, y, x), (-x, y, -z), (z, y, -x)][turns]
 
 
+# Stairs have a shape as well, but theirs doesn't change
+_RAILS = ("north_south", "east_west", *(f"ascending_{s}" for s in _SIDES), "south_east", "south_west", "north_west", "north_east")
+
+
 def turn_side(side: str, turns: int) -> str:
     return _SIDES[(_SIDES.index(side) + turns) % 4] if side in _SIDES else side
 
@@ -87,6 +91,11 @@ def turn_state(state: str, turns: int) -> str:
             value = {"x": "z", "z": "x"}.get(value, value)
         elif name == "rotation" and value.isdigit():
             value = str((int(value) + 4 * turns) % 16)
+        elif name == "orientation":
+            value = "_".join(turn_side(side, turns) for side in value.split("_"))
+        elif name == "shape" and value in _RAILS:
+            sides = {turn_side(side, turns) for side in value.split("_")}
+            value = next(rail for rail in _RAILS if set(rail.split("_")) == sides)
         turned[turn_side(name, turns)] = value
     return f"{block}[{','.join(f'{name}={turned[name]}' for name in sorted(turned))}]"
 

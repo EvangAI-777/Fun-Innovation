@@ -332,6 +332,12 @@ def _structures(p: ModProject) -> None:
     editor.set_block("tower", 1, 1, 5, "stone_block")
     editor.create_piece("hall", 3, 4, 9)
     editor.fill("hall", (0, 0, 0), (2, 3, 8), "minecraft:stripped_oak_log[axis=z]", hollow=True)
+    # These say in ways of their own where they point
+    hall = editor.piece("hall").blocks
+    hall["1 1 3"] = "minecraft:rail[shape=south_east,waterlogged=false]"
+    hall["1 1 5"] = "minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]"
+    if p.mc_version != "1.20.1":
+        hall["1 1 6"] = "minecraft:crafter[crafting=false,orientation=west_up,triggered=false]"
     editor.create_piece("roof", 5, 3, 5)
     editor.fill("roof", (0, 0, 0), (4, 0, 4), "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]")
     editor.set_block("roof", 2, 2, 2, "minecraft:oak_sign[rotation=3,waterlogged=false]")

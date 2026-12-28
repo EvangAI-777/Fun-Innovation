@@ -1,4 +1,8 @@
-"""Minecraft's own file format for structures and saved blocks."""
+"""Minecraft's own file format for structures and saved blocks.
+
+Python has fewer kinds of numbers than Minecraft. Where the kind matters, a value is written as a dict that names it, such
+as ``{"$byte": 1}`` or ``{"$int_array": [0, 0]}``, so it can also be saved in a project.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,8 @@ import struct
 
 _NUMBERS = {1: ">b", 2: ">h", 3: ">i", 4: ">q", 5: ">f", 6: ">d"}
 _ARRAYS = {7: 1, 11: 3, 12: 4}  # lists that say up front what they hold
+_KINDS = {"$byte": 1, "$short": 2, "$long": 4, "$float": 5, "$byte_array": 7, "$int_array": 11, "$long_array": 12}
+_KIND_NAMES = {tag: name for name, tag in _KINDS.items()}
 
 
 def write_nbt(data: dict) -> bytes:
@@ -25,7 +31,14 @@ def _text(text: str) -> bytes:
     return struct.pack(">H", len(data)) + data
 
 
+def _kind(value) -> str | None:
+    """The kind that ``{"$byte": 1}`` and the like name."""
+    return next((k for k in value if k in _KINDS), None) if isinstance(value, dict) and len(value) == 1 else None
+
+
 def _tag(value) -> int:
+    if kind := _kind(value):
+        return _KINDS[kind]
     if isinstance(value, bool):
         return 1
     if isinstance(value, int):
@@ -38,11 +51,17 @@ def _tag(value) -> int:
 
 def _payload(value, tag: int | None = None) -> bytes:
     tag = tag or _tag(value)
+    if kind := _kind(value):
+        value = value[kind]
+    if tag in _ARRAYS:
+        if not isinstance(value, (list, tuple)):
+            raise ValueError(f"{kind} needs a list of numbers, got {value!r}")
+        return struct.pack(">i", len(value)) + b"".join(_payload(v, _ARRAYS[tag]) for v in value)
     if tag in _NUMBERS:
         try:
             return struct.pack(_NUMBERS[tag], value)
         except struct.error:
-            raise ValueError(f"{value} is too big for Minecraft to save") from None
+            raise ValueError(f"{value!r} isn't a number that fits here") from None
     if tag == 8:
         return _text(value)
     if tag == 9:
@@ -57,7 +76,7 @@ def _payload(value, tag: int | None = None) -> bytes:
 
 
 def read_nbt(data: bytes) -> dict:
-    """Read a file, packed or not. How big a number was allowed to be isn't kept."""
+    """Read a file, packed or not. Writing the result gives every value the kind it had."""
     try:
         data = gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
         if data[:1] != b"\x0a":
@@ -75,6 +94,14 @@ def _read_text(data: bytes, at: int) -> tuple[str, int]:
 
 
 def _read(data: bytes, at: int, tag: int):
+    if tag in _KIND_NAMES:
+        value, at = _read_plain(data, at, tag)
+        # Numbers too big for an int are longs without being told
+        return (value if tag == 4 and _tag(value) == 4 else {_KIND_NAMES[tag]: value}), at
+    return _read_plain(data, at, tag)
+
+
+def _read_plain(data: bytes, at: int, tag: int):
     if tag in _NUMBERS:
         return struct.unpack_from(_NUMBERS[tag], data, at)[0], at + struct.calcsize(_NUMBERS[tag])
     if tag == 8:
@@ -87,7 +114,7 @@ def _read(data: bytes, at: int, tag: int):
         if inside == 0:
             return [], at
         for _ in range(count):
-            value, at = _read(data, at, inside)
+            value, at = (_read if tag == 9 else _read_plain)(data, at, inside)
             values.append(value)
         return values, at
     if tag != 10:

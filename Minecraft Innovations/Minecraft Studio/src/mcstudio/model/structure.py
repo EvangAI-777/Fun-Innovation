@@ -71,7 +71,8 @@ class StructurePiece:
     """A box of blocks. Places without a block keep what the world has there; ``air`` clears it.
 
     ``blocks`` goes from a place like ``"0 1 2"`` to a block like ``oak_stairs[facing=north]``. ``block_data`` holds
-    what else is saved in a block, such as ``{"LootTable": "ruby_chest"}`` for a chest.
+    what else is saved in a block, such as ``{"LootTable": "ruby_chest"}`` for a chest. Numbers are ints or doubles there,
+    unless they name another kind, as in ``{"Slot": {"$byte": 3}}``.
     """
     piece_id: str
     width: int = 5

@@ -42,6 +42,17 @@ class TestNbt:
         assert read_nbt(gzip.decompress(write_nbt(data))) == data
         assert write_nbt(data) == write_nbt(data)
 
+    def test_kinds_of_numbers(self):
+        data = {"Slot": {"$byte": 3}, "s": {"$short": -2}, "seed": {"$long": 5}, "f": {"$float": 0.5}, "l": [{"$byte": 1}, {"$byte": 2}],
+                "times": {"$int_array": [0, 600]}, "b": {"$byte_array": [1, -1]}, "a": {"$long_array": [2**40, 1]}}
+        raw = write_nbt(json.loads(json.dumps(data)))
+        assert read_nbt(raw) == data and write_nbt(read_nbt(raw)) == raw
+        unpacked = gzip.decompress(raw)
+        assert b"\x01\x00\x04Slot\x03" in unpacked and b"\x0b\x00\x05times\x00\x00\x00\x02" in unpacked
+        for wrong in ({"$byte": 300}, {"$byte": "a"}, {"$int_array": 5}, {"$int_array": ["a"]}, [{"$byte": 1}, {"$short": 1}]):
+            with pytest.raises(ValueError):
+                write_nbt({"v": wrong})
+
     def test_java_text(self):
         """Java has its own way to write a zero and anything past U+FFFF."""
         raw = gzip.decompress(write_nbt({"t": "\0🐢"}))
@@ -208,6 +219,11 @@ class TestEditor:
         assert turn_state("log[axis=x]", 1) == "log[axis=z]"
         assert turn_state("fence[east=true,north=false]", 1) == "fence[east=false,south=true]"
         assert turn_state("sign[rotation=15]", 1) == "sign[rotation=3]"
+        assert turn_state("rail[shape=north_south]", 1) == "rail[shape=east_west]"
+        assert turn_state("rail[shape=ascending_east]", 1) == "rail[shape=ascending_south]"
+        assert [turn_state("rail[shape=south_east]", n) for n in (1, 2, 3)] == [f"rail[shape={s}]" for s in ("south_west", "north_west", "north_east")]
+        assert turn_state("crafter[orientation=down_east]", 1) == "crafter[orientation=down_south]"
+        assert turn_state("stairs[shape=inner_left]", 1) == "stairs[shape=inner_left]"
         assert parse_state("a:b[c=d, e=f]") == ("a:b", {"c": "d", "e": "f"})
 
     def test_resize_cuts(self, editor):
