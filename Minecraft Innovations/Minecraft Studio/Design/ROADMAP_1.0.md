@@ -22,7 +22,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Th
 - Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
-- CLI: new, add-block, add-item, validate, export, info, loaders
+- CLI: new, add-block, add-item, validate, export, info, loaders, window
 
 ## The Layers to 1.0
 
@@ -185,7 +185,7 @@ The Python model and export engine remain as the reference implementation and ca
 | 2 | v0.4.0 | **Done** -- events, configs, advancements, Quilt, resource pack |
 | 3 | v0.5.0 | **Done** -- headless editor APIs, validation, undo |
 | Binary | v0.5.x | **First window done (v0.5.1)** -- CI-built `mcstudio.exe` desktop IDE via PyInstaller |
-| 4 | v0.6.0 | Java/Kotlin port, desktop app shell, Explorer/Properties |
+| 4 | v0.6.0 | **Started**, in Compose Desktop -- Java/Kotlin port, desktop app shell, Explorer/Properties |
 | 5 | v0.7.0 | Code editor with ECJ, autocomplete |
 | 6 | v0.8.0 | Visual editor GUIs, bidirectional sync |
 | 7 | v0.9.0 | Embedded Minecraft viewport, hot-reload |
@@ -210,7 +210,7 @@ Each layer is a usable product on its own:
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
-- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases once a version is tagged. The first window is in v0.5.1.
+- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases).
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.

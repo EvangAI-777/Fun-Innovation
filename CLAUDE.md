@@ -12,29 +12,30 @@ Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
   Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.1)
+    desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
-  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.0)
+  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.1)
   Omni Writer/            — Creative writing tool (HTML/JS, v2.1.0)
   Omniversal Mathematics/ — Math framework (HTML/JS)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
-  OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (2519 tests across 6 suites)
-.github/workflows/        — CI (ci.yml), the Windows app (mcstudio-exe.yml) and GitHub Pages (pages.yml)
+  OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
+tests/                    — All test suites (2520 tests across 6 suites)
+.github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
 ## Build & Test Commands
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2519 tests)
+make test             # Run all 6 test suites (2520 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # Roblox static analysis (119 tests)
 make test-originals   # Original project tests (67 tests)
-make test-automuse    # AutoMuse tests (426 tests)
+make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1413 tests)
 make test-omniversal  # Omniversal suite (405 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
@@ -49,6 +50,8 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
 - **Documentation naming** — Each theme has a `*ME.md` file (e.g., `FUNME.md`, `HEARME.md`, `MUSEME.md`). Each Roblox project has a `SETUP.md`.
 - **Roblox project pattern** — Every Roblox project uses a 4-script modular architecture (Server, Client, Config, Shared) documented in its `SETUP.md`.
+- **Roblox rules** — Text that players write goes through Roblox's filter before anybody else sees it, and private text only goes to its writer. A save that can't be read is never overwritten. Nobody has played the games in Studio yet: what needs a person is in `FUNME.md` and in each `SETUP.md`. Tick things off there.
+- **Compose Desktop** — Charlie picked it over JavaFX for Minecraft Studio's Layer 4 and everything after it.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).
 - **Tests live in `tests/`** — All test files are in the top-level `tests/` directory, organized by project. AutoMuse and Minecraft Studio tests must run from their package directory (see Makefile).
 
@@ -56,7 +59,9 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 - **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, AutoMuse, Minecraft Studio.
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
-- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen, OvertaleRPG) are accessible via Pages.
+- **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
+- **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe.
+- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
 
 ## Checking Things for Real
 
