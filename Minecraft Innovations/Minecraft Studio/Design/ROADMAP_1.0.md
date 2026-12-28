@@ -191,6 +191,15 @@ The Python model and export engine remain as the reference implementation and ca
 
 **Exit criteria:** Minecraft Studio v1.0.0. A downloadable desktop application where you can create a mod from scratch using visual tools or code, preview it in a live Minecraft instance, test it, and publish it -- all without leaving the application.
 
+### Later on -- Fonts and Design
+
+Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
+
+| Task | Effort | Priority |
+|------|--------|----------|
+| Fonts for the Studio | To be decided | Later |
+| Design work, so it looks more like Minecraft, looks better, and looks more professional | To be decided | Later |
+
 ## Effort Estimates
 
 | Layer | Version | Scope Summary |

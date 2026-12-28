@@ -113,6 +113,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
 | **8** | **Testing + Publishing** | In-viewport test harness, performance profiler, one-click CurseForge/Modrinth publish | Planned |
+| | **Fonts and Design** | Fonts and design work, so the Studio looks more like Minecraft, looks better, and looks more professional | Later on |
 
 ## Status
 
