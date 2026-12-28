@@ -6,12 +6,13 @@
 	- ProximityPrompt handling for NPC conversations
 	- Dialogue GUI with typewriter text effect (nod to the original)
 	- Personality trait HUD with bar visualization
-	- World mood display
+	- World mood display, and music that changes with the mood
 	- Memory log
 ]]
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -562,6 +563,75 @@ local function setupPromptListeners()
 end
 
 ------------------------------------------------------------------------
+-- Music: a melody that never repeats, in the notes and speed of the mood
+------------------------------------------------------------------------
+local musicOn = true
+local currentMusic = StoryConfig.DefaultMood.music
+
+local musicGroup = Instance.new("SoundGroup")
+musicGroup.Name = "TownMusic"
+musicGroup.Volume = 1
+musicGroup.Parent = SoundService
+
+local hall = Instance.new("ReverbSoundEffect")
+hall.DecayTime = 3
+hall.WetLevel = -8
+hall.Parent = musicGroup
+
+-- A few sounds that take turns, so a note may ring on while the next one starts
+local noteSounds = {}
+for i = 1, 6 do
+	local sound = Instance.new("Sound")
+	sound.Name = "Note" .. i
+	sound.SoundId = StoryConfig.NoteSound
+	sound.SoundGroup = musicGroup
+	sound.Parent = musicGroup
+	noteSounds[i] = sound
+end
+
+-- For a mood with a track of its own
+local track = Instance.new("Sound")
+track.Name = "Track"
+track.Looped = true
+track.SoundGroup = musicGroup
+track.Volume = StoryConfig.MusicVolume * 3
+track.Parent = musicGroup
+
+local function setMusic(music)
+	if not music or music == currentMusic then return end
+	currentMusic = music
+	track:Stop()
+	if music.trackId then
+		track.SoundId = music.trackId
+		track:Play()
+	end
+end
+
+local function moodByName(moodName: string)
+	for _, mood in StoryConfig.WorldMoods do
+		if mood.name == moodName then return mood end
+	end
+	return StoryConfig.DefaultMood
+end
+
+task.spawn(function()
+	local step, turn = 1, 0
+	while true do
+		local music = currentMusic
+		if musicOn and not music.trackId and math.random() < music.busy then
+			-- Never far from the last note, so it sounds like a tune
+			step = math.clamp(step + math.random(-2, 2), 1, #music.notes)
+			turn = turn % #noteSounds + 1
+			local sound = noteSounds[turn]
+			sound.PlaybackSpeed = music.pitch * 2 ^ (music.notes[step] / 12)
+			sound.Volume = StoryConfig.MusicVolume * (0.6 + math.random() * 0.4)
+			sound:Play()
+		end
+		task.wait(30 / music.bpm)  -- half a beat
+	end
+end)
+
+------------------------------------------------------------------------
 -- Event handlers
 ------------------------------------------------------------------------
 
@@ -577,6 +647,7 @@ end)
 worldStateEvent.OnClientEvent:Connect(function(moodName, greeting)
 	currentMoodName = moodName
 	currentMoodGreeting = greeting
+	setMusic(moodByName(moodName).music)
 	updateHUD()
 end)
 
@@ -588,6 +659,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 
 	if input.KeyCode == Enum.KeyCode.H then
 		setHUDVisible(not hudVisible)
+	elseif input.KeyCode == Enum.KeyCode.M then
+		musicOn = not musicOn
+		musicGroup.Volume = if musicOn then 1 else 0
 	end
 
 	-- Number keys 1-4 to select dialogue choices
