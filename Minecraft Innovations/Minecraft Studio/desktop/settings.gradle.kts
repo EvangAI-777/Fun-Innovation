@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "minecraft-studio-desktop"
-include("shared", "javafx", "compose")
+include("shared", "compose")

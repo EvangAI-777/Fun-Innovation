@@ -2,21 +2,21 @@
 
 **Charlie picked Compose Desktop: "Compose 100,000%".** Layer 4 continues with that one.
 
-This is how we found out. Layer 4 of the [roadmap](../STUDYME.md#roadmap) said "JavaFX or Compose Desktop", so we built the same small window twice.
+This is how we found out. Layer 4 of the [roadmap](../STUDYME.md#roadmap) said "JavaFX or Compose Desktop", so we built the same small window twice. The JavaFX one has done its job and is gone. It's still in the repo's history, in [pull request #124](https://github.com/EvangAI-777/Fun-Innovation/pull/124).
 
-## Try them
+## Try it
 
-GitHub builds both for Windows after every change here.
+GitHub builds it for Windows after every change here.
 
 1. Open the newest green run of [Minecraft Studio desktop](https://github.com/EvangAI-777/Fun-Innovation/actions/workflows/mcstudio-desktop.yml). You have to be signed in to GitHub.
-2. Download `mcstudio-desktop-prototypes` at the bottom, and unzip all of it.
-3. Double-click `javafx/build/app/StudioJavaFX/StudioJavaFX.exe`, then `compose/build/app/StudioCompose/StudioCompose.exe`.
+2. Download `mcstudio-desktop` at the bottom, and unzip all of it.
+3. Double-click `compose/build/app/StudioCompose/StudioCompose.exe`.
 
-They need no Java and no installation. They aren't signed, so Windows may ask whether you trust them.
+It needs no Java and no installation. It isn't signed, so Windows may ask whether you trust it.
 
 ## What to try
 
-Both can do exactly the same things:
+Both windows could do exactly the same things:
 
 - Drag the picture, zoom with the wheel, and press Turn and Fit.
 - Click a mob, a structure piece or a particle to see it. Yes, the chicken is in there.
@@ -26,7 +26,7 @@ Both can do exactly the same things:
 - Switch between light and dark.
 - Open and save a mod.
 
-What counts is how it feels: does it scroll nicely, does the text look good, is it nice to drag things around?
+What counted was how it feels: does it scroll nicely, does the text look good, is it nice to drag things around?
 
 ## What we measured
 
@@ -47,8 +47,8 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 
 ## How it's built
 
-- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows use it, so this part stays.
-- `javafx/` and `compose/` are the two windows.
+- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows used it.
+- `compose/` is the window.
 - The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in next.
 
-With Java 21 and Gradle 8.14: `gradle :javafx:run` or `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :javafx:packageApp` for a finished app. Start an app with `--check some_folder` to let it click through itself.
+With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
