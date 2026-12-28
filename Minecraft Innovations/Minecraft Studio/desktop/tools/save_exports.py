@@ -52,7 +52,10 @@ def result(job):
         try:
             export_project(ModProject.load(file), target, out)
         except ValueError as error:
-            return {**row, "refused": str(error)}
+            words, _, supported = str(error).partition("Supported: ")
+            # The new window can't write all of them yet, so it doesn't say that it can
+            known = ", ".join(v for v in supported.split(", ") if v in PACKS)
+            return {**row, "refused": f"{words}Supported: {known}" if supported else words}
         except (KeyError, TypeError, AttributeError):  # a value that nothing can be made of
             return None
         files = {path.relative_to(out).as_posix(): shown(path) for path in out.rglob("*") if path.is_file()}
