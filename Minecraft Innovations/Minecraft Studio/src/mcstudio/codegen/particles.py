@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.java import JavaWriter
 from mcstudio.model.particle import Particle, ParticleShape
 
@@ -13,16 +14,22 @@ _ANY_WAY = "new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGa
 NEW_TYPE = "new SimpleParticleType(false) {}"
 
 
-def generate_particle_class(particle: Particle, package: str) -> str:
+def generate_particle_class(particle: Particle, package: str, version: McVersion) -> str:
     """The particle and its factory, which only exist in a player's game."""
     p, name = particle, particle.java_class_name
     w = JavaWriter().set_package(f"{package}.client")
     w.add_import(
         "net.minecraft.client.multiplayer.ClientLevel", "net.minecraft.client.particle.Particle",
-        "net.minecraft.client.particle.ParticleProvider", "net.minecraft.client.particle.ParticleRenderType",
+        "net.minecraft.client.particle.ParticleProvider",
         "net.minecraft.client.particle.SpriteSet", "net.minecraft.client.particle.TextureSheetParticle",
         "net.minecraft.core.particles.SimpleParticleType",
     )
+    # Since 1.21.9 a particle gets its picture right away, and says itself how it's drawn
+    picture, wanted, random = (", TextureAtlasSprite picture", ", picture", ", RandomSource random") if version.newer else ("", "", "")
+    if version.newer:
+        w.add_import("net.minecraft.client.renderer.texture.TextureAtlasSprite", "net.minecraft.util.RandomSource")
+    else:
+        w.add_import("net.minecraft.client.particle.ParticleRenderType")
     gradient = len(p.colors) > 1
     changes = gradient or p.fade_out
     w.open_block(f"public class {name} extends TextureSheetParticle")
@@ -31,9 +38,9 @@ def generate_particle_class(particle: Particle, package: str) -> str:
         w.field("private static final", "int[]", "COLORS", "{" + ", ".join(f"0x{c:06X}" for c in p.colors) + "}")
         w.line()
     w.open_block(
-        f"protected {name}(ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ)"
+        f"protected {name}(ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ{picture})"
     )
-    w.line("super(level, x, y, z);")
+    w.line(f"super(level, x, y, z{wanted});")
     for axis in "xyz":
         w.line(f"{axis}d = speed{axis.upper()};")
     span = p.max_lifetime - p.min_lifetime
@@ -76,8 +83,12 @@ def generate_particle_class(particle: Particle, package: str) -> str:
         w.close_block()
     w.line()
     w.annotation("Override")
-    w.open_block("public ParticleRenderType getRenderType()")
-    w.line("return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;")
+    if version.newer:
+        w.open_block("protected Layer getLayer()")
+        w.line(f"return Layer.TRANSLUCENT{'_TERRAIN' if version.newest else ''};")
+    else:
+        w.open_block("public ParticleRenderType getRenderType()")
+        w.line("return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;")
     w.close_block()
     w.line()
     w.open_block("public static class Provider implements ParticleProvider<SimpleParticleType>")
@@ -90,11 +101,14 @@ def generate_particle_class(particle: Particle, package: str) -> str:
     w.annotation("Override")
     w.open_block(
         "public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, "
-        "double speedX, double speedY, double speedZ)"
+        f"double speedX, double speedY, double speedZ{random})"
     )
-    w.line(f"{name} particle = new {name}(level, x, y, z, speedX, speedY, speedZ);")
-    w.line("particle.pickSprite(sprites);")
-    w.line("return particle;")
+    if version.newer:
+        w.line(f"return new {name}(level, x, y, z, speedX, speedY, speedZ, sprites.get(random));")
+    else:
+        w.line(f"{name} particle = new {name}(level, x, y, z, speedX, speedY, speedZ);")
+        w.line("particle.pickSprite(sprites);")
+        w.line("return particle;")
     w.close_block()
     w.close_block()
     w.close_block()

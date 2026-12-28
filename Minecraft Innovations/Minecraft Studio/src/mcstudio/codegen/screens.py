@@ -61,7 +61,7 @@ def _slots(screen: Screen) -> list[Widget]:
     return sorted(screen.of_type(WidgetType.SLOT), key=lambda w: w.take_only)
 
 
-def generate_menu_class(screen: Screen, block: Block | None, pkg: str, cls_name: str, get: str = "") -> str:
+def generate_menu_class(screen: Screen, block: Block | None, pkg: str, cls_name: str, get: str = "", version: McVersion | None = None) -> str:
     name = screen.menu_class_name
     slots = _slots(screen)
     size = block.block_entity.inventory_size if block else 0
@@ -103,7 +103,9 @@ def generate_menu_class(screen: Screen, block: Block | None, pkg: str, cls_name:
     if block:
         w.line("this.entity = entity;")
     for slot in slots:
-        new = f"new Slot(container, {slot.slot}, {slot.x + 1}, {slot.y + 1})"
+        # 26.4 wants to know what a slot is for, so that players can get around with a keyboard
+        section = f", Slot.Section.{'RESULT' if slot.take_only else 'CONTAINER'}" if version and version.newest else ""
+        new = f"new Slot(container, {slot.slot}, {slot.x + 1}, {slot.y + 1}{section})"
         if slot.take_only:
             w.open_block(f"addSlot({new}")
             w.annotation("Override")
@@ -118,7 +120,7 @@ def generate_menu_class(screen: Screen, block: Block | None, pkg: str, cls_name:
         w.open_block("for (int slot = 0; slot < 36; slot++)")
         w.comment("The first nine are the hotbar, which goes at the bottom")
         w.line(f"int y = slot < 9 ? {top + 58} : {top} + (slot / 9 - 1) * 18;")
-        w.line(f"addSlot(new Slot(inventory, slot, {left} + slot % 9 * 18, y));")
+        w.line(f"addSlot(new Slot(inventory, slot, {left} + slot % 9 * 18, y{', slot < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY' if version and version.newest else ''}));")
         w.close_block()
     w.close_block()
 
@@ -220,9 +222,12 @@ def generate_screen_class(
     if text_fields:
         w.line()
     w.open_block(f"public {name}({menu} menu, Inventory inventory, Component title)")
-    w.line("super(menu, inventory, title);")
-    w.line(f"imageWidth = {screen.width};")
-    w.line(f"imageHeight = {screen.height};")
+    if version.newest:
+        w.line(f"super(menu, inventory, title, {screen.width}, {screen.height});")
+    else:
+        w.line("super(menu, inventory, title);")
+        w.line(f"imageWidth = {screen.width};")
+        w.line(f"imageHeight = {screen.height};")
     if screen.show_player_inventory:
         w.line(f"inventoryLabelX = {(screen.width - 162) // 2 + 1};")
         w.line(f"inventoryLabelY = {screen.height - 94};")
@@ -265,24 +270,22 @@ def generate_screen_class(
         w.line()
         w.comment("Without this, typing an E in a text field would close the screen")
         w.annotation("Override")
-        w.open_block("public boolean keyPressed(int key, int scanCode, int modifiers)")
-        w.open_block("if (key != 256 && getFocused() instanceof EditBox box && box.canConsumeInput())")
-        w.line("box.keyPressed(key, scanCode, modifiers);")
+        parameters, arguments, key = "int key, int scanCode, int modifiers", "key, scanCode, modifiers", "key"
+        if version.newer:
+            w.add_import("net.minecraft.client.input.KeyEvent")
+            parameters, arguments, key = "KeyEvent event", "event", "event.key()"
+        w.open_block(f"public boolean keyPressed({parameters})")
+        w.open_block(f"if ({key} != 256 && getFocused() instanceof EditBox box && box.canConsumeInput())")
+        w.line(f"box.keyPressed({arguments});")
         w.line("return true;")
         w.close_block()
-        w.line("return super.keyPressed(key, scanCode, modifiers);")
+        w.line(f"return super.keyPressed({arguments});")
         w.close_block()
 
-    w.line()
-    w.annotation("Override")
-    w.open_block("public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)")
-    if not version.at_least("1.20.2"):
-        w.line("renderBackground(graphics);")
-    w.line("super.render(graphics, mouseX, mouseY, partialTick);")
-    w.line("renderTooltip(graphics, mouseX, mouseY);")
-    w.close_block()
+    if not version.newest:
+        _write_render(w, version)
     _write_background(w, screen, fields, cls_name, pkg, version)
-    _write_labels(w, screen, fields)
+    _write_labels(w, screen, fields, version)
     if screen.of_type(WidgetType.PROGRESS_BAR):
         w.line()
         w.open_block("private static int filled(double value, double max, int size)")
@@ -292,13 +295,28 @@ def generate_screen_class(
     return w.build()
 
 
+def _write_render(w: JavaWriter, version: McVersion) -> None:
+    w.line()
+    w.annotation("Override")
+    w.open_block("public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)")
+    if not version.at_least("1.20.2"):
+        w.line("renderBackground(graphics);")
+    w.line("super.render(graphics, mouseX, mouseY, partialTick);")
+    w.line("renderTooltip(graphics, mouseX, mouseY);")
+    w.close_block()
+
+
 def _write_background(w: JavaWriter, screen: Screen, fields: dict, cls_name: str, pkg: str, version: McVersion) -> None:
     def fill(x: str, y: str, x2: str, y2: str, color: str) -> None:
         w.line(f"graphics.fill({x}, {y}, {x2}, {y2}, {color});")
 
     w.line()
     w.annotation("Override")
-    w.open_block("protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)")
+    if version.newest:
+        w.open_block("public void extractBackground(GuiGraphics graphics)")
+        w.line("super.extractBackground(graphics);")
+    else:
+        w.open_block("protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)")
     w.line("int x = leftPos, y = topPos, right = x + imageWidth, bottom = y + imageHeight;")
     fill("x", "y", "right", "bottom", _BLACK)
     fill("x + 1", "y + 1", "right - 1", "bottom - 1", _SHADE)
@@ -316,7 +334,13 @@ def _write_background(w: JavaWriter, screen: Screen, fields: dict, cls_name: str
         w.add_import("net.minecraft.resources.ResourceLocation", f"{pkg}.{cls_name}")
         location = version.location(f"{cls_name}.MOD_ID", f"textures/gui/{image.texture}.png")
         where = f"{location}, x + {image.x}, y + {image.y}, 0, 0, {image.width}, {image.height}, {image.width}, {image.height}"
-        if version.modern:
+        if version.newest:
+            w.add_import("net.minecraft.client.gui.GuiPipeline")
+            where = "GuiPipeline.TEXTURED, " + where
+        elif version.newer:
+            w.add_import("net.minecraft.client.renderer.RenderPipelines")
+            where = "RenderPipelines.GUI_TEXTURED, " + where
+        elif version.modern:
             w.add_import("net.minecraft.client.renderer.RenderType")
             where = "RenderType::guiTextured, " + where
         w.line(f"graphics.blit({where});")
@@ -334,19 +358,20 @@ def _write_background(w: JavaWriter, screen: Screen, fields: dict, cls_name: str
     w.close_block()
 
 
-def _write_labels(w: JavaWriter, screen: Screen, fields: dict) -> None:
+def _write_labels(w: JavaWriter, screen: Screen, fields: dict, version: McVersion) -> None:
     labels = screen.of_type(WidgetType.LABEL)
     if not labels and screen.show_player_inventory:
         return
     w.line()
     w.annotation("Override")
-    w.open_block("protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY)")
+    text = "text" if version.newest else "drawString"
+    w.open_block(f"protected void {'extractLabels(GuiGraphics graphics)' if version.newest else 'renderLabels(GuiGraphics graphics, int mouseX, int mouseY)'}")
     if screen.show_player_inventory:
-        w.line("super.renderLabels(graphics, mouseX, mouseY);")
+        w.line("super.extractLabels(graphics);" if version.newest else "super.renderLabels(graphics, mouseX, mouseY);")
     else:
-        w.line("graphics.drawString(font, title, titleLabelX, titleLabelY, 0x404040, false);")
+        w.line(f"graphics.{text}(font, title, titleLabelX, titleLabelY, 0x404040, false);")
     for label in labels:
-        w.line(f"graphics.drawString(font, {_label_text(label.text, fields)}, {label.x}, {label.y}, 0x{label.color:06X}, false);")
+        w.line(f"graphics.{text}(font, {_label_text(label.text, fields)}, {label.x}, {label.y}, 0x{label.color:06X}, false);")
     w.close_block()
 
 

@@ -17,7 +17,7 @@ _TARGETS = {
 RESERVED_FIELDS = {"tag", "class"}
 
 
-def generate_data_class(attachment: Attachment, pkg: str, loader: str) -> str:
+def generate_data_class(attachment: Attachment, pkg: str, loader: str, version: McVersion) -> str:
     """The class with an attachment's values, and how they are saved."""
     name = attachment.java_class_name
     w = JavaWriter()
@@ -49,7 +49,7 @@ def generate_data_class(attachment: Attachment, pkg: str, loader: str) -> str:
     w.close_block()
     w.line()
     w.open_block("public final void load(CompoundTag tag)")
-    data.write_load(w, attachment.fields)
+    data.write_load(w, attachment.fields, version)
     w.close_block()
     w.close_block()
     return w.build()

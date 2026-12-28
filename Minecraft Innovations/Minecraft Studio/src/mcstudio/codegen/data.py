@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.model.data import DataField, DataType
 
@@ -46,14 +47,18 @@ def write_save(w: JavaWriter, fields: list[DataField], tag: str = "tag") -> None
         w.line(f"{tag}.put{_TYPES[f.data_type][1]}({to_java_string(f.name)}, {value});")
 
 
-def write_load(w: JavaWriter, fields: list[DataField], tag: str = "tag") -> None:
+def write_load(w: JavaWriter, fields: list[DataField], version: McVersion, tag: str = "tag") -> None:
     """Read each field. One that an older save doesn't have keeps its default."""
     for f in fields:
         key = to_java_string(f.name)
         value = f"{tag}.get{_TYPES[f.data_type][1]}({key})"
+        if version.newer:
+            before = f"{f.java_name}.asLong()" if f.data_type == DataType.BLOCK_POS else f.java_name
+            value = f"{tag}.get{_TYPES[f.data_type][1]}Or({key}, {before})"
         if f.data_type == DataType.BLOCK_POS:
             value = f"BlockPos.of({value})"
-        w.line(f"if ({tag}.contains({key})) {f.java_name} = {value};")
+        known = "" if version.newer else f"if ({tag}.contains({key})) "
+        w.line(f"{known}{f.java_name} = {value};")
 
 
 def buffer_write(field: DataField, buffer: str = "buffer") -> str:

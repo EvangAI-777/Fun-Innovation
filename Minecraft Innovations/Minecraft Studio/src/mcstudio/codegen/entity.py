@@ -158,7 +158,9 @@ def default_attributes(entity: EntityType, version: McVersion = DEFAULT_VERSION)
 def generate_entity_class(entity: EntityType, package: str, version: McVersion = DEFAULT_VERSION) -> str:
     """Generate a Java entity class extending the appropriate base class."""
     base = _java_base(entity)
-    base_name, base_import = _BASE_CLASS_MAP[base]
+    # Minecraft took its FlyingMob out in 1.21.6, and gave the ghast what was in it
+    flies = base == EntityBase.FLYING_MOB and version.newer
+    base_name, base_import = _BASE_CLASS_MAP[EntityBase.MOB if flies else base]
     cls_name = entity.java_class_name
     goals = sorted(entity.goals, key=lambda g: g.priority)
     if not entity.can_swim:
@@ -227,11 +229,31 @@ def generate_entity_class(entity: EntityType, package: str, version: McVersion =
     if _has_spawn_limits(entity):
         _write_spawn_rules(w, entity, base_name, version)
     if base == EntityBase.LIVING_ENTITY:
-        _write_living_methods(w)
+        _write_living_methods(w, version)
+    if flies:
+        _write_flying(w, version)
     _write_sounds(w, entity, base, version)
 
     w.close_block()
     return w.build()
+
+
+def _write_flying(w: JavaWriter, version: McVersion) -> None:
+    w.add_import(
+        "net.minecraft.core.BlockPos", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.Vec3",
+    )
+    distance = "" if version.newest else "double distance, "
+    for header, line in (
+        (f"protected void checkFallDamage({distance}boolean onGround, BlockState state, BlockPos pos)", None),
+        ("public void travel(Vec3 input)", "travelFlying(input, 0.02f);"),
+        ("public boolean onClimbable()", "return false;"),
+    ):
+        w.line()
+        w.annotation("Override")
+        w.open_block(header)
+        if line:
+            w.line(line)
+        w.close_block()
 
 
 def _write_ranged_attack(w: JavaWriter, version: McVersion) -> None:
@@ -370,16 +392,16 @@ def _write_spawn_rules(w: JavaWriter, entity: EntityType, base_name: str, versio
     w.close_block()
 
 
-def _write_living_methods(w: JavaWriter) -> None:
+def _write_living_methods(w: JavaWriter, version: McVersion) -> None:
     """LivingEntity leaves equipment abstract. This one carries nothing."""
     w.add_import(
-        "java.util.List",
+        *(() if version.newer else ("java.util.List",)),
         "net.minecraft.world.entity.EquipmentSlot",
         "net.minecraft.world.entity.HumanoidArm",
         "net.minecraft.world.item.ItemStack",
     )
     for signature, body in (
-        ("Iterable<ItemStack> getArmorSlots()", "return List.of();"),
+        *(() if version.newer else (("Iterable<ItemStack> getArmorSlots()", "return List.of();"),)),
         ("ItemStack getItemBySlot(EquipmentSlot slot)", "return ItemStack.EMPTY;"),
         ("void setItemSlot(EquipmentSlot slot, ItemStack stack)", None),
         ("HumanoidArm getMainArm()", "return HumanoidArm.RIGHT;"),
