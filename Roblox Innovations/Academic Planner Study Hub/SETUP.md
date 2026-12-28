@@ -126,6 +126,13 @@ Nobody has played this in Roblox Studio yet. [How the seven games were checked i
 
 Everything is self-contained. DataStore is the only Roblox service that requires API Services enabled. `HttpService` is used solely for `JSONEncode`/`JSONDecode` (DataStore serialization) -- no network requests are made. No plugins, no external assets.
 
+## Version History
+
+- **1.0.4** -- Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
+- **1.0.3** -- DataStore error logging added (save/load failures now `warn()` instead of silently discarding)
+- **1.0.1** -- API audit: font enums updated to BuilderSans/BuilderSansBold
+- **1.0.0** -- First version
+
 ## A Small Repo of Its Own
 
 This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.

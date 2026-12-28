@@ -153,6 +153,15 @@ The Roblox version makes personality persistent and social. Your choices follow 
 
 An interactive fiction that remembers who you are. All of you.
 
+## Version History
+
+- **1.1.0** -- The town itself changes with its mood: walls or market stalls, people in other places, other music. And the Merchant and the Scholar no longer stand inside solid buildings
+- **1.0.4** -- A save that can't be read never gets replaced
+- **1.0.3** -- Fixed `choiceCount` incrementing per-trait instead of per-choice, DataStore error logging, removed unused `RunService` import, fixed `closeDialogue` global leak
+- **1.0.2** -- Added keyboard shortcuts (1-4) for dialogue choice selection
+- **1.0.1** -- API audit: font enums updated to BuilderSans/BuilderSansBold, service access normalized to GetService, unused HttpService import removed
+- **1.0.0** -- First version
+
 ## A Small Repo of Its Own
 
 This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
