@@ -301,6 +301,10 @@ This one is on Claude, not on Minecraft. While the big check was working through
 
 The mod was fine. The lesson: when a test fails right after you start three more servers, count the servers first.
 
+### The hound that didn't notice the chicken
+
+The test mod has a hound that hunts chickens. The check puts a chicken right next to it and waits. One time, on Forge 1.20.4, the hound just stood there, and the check failed. It wasn't broken. In Minecraft, a mob rolls dice before it even looks around: a 1 in 5 chance, every second tick. The check waited 50 ticks, which is 25 rolls, and about once in 265 runs all 25 of them miss. This was the first miss in about 175 runs. The check waits 170 ticks now, so the hound gets 85 rolls, and the chicken gets a few more seconds of peace.
+
 ### How to find bugs like this (steps to reproduce)
 
 This is the gush from the night we found them, kept because it's also, honestly, the method.
@@ -342,6 +346,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | A recipe comes back twice after an undo and a save | The recipe editor | Ours | Remembers the name the undo brought back |
 | `{Charge:}` counts as fine | The validation engine | Ours | Reads data the way Minecraft does |
 | The path stops at the edge | Our server check | Ours | Lets the path go as high and as low as the land |
+| The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.

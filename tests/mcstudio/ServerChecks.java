@@ -162,7 +162,8 @@ public class ServerChecks {
         chicken.moveTo(pos.getX() + 1.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         level.addFreshEntity(hunter);
         level.addFreshEntity(chicken);
-        helper.runAfterDelay(50, () -> check(
+        // Every second tick it has a chance of 1 in 5 to look for something, so 50 ticks fail once in 265 runs
+        helper.runAfterDelay(170, () -> check(
             hunter.getTarget() == chicken || chicken.getHealth() < chicken.getMaxHealth(), "hunting what it is told to"
         ));
     }
@@ -529,7 +530,7 @@ public class ServerChecks {
         check(level.getBlockEntity(crate) == null, "removing a block entity");
     }
 
-    @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 200)
+    @GameTest(template = "/*TEMPLATE*/", timeoutTicks = 400)
     public /*STATIC*/ void exportedModWorks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -623,7 +624,7 @@ public class ServerChecks {
         }
 
         // Give the mobs time to tick their goals
-        helper.runAfterDelay(60, () -> {
+        helper.runAfterDelay(180, () -> {
             if (!PROBLEMS.isEmpty()) helper.fail("Missing or wrong: " + String.join("; ", PROBLEMS));
             Fullmod.LOGGER.info("SERVER CHECKS PASSED");
             helper.succeed();
