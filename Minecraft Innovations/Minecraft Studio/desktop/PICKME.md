@@ -26,6 +26,13 @@ Both windows could do exactly the same things:
 - Switch between light and dark.
 - Open and save a mod.
 
+New in the Compose one since then:
+
+- Press Add, pick a block, an item, a mob or a recipe, and say what it should be like. It works as it is, and everything about it can be changed.
+- Click a list in the properties to open it. The + puts one more in, and the × takes one out.
+- Take out removes the whole thing you picked. Undo brings it back.
+- Press Export, pick a loader, and get a whole project. The window doesn't look for mistakes yet, so run `mcstudio validate` or press Check in `mcstudio.exe` first.
+
 What counted was how it feels: does it scroll nicely, does the text look good, is it nice to drag things around?
 
 ## What we measured
@@ -59,7 +66,7 @@ Layer 4 goes in four steps:
 
 - [x] The mod data moves to Kotlin
 - [x] The exporters move to Kotlin, all 7 of them. Each makes the same files as the Python one
-- [ ] Adding things in the window: blocks, items, mobs and recipes, and editing lists
+- [x] Adding things in the window: blocks, items, mobs and recipes, and editing lists
 - [ ] Your own keyboard shortcuts, and the v0.6.0 release
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.

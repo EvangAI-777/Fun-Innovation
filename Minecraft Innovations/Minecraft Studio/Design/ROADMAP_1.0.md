@@ -121,6 +121,7 @@ The Python model and export engine remain as the reference implementation and ca
 | Choose UI framework (JavaFX vs. Compose Desktop -- prototype both, pick one) -- **done: Compose Desktop** | Medium | Critical |
 | Application frame with dockable panels | Large | Critical |
 | Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) | Medium | Critical |
+| Adding blocks, items, mobs and recipes from templates, editing lists, and exporting, in the Compose window -- **done** | Medium | High |
 | Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |
 | Project creation/open/save flow | Medium | High |
 | Port data model from Python to Java/Kotlin -- **done**, in `desktop/shared` | Large | Critical |
