@@ -416,17 +416,20 @@ class DeferredExporter(JavaModExporter):
                 f"register({self.cls}Screens.{s.java_constant}.get(), {s.screen_class_name}::new);" for s in screens
             ])
         if particles:
-            w.add_import(f"{self.root_package}.client.event.RegisterParticleProvidersEvent", f"{self.pkg}.{self.cls}Particles")
             w.line()
-            w.open_block("private static void registerParticles(RegisterParticleProvidersEvent event)")
-            for particle in particles:
-                w.line(
-                    f"event.registerSpriteSet({self.cls}Particles.{particle.java_constant}.get(), "
-                    f"{particle.java_class_name}.Provider::new);"
-                )
-            w.close_block()
+            self._write_particle_providers(w)
         w.close_block()
         self._write_java(cls, w.build(), "client")
+
+    def _write_particle_providers(self, w: JavaWriter) -> None:
+        w.add_import(f"{self.root_package}.client.event.RegisterParticleProvidersEvent", f"{self.pkg}.{self.cls}Particles")
+        w.open_block("private static void registerParticles(RegisterParticleProvidersEvent event)")
+        for particle in self.project.particles:
+            w.line(
+                f"event.registerSpriteSet({self.cls}Particles.{particle.java_constant}.get(), "
+                f"{particle.java_class_name}.Provider::new);"
+            )
+        w.close_block()
 
     def _tab_builder(self, w: JavaWriter) -> tuple[str, str]:
         """What comes before and after the settings of a creative tab."""

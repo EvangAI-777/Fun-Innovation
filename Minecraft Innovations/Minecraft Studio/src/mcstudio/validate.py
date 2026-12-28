@@ -692,10 +692,11 @@ class _Validator:
         for name in node.kind.settings:
             value = node.setting(name)
             if name == "noise":
-                own = isinstance(value, str) and self.project.terrain.get_noise(value)
+                mod = f"{self.project.mod_id}:"
+                own = isinstance(value, str) and self.project.terrain.get_noise(value.removeprefix(mod))
                 known = {f"minecraft:{n}" for n in vanilla_noises()}
                 if not isinstance(value, str) or not own and f"minecraft:{value.removeprefix('minecraft:')}" not in known and (
-                    ":" not in value or value.startswith("minecraft:")
+                    ":" not in value or value.startswith(("minecraft:", mod))
                 ):
                     self.error(where, f"there is no noise {value!r}")
             elif name == "points":

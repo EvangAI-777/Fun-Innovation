@@ -147,6 +147,10 @@ def _patch_config(feature: PlacedFeature, version: McVersion) -> dict:
     }
 
 
+def _full_id(block: str) -> str:
+    return block if ":" in block else f"minecraft:{block}"
+
+
 def _ore_config(feature: PlacedFeature, version: McVersion) -> dict:
     return {
         "size": _clamp(feature.size, 0, 64),
@@ -299,6 +303,7 @@ def generate_configured_feature_json(
 ) -> dict:
     """Generate a configured_feature JSON."""
     name, config = _CONFIGURED[feature.feature_type]
+    feature = replace(feature, block=_full_id(feature.block))
     return {"type": f"minecraft:{name}", "config": config(feature, version)}
 
 
@@ -323,7 +328,7 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: M
     if placement.rarity is not None:
         modifiers.append({"type": "minecraft:rarity_filter", "chance": placement.rarity})
     modifiers.append({"type": "minecraft:count", "count": placement.count})
-    if feature.feature_type == FeatureType.LAKE and feature.block != "minecraft:lava":
+    if feature.feature_type == FeatureType.LAKE and _full_id(feature.block) != "minecraft:lava":
         # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
         # that isn't there yet and crashes the game, so stay off that column
         spread = version.uniform_int(0, 14)

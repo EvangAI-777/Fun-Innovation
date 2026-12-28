@@ -81,11 +81,24 @@ class TestExport:
         ("quilt", "ParticleFactoryRegistry.getInstance().register(GemsParticles.PUFF, PuffParticle.Provider::new);"),
         ("neoforge", "event.registerSpriteSet(GemsParticles.PUFF.get(), PuffParticle.Provider::new);"),
         ("forge", "event.registerSpriteSet(GemsParticles.PUFF.get(), PuffParticle.Provider::new);"),
-        ("architectury", "ParticleProviderRegistry.register(GemsParticles.PUFF, PuffParticle.Provider::new);"),
     ])
     def test_registration(self, tmp_path, loader, call):
         java, _ = java_of(Particle("puff"), tmp_path, loader)
         assert call in java["GemsClient.java"] and "GemsParticles.register(" in java["Gems.java"]
+
+    @pytest.mark.parametrize("version", ["1.21.4", "1.20.4"])
+    def test_architectury_leaves_it_to_the_loaders(self, tmp_path, version):
+        """Architectury 15.0.3 has a registry for this that does nothing, so no particle would ever be drawn."""
+        project = ModProject("gems", "Gems", mc_version=version)
+        project.add_particle(Particle("puff"))
+        root = export_project(project, "architectury", tmp_path)
+        java = {p.name: p.read_text() for p in root.rglob("*.java")}
+        assert not any("ParticleProviderRegistry" in text for text in java.values())
+        assert "getInstance().register(GemsParticles.PUFF.get(), PuffParticle.Provider::new);" in java["GemsFabricParticles.java"]
+        assert "GemsFabricParticles.register();" in java["GemsFabricClient.java"]
+        for loader in ("NeoForge", "Forge")[:1 if version == "1.21.4" else 2]:
+            assert "event.registerSpriteSet(GemsParticles.PUFF.get(), " in java[f"Gems{loader}Particles.java"]
+            assert f"Dist.CLIENT) Gems{loader}Particles.register(modEventBus);" in java[f"Gems{loader}.java"]
 
 
 class TestEditor:

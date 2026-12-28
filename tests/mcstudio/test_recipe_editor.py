@@ -138,6 +138,10 @@ class TestKinds:
         assert editor.slots == {4: "ruby"} and editor.result == ""
         editor.change_kind("brewing")
         assert editor.slots == {"ingredient": "ruby"}
+        editor.change_kind("crafting_shaped")
+        editor.place(0, "minecraft:stick")
+        editor.change_kind("brewing")
+        assert editor.slots == {"ingredient": "ruby"}
 
 
 class TestSaving:

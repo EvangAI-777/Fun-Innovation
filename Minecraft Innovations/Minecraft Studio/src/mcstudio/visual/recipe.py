@@ -145,7 +145,8 @@ class RecipeEditor:
         old, new = self._slots_of(self.kind), self._slots_of(kind)
         if self.kind != kind and "brewing" in (self.kind, kind):
             # A brewing stand turns potions into potions, so only the item in the middle means the same elsewhere
-            item = self.slots.get("ingredient") or next((self.slots[s] for s in old if s in self.slots), None)
+            first = ["ingredient", *([4] if old == _GRID else []), *old]
+            item = next((self.slots[s] for s in first if s in self.slots), None)
             self.slots = {} if item is None else {4 if new == _GRID else new[0] if kind != "brewing" else "ingredient": item}
             self.result = ""
         elif old != new:

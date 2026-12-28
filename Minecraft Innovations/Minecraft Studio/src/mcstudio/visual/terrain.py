@@ -290,9 +290,9 @@ class TerrainPreview:
 
     def _noise(self, noise_id: str) -> GameNoise:
         if noise_id not in self._noises:
-            own = self.terrain.get_noise(noise_id)
+            own = self.terrain.get_noise(noise_id.removeprefix(f"{self.mod_id}:"))
             if own:
-                name, octave, amplitudes = f"{self.mod_id}:{noise_id}", own.first_octave, own.amplitudes
+                name, octave, amplitudes = f"{self.mod_id}:{own.noise_id}", own.first_octave, own.amplitudes
             else:
                 name = f"minecraft:{noise_id.removeprefix('minecraft:')}"
                 if name.removeprefix("minecraft:") not in vanilla_noises():

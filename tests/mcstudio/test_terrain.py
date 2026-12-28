@@ -208,6 +208,17 @@ class TestPreview:
         assert empty.surface(0, 0) is None
         assert empty.column(0, 0).startswith("L" * 10 + "~")
 
+    def test_own_noise_by_its_full_name(self):
+        def surfaces(noise):
+            project = ModProject("gems", "Gems")
+            project.terrain = Terrain([DensityNode("n", NodeKind.NOISE, settings={"noise": noise})], "n", noises=[Noise("lump", -5, [1.0])])
+            preview = TerrainPreview(project.terrain, "gems", 5)
+            return [p.message for p in validate(project) if "noise" in p.message], [preview.column(x, 0) for x in range(0, 60, 20)]
+        assert surfaces("gems:lump") == surfaces("lump")
+        project = ModProject("gems", "Gems")
+        project.terrain = Terrain([DensityNode("n", NodeKind.NOISE, settings={"noise": "gems:nope"})], "n")
+        assert any("no noise 'gems:nope'" in p.message for p in validate(project))
+
     def test_spline(self):
         points = [[0.0, 0.0, 0.0], [1.0, 1.0, 0.0]]
         assert [spline(points, at) for at in (-5, 0, 0.5, 1, 9)] == [0, 0, 0.5, 1, 1]
