@@ -64,12 +64,19 @@ local function loadPlayerData(player: Player): table
 	end
 
 	-- Try loading from DataStore
-	local success, saved = pcall(function()
-		return dataStore:GetAsync("player_" .. player.UserId)
-	end)
+	local success, saved
+	for attempt = 1, 3 do
+		success, saved = pcall(function()
+			return dataStore:GetAsync("player_" .. player.UserId)
+		end)
+		if success or attempt == 3 then break end
+		task.wait(2 ^ attempt)
+	end
 
 	if not success then
-		warn("[StoryRPG] Failed to load data for " .. player.Name .. ": " .. tostring(saved))
+		-- They play with an empty save, and it never replaces the real one
+		data.unreadable = true
+		warn("[StoryRPG] Failed to load data for " .. player.Name .. ", so nothing gets saved this time: " .. tostring(saved))
 	end
 
 	if success and saved then
@@ -97,7 +104,7 @@ end
 
 local function savePlayerData(player: Player)
 	local data = playerData[player]
-	if not data then return end
+	if not data or data.unreadable then return end
 
 	local toSave = {
 		personality = data.personality,
@@ -315,6 +322,7 @@ local townFolder = DialogueManager.buildTown()
 ------------------------------------------------------------------------
 local function onPlayerAdded(player: Player)
 	local data = loadPlayerData(player)
+	if not player.Parent then return end  -- left while it was loading
 	playerData[player] = data
 
 	-- Send initial personality state to client
