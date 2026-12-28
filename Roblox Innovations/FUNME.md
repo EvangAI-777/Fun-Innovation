@@ -150,7 +150,7 @@ Critical fixes:
 - **Notes Organizer pending folder ID** -- Client folder entries were stuck with ID `"pending"` forever. Now resolved when the server's `folderCreated` event arrives with the real ID.
 
 Bug fixes:
-- **Music Rooms `sound.Playing`** -- `sound.Playing` is not a valid Roblox Sound property. Changed to `sound.IsPlaying` so room crossfading doesn't restart already-playing sounds.
+- **Music Rooms `sound.Playing`** -- Changed `sound.Playing` to `sound.IsPlaying`, which is only for reading, so room crossfading doesn't restart already-playing sounds.
 - **Living Story RPG `choiceCount`** -- `choiceCount` was incremented inside the trait loop, counting once per trait instead of once per choice. Moved outside the loop.
 - **Flow Field camera shake** -- Camera shake was invisible because `RenderStepped:Connect` runs before the default camera controller overwrites the CFrame. Changed to `BindToRenderStep` at `Camera.Value + 1` priority.
 - **Music Rooms per-room BPM** -- All rooms pulsed at hardcoded 120 BPM regardless of their configured tempo. Beat events now fire per-room using each room's own BPM (64, 72, 80, 100, 120, 140).
