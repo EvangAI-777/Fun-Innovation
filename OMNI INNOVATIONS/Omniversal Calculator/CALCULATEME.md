@@ -60,9 +60,9 @@ Both modes share the state grid (dimension level, angle, polarity, wave state, b
 
 ## Testing
 
-173 tests in `tests/test_omniversal_calculator.py`:
+174 tests in `tests/test_omniversal_calculator.py`:
 
-- **24 structural tests** -- validate the HTML file has all 9 universes, UI elements, responsive tags, omni operator buttons (including metaCW/metaCCW), notation file, no external dependencies, and dark theme
+- **27 structural tests** -- validate the HTML file has all 9 universes, UI elements, responsive tags, omni operator buttons (including metaCW/metaCCW), notation file, no external dependencies, and dark theme. One runs the real ± and x² on 4,000 random formulas, if Node.js is there
 - **14 real arithmetic tests** -- trig, powers, roots, logarithms
 - **10 complex arithmetic tests** -- all operations plus modulus, argument, conjugate
 - **10 modular arithmetic tests** -- mod operations, Fermat's little theorem, extended Euclidean algorithm

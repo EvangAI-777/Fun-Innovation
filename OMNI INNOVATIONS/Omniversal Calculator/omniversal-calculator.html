@@ -1539,14 +1539,30 @@
         // ── x², |x| and ± ──
         const REAL_MINUS = '\u2212';
 
-        /** The brackets around the whole text belong together, as in (1+2) and not in (1)+(2). */
-        function realWrapped(s) {
-            let depth = 0;
-            for (let i = 0; i < s.length; i++) {
-                if (s[i] === '(') depth++;
-                if (s[i] === ')' && --depth === 0) return i === s.length - 1;
+        const REAL_POSTFIX = '!%\u00B2';
+
+        /** Where the thing that ends here starts: a number, a constant, or brackets with the function before them. -1 = nothing there. */
+        function realThing(s, end) {
+            let i = end;
+            while (i > 0 && REAL_POSTFIX.includes(s[i - 1])) i--;
+            if (s[i - 1] !== ')') {
+                const value = s.slice(0, i).match(/([0-9.]+|\u03C0|e)$/);
+                return value ? value.index : -1;
             }
-            return false;
+            let depth = 0;
+            do {
+                i--;
+                if (s[i] === ')') depth++;
+                if (s[i] === '(') depth--;
+            } while (depth > 0 && i > 0);
+            if (depth > 0) return -1;
+            const name = s.slice(0, i).match(/(asin|acos|atan|abs|sin|cos|tan|ln|log|\u221A)$/);
+            return name ? name.index : i;
+        }
+
+        /** Whether this is a minus that makes something negative, and not one between two things. */
+        function realIsSign(s, i) {
+            return (s[i] === REAL_MINUS || s[i] === '-') && (i === 0 || '(+-\u2212\u00D7\u00F7^'.includes(s[i - 1]));
         }
 
         /** A result to count on with. 1e-8 would be 1 times e minus 8 here, so it becomes (1×10^-8). */
@@ -1563,10 +1579,11 @@
         }
 
         function realSquare() {
-            // A negative number gets brackets: the square of -3 is 9, and -3² is -9
-            const before = real.expr.slice(0, real.cursor);
-            if (/^[-\u2212]([0-9.]+|\u03C0|e)$/.test(before) || (real.justEvaluated && before[0] === '-')) realReplace(0, real.cursor, '(' + before + ')\u00B2');
-            else realInsert('\u00B2');
+            // Something negative gets brackets: the square of -3 is 9, and -3² is -9
+            const from = realThing(real.expr, real.cursor);
+            if (from > 0 && realIsSign(real.expr, from - 1)) {
+                realReplace(from - 1, real.cursor, '(' + real.expr.slice(from - 1, real.cursor) + ')\u00B2');
+            } else realInsert('\u00B2');
         }
 
         function realAbs() {
@@ -1574,30 +1591,29 @@
             else realInsert('abs(');
         }
 
-        /** Changes the sign of the number at the cursor. After anything else, of the whole expression. */
+        /** Changes the sign of the thing at the cursor. With nothing there, it starts something negative. */
         function realNegate() {
             const all = real.expr;
-            if (real.justEvaluated) {
-                realReplace(0, all.length, /^[-\u2212]/.test(all) ? all.slice(1) : REAL_MINUS + all);
+            let to = real.cursor;
+            if (/[0-9.]/.test(all[to - 1])) while (/[0-9.]/.test(all[to] || '')) to++;
+            const from = realThing(all, to);
+            if (from < 0) {
+                if (realIsSign(all, to - 1)) realReplace(to - 1, to, '');
+                else if (to === 0 || '(+-\u2212\u00D7\u00F7^'.includes(all[to - 1])) realReplace(to, to, REAL_MINUS);
                 return;
             }
-            const before = all.slice(0, real.cursor);
-            const flipped = before.match(/\(\u2212([0-9.]+|\u03C0|e)\)$/);
-            if (flipped) { realReplace(real.cursor - flipped[0].length, real.cursor, flipped[1]); return; }
-            const number = before.match(/([0-9.]+|\u03C0|e)$/);
-            if (number) {
-                const from = real.cursor - number[0].length;
-                const to = real.cursor + (/[0-9.]$/.test(before) ? all.slice(real.cursor).match(/^[0-9.]*/)[0].length : 0);
-                const value = all.slice(from, to);
-                // A minus that is only a sign goes away again. One between two numbers stays
-                if (/(^|[(+\u2212\u00D7\u00F7^])\u2212$/.test(all.slice(0, from))) realReplace(from - 1, to, value);
-                else realReplace(from, to, from === 0 ? REAL_MINUS + value : '(' + REAL_MINUS + value + ')');
+            const thing = all.slice(from, to);
+            if (from > 0 && realIsSign(all, from - 1)) { realReplace(from - 1, to, thing); return; }
+            const inside = thing.slice(2, -1);
+            if (thing[0] === '(' && thing.endsWith(')') && realIsSign(thing, 1) && realThing(inside, inside.length) === 0) {
+                // The brackets go too, unless two numbers would grow together
+                const digit = /[0-9.]/;
+                const grows = (digit.test(all[from - 1] || '') && digit.test(inside[0])) || (digit.test(all[to] || '') && digit.test(inside.slice(-1)));
+                realReplace(from, to, grows ? '(' + inside + ')' : inside);
                 return;
             }
-            if (/(^|[(+\u2212\u00D7\u00F7^])\u2212$/.test(before)) { realReplace(real.cursor - 1, real.cursor, ''); return; }
-            if (/(^|[(+\u2212\u00D7\u00F7^])$/.test(before)) { realInsert(REAL_MINUS); return; }
-            const inside = all.slice(1);
-            realReplace(0, all.length, all[0] === REAL_MINUS && realWrapped(inside) ? inside : REAL_MINUS + (realWrapped(all) ? all : '(' + all + ')'));
+            const bare = from === 0 && !REAL_POSTFIX.includes(all[to] || ' ');
+            realReplace(from, to, bare ? REAL_MINUS + thing : '(' + REAL_MINUS + thing + ')');
         }
 
         // ── Insert / delete at cursor ──
