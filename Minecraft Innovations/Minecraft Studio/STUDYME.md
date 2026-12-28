@@ -409,6 +409,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | There's a faint square around the sun, but only on 1.21.4 | A real game window | Ours: the sun's picture has black corners that nobody sees, until a filter makes black a little lighter. Newer versions draw the sun with another shader, and we only knew about the old one | Black stays black for everything that shines |
 | The night goggles would have been black and white | A real game window, with a red filter that wasn't red | Ours: the green came first, and then all color got taken out | The tint comes last |
 | The menu for the six sides of a block is so squeezed that only its arrow is left | A picture of the window | Ours. The check had passed, because a check can press a button that nobody can see | It moved to the row above |
+| A test passes on Claude's computer and fails on GitHub's | "Every project on its own" | Ours: the project was pulled out, but the Studio was still installed, and one test quietly used that one | The check now hides everything that's installed |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.

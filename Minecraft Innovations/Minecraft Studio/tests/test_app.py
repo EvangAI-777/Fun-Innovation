@@ -1,5 +1,6 @@
 """The desktop app, without its window. ``mcstudio window --check`` tries the window itself, and the Windows build runs that."""
 
+import os
 import re
 import struct
 import subprocess
@@ -152,6 +153,6 @@ class TestCommand:
         run = subprocess.run([
             sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-m", "mcstudio.cli",
             "export", str(APP / "example_mod.json"), "fabric", "--output", str(tmp_path),
-        ], capture_output=True, text=True, encoding="utf-8")
+        ], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONPATH": str(APP.parents[1])})  # it doesn't have to be installed
         assert run.returncode == 0, run.stderr
         assert not any(b"\r\n" in p.read_bytes() for p in tmp_path.rglob("*.java"))

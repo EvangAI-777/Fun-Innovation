@@ -12,6 +12,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from functools import cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -46,8 +48,20 @@ def pull_out(folder, target):
     return target / folder.name
 
 
+@cache
+def not_installed():
+    """Our packages as if nobody had installed them. Otherwise a project's tests could find the one of the repo, and pass here only."""
+    folder = Path(tempfile.mkdtemp(prefix="not-installed-"))
+    for project in (STUDIO, GEOVOX, ROOT / "Audio Innovations/AutoMuse"):
+        for package in (project / "src").glob("*/__init__.py"):
+            name = package.parent.name
+            (folder / f"{name}.py").write_text(f"raise ModuleNotFoundError('{name} is not installed, only its folder is there')\n")
+    return folder
+
+
 def run(folder, *arguments, typed="", python_path=""):
-    env = {**os.environ, "PYTHONPATH": str(python_path), "PYTHONDONTWRITEBYTECODE": "1"}
+    path = os.pathsep.join(filter(None, [str(python_path), str(not_installed())]))
+    env = {**os.environ, "PYTHONPATH": path, "PYTHONDONTWRITEBYTECODE": "1"}
     done = subprocess.run([sys.executable, *map(str, arguments)], cwd=folder, env=env, input=typed,
                           capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
