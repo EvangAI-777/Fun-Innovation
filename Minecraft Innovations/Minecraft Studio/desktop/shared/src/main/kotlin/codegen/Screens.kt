@@ -124,7 +124,7 @@ fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: Strin
             w.block("public void setText(int textField, String text)") {
                 w.block("switch (textField)") {
                     for ((number, widget) in fields.withIndex()) {
-                        w.line("case $number -> entity.set${accessorOf(widget.fieldName)}(text);")
+                        w.line("case $number -> entity.set${DataField(widget.fieldName, DataType.TEXT, null).javaSuffix}(text);")
                     }
                     w.line("default -> { }")
                 }
@@ -243,7 +243,7 @@ fun generateScreenClass(
                 for ((number, t) in textFields.withIndex()) {
                     w.addImport("$pkg.SetScreenTextPacket")
                     val box = "textField$number"
-                    val getter = "menu.entity.get${accessorOf(t.fieldName)}()"
+                    val getter = "menu.entity.get${DataField(t.fieldName, DataType.TEXT, null).javaSuffix}()"
                     w.line(
                         "$box = addRenderableWidget(new EditBox(font, leftPos + ${t.x}, topPos + ${t.y}, ${t.width}, ${t.height}, Component.empty()));",
                     )

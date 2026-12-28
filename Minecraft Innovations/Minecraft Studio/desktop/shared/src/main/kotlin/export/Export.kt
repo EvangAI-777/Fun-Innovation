@@ -6,8 +6,11 @@ import mcstudio.model.*
 class Target(val versions: Set<String>?, val exporter: (ModProject, Files) -> Exporter)
 
 val TARGETS: Map<String, Target> = mapOf(
+    "architectury" to Target(ARCHITECTURY.keys, ::ArchitecturyExporter),
     "datapack" to Target(null, ::DataPackExporter),
     "fabric" to Target(FABRIC.keys) { project, files -> FabricExporter(project, files) },
+    "forge" to Target(FORGE.keys, ::ForgeExporter),
+    "neoforge" to Target(NEOFORGE.keys, ::NeoForgeExporter),
     "quilt" to Target(QUILT.keys, ::QuiltExporter),
     "resourcepack" to Target(null, ::ResourcePackExporter),
 )
