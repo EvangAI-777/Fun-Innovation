@@ -256,7 +256,7 @@ class TestWhatTheDocsPromise:
                 assert [verse_engine.syllables(line) for line in haiku.split("\n")] == [5, 7, 5], haiku
 
     def test_every_voice_uses_all_its_own_words(self):
-        """'Bright' and ten more once belonged to a voice that never said them."""
+        """'Bright' and eleven more once belonged to a voice that never said them."""
         for voice_name in EXPECTED_VOICES:
             e = VerseEngine()
             e.set_voice(voice_name)

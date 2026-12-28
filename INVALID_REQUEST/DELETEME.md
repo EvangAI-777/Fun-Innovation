@@ -85,7 +85,7 @@ In December 2026 all seven were run for real, not just read. The best finds:
 
 - **The invisible jungle.** In the Ecosystem, plants could sprout outside the world. They filled up the plant limit out there, and the herds starved to death in front of "300 plants". Every world we tried was dead within about a minute.
 - **Kindness didn't pay.** Two of the six endings of Living Story, the kind one and the detached one, could not be reached by any of the 540 ways to play it.
-- **The poet who couldn't say "bright".** Eleven of the voices' own words were never used by the voice they belonged to.
+- **The poet who couldn't say "bright".** Twelve of the voices' own words were never used by the voice they belonged to.
 - **One wrong tag.** A `</div>` where a `</nav>` should be put the whole editor of the Notes Organizer under the sidebar instead of beside it.
 
 All fixed. The tests now play all 540 stories and grow a few ecosystems, every time.
