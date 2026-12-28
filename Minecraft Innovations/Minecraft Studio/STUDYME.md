@@ -179,13 +179,13 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 
 1558 passing tests across 32 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
-python tests/mcstudio/build_exports.py --run                 # everything
-python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
-python tests/mcstudio/build_exports.py --look                 # play it
-python tests/mcstudio/build_exports.py --data                 # generate its data from Java
+python tests/build_exports.py --run                 # everything
+python tests/build_exports.py fabric-1.21.4 --run   # one target
+python tests/build_exports.py --look                 # play it
+python tests/build_exports.py --data                 # generate its data from Java
 ```
 
 ### Layer 3: Validation engine -- v0.5.0 (complete)
@@ -205,7 +205,7 @@ My Mod: 1 error and 1 warning
 
 It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
 
-The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/mcstudio/update_vanilla_ids.py`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/tests/mcstudio/update_vanilla_ids.py) rebuilds that list.
+The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/update_vanilla_ids.py`](tests/update_vanilla_ids.py) rebuilds that list.
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
@@ -256,7 +256,7 @@ Every export has the JSON files, so nobody has to run anything first. For people
 
 Some things can't be said in that kind of Java, such as brewing, recipe types of your own, or results with extra data on 1.20. Those stay JSON, and `generateData` leaves them alone. That needed some care: Minecraft's data generator deletes every file in its folder that it didn't write itself. So it gets a folder of its own, and only what it makes is copied over.
 
-To check it, all 16 exports generated their data for real, and each file was compared with the one the Studio had written: `python tests/mcstudio/build_exports.py --data`.
+To check it, all 16 exports generated their data for real, and each file was compared with the one the Studio had written: `python tests/build_exports.py --data`.
 
 ### The planks that couldn't count
 

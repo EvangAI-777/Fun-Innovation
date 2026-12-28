@@ -1,6 +1,6 @@
 """Rebuild mcstudio/vanilla_ids.json, the names the validator checks spelling against.
 
-    python tests/mcstudio/update_vanilla_ids.py [--work DIR]
+    python tests/update_vanilla_ids.py [--work DIR]
 
 Downloads each server from Mojang and lets it write its own reports. Needs Java 21 and a few hundred MB of disk.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 VERSIONS = ["1.20.1", "1.20.4", "1.21.3", "1.21.4"]
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-TARGET = Path(__file__).parents[2] / "Minecraft Innovations/Minecraft Studio/src/mcstudio/vanilla_ids.json"
+TARGET = Path(__file__).parents[1] / "src/mcstudio/vanilla_ids.json"
 
 REGISTRIES = {
     "item": "item", "block": "block", "entity": "entity_type", "attribute": "attribute", "trigger": "trigger_type",

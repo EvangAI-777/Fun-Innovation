@@ -9,7 +9,6 @@ on:
   pull_request:
     paths:
       - "Minecraft Innovations/Minecraft Studio/**"
-      - "tests/mcstudio/**"
       - ".github/workflows/mcstudio-exe.yml"
   workflow_dispatch:
 
@@ -39,7 +38,7 @@ jobs:
       - name: Install
         run: pip install -e . pytest pyinstaller==6.22.3
       - name: Run the tests on Windows
-        run: python -m pytest ../../tests/mcstudio/ -q
+        run: python -m pytest -q
       - name: Build
         run: pyinstaller packaging/mcstudio.spec
       - name: Move it away from Python

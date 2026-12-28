@@ -1,6 +1,6 @@
 """Export the full test mod and build it with Gradle, on the real loaders.
 
-    python tests/mcstudio/build_exports.py [loader-version ...] [--out DIR] [--run]
+    python tests/build_exports.py [loader-version ...] [--out DIR] [--run]
 
 With no names it builds every loader and Minecraft version the exporters support. With --run it then starts
 Minecraft's test server with the mod in it and runs ServerChecks.java there. With --look it opens the game itself,
