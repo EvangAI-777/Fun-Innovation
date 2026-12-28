@@ -64,7 +64,7 @@
         .toolbar-select:focus { outline: none; border-color: #c084fc; }
 
         .note-header { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid #252550; background: #0a0a16; }
-        .note-title-input { flex: 1; padding: 10px; background: transparent; border: none; color: #e0e0f0; font-family: inherit; font-size: 1.3em; font-weight: 300; }
+        .note-title-input { flex: 1; min-width: 0; padding: 10px; background: transparent; border: none; color: #e0e0f0; font-family: inherit; font-size: 1.3em; font-weight: 300; }
         .note-title-input:focus { outline: none; }
         .note-title-input::placeholder { color: #7878a0; }
         .note-folder-select { padding: 6px 10px; background: #06060e; border: 1px solid #252550; border-radius: 4px; color: #e0e0f0; font-family: inherit; font-size: 0.85em; }
@@ -118,6 +118,7 @@
         .home-btn:hover,.home-btn:focus-visible { background:rgba(255,255,255,0.14);color:#fff; }
         .home-btn:focus-visible { outline:2px solid #fff;outline-offset:2px; }
         button:focus-visible, select:focus-visible, input:focus-visible, .editor:focus-visible { outline:2px solid #c084fc;outline-offset:2px; }
+        @media (hover:none) { .folder-item .folder-actions { display:flex; } }
         @media (max-width:768px) {
             .main-container { flex-direction:column; }
             .sidebar { width:100%;max-height:40vh;border-right:none;border-bottom:1px solid #252550; }

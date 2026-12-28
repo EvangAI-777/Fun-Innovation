@@ -28,13 +28,20 @@ def test_a_species_that_died_out_comes_back():
 
 
 def test_the_lesson_really_crashes_the_plants():
-    before, during = run_page("ecosystem.html", """
-        for (let i = 0; i < 600; i++) update();
-        const later = []; setTimeout = (step, ms) => later.push(step);
-        runLessonMode();
-        for (let i = 0; i < 240; i++) update();
-        const before = plants.length;
-        later[0]();
-        for (let i = 0; i < 240; i++) update();
-        return [before, plants.length];""")
-    assert during < before, (before, during)
+    """Also when it starts in a famine, with nothing to crash."""
+    worlds = run_page("ecosystem.html", """
+        const worlds = [];
+        for (let world = 0; world < 20; world++) {
+            initWorld(); lessonActive = false; CONFIG.maxEntities.plants = 300; CONFIG.plantGrowthRate = 0.02;
+            for (let i = 0; i < world * 60; i++) update();
+            if (world % 4 === 0) plants.length = 5;
+            const later = []; setTimeout = (step, ms) => later.push(step);
+            runLessonMode();
+            for (let i = 0; i < 240; i++) update();
+            const before = plants.length;
+            later[0]();
+            for (let i = 0; i < 240; i++) update();
+            worlds.push([before, plants.length]);
+        }
+        return worlds;""")
+    assert all(after < before for before, after in worlds), worlds

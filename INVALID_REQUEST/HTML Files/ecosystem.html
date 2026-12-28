@@ -393,7 +393,7 @@
 
             <button class="lesson-btn" id="lesson-btn" onclick="runLessonMode()">Start Lesson Mode</button>
         </div><!-- end panel-reality -->
-    </div>
+    </aside>
 
     <script>
         // === CONFIGURATION ===
@@ -989,6 +989,10 @@
             CONFIG.plantGrowthRate = 0.1;
             document.getElementById('plant-rate').value = 0.1;
             document.getElementById('plant-rate-val').textContent = '0.1';
+            // Started in the middle of a famine? Sow first, or there is no plenty to take away
+            while (plants.length < 120) {
+                plants.push(new Plant(Math.random() * canvas.width, Math.random() * canvas.height));
+            }
             log('LESSON: Abundant energy (high plant growth) stabilizes everything.');
 
             // Step 2: After 4s, artificially cap plants
