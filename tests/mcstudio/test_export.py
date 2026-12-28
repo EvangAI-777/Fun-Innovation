@@ -801,6 +801,11 @@ class TestQuiltExport:
             assert "org.quiltmc.loader.api.ModContainer" in content
             assert "onInitialize(ModContainer mod)" in content
 
+    def test_quilt_loom_works_with_our_gradle(self):
+        """Up to 1.8.5 it says the build succeeded and leaves an empty jar behind."""
+        for version, needs in QuiltExporter.versions.items():
+            assert tuple(int(n) for n in needs["loom"].split(".")) >= (1, 11), version
+
     def test_build_gradle_uses_quilt_loom(self):
         p = _make_project()
         with tempfile.TemporaryDirectory() as td:

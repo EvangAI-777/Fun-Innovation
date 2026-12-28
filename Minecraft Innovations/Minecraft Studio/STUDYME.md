@@ -173,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1342 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1343 passing tests across 26 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -274,6 +274,10 @@ Mods can add their own potions now, so the check brews one in a real brewing sta
 Checking the Architectury export on Forge 1.20.4 took three tries. First the server wouldn't start, because half of a sound library was missing and Forge got the shared code twice. With both fixed it started up nicely, and it was the wrong server. It was a normal one, waiting for players, and none of our checks were running on it. Forge 1.20.4 picks its test server through a launch target of its own, and the project was asking for the regular one.
 
 The check script now asks for the test server by name. It also never counts "the server started" as a pass: a run only passes once the checks themselves say so.
+
+### The mod with nothing in it
+
+"BUILD SUCCESSFUL", said Quilt, and left a jar of 261 bytes. There was no mod in it. It had been that way on every Minecraft version, for every Quilt export so far, and all our server checks passed anyway, because a test server runs the compiled classes and never opens the jar that a player would download. A check that looks inside the finished jar caught it. The build tool that Quilt exports used (Quilt Loom 1.8.5) quietly makes empty jars with the Gradle version we use. Version 1.11.1 puts the mod back in.
 
 ### The day five Minecrafts were too many
 
