@@ -4,7 +4,8 @@
 
 	Generative Music Rooms client.
 	- Receives beat + state events from server
-	- Manages per-room Sound objects and SoundGroups with crossfade
+	- Manages per-room Sound objects and SoundGroups with crossfade,
+	  and gives every room the reverb and chorus of its shape
 	- Drives visual beat pulses (wall neon, floor tile ripples, light flashes)
 	- Detects local player activity and reports jumps to server
 	- Renders the mood/room HUD
@@ -52,6 +53,23 @@ local function setupSounds()
 		sg.Name = roomDef.name .. "_SG"
 		sg.Volume = 0  -- start silent; crossfade in
 		sg.Parent = SoundService
+
+		-- The effects sit on the group, so they color everything that plays in this room
+		local room = MusicConfig.acoustics(roomDef)
+		local chorus = Instance.new("ChorusSoundEffect")
+		chorus.Priority = 2  -- first the wobble, then the echo of it
+		chorus.Depth = room.chorusDepth
+		chorus.Rate = room.chorusRate
+		chorus.Mix = room.chorusMix
+		chorus.Parent = sg
+
+		local reverb = Instance.new("ReverbSoundEffect")
+		reverb.Priority = 1
+		reverb.DecayTime = room.decay
+		reverb.Diffusion = room.diffusion
+		reverb.Density = room.density
+		reverb.WetLevel = room.wet
+		reverb.Parent = sg
 
 		local assets = MusicConfig.SoundAssets[roomDef.mood]
 		for layerName, layerDef in MusicConfig.Layers do

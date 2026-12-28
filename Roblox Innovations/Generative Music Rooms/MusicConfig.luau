@@ -222,6 +222,45 @@ MusicConfig.NeonBrightness    = 2     -- Neon material glow multiplier (not a re
 MusicConfig.MaxParticleLifetime = 4   -- seconds
 
 ------------------------------------------------------------------------
+-- Room acoustics: every room sounds like its own shape
+------------------------------------------------------------------------
+-- How much a wall shape scatters sound (0 = a clean echo, 1 = a soft cloud),
+-- and how far it bends the chorus
+MusicConfig.WallAcoustics = {
+	sine     = {scatter = 0.9,  bend = 0.35},
+	triangle = {scatter = 0.6,  bend = 0.25},
+	sawtooth = {scatter = 0.4,  bend = 0.5},
+	square   = {scatter = 0.2,  bend = 0.15},
+	noise    = {scatter = 1.0,  bend = 0.7},
+	flat     = {scatter = 0.0,  bend = 0.05},
+}
+MusicConfig.OpenSkyDecay = 0.4   -- how much echo is left without a ceiling
+MusicConfig.ChorusMix    = 0.3
+
+function MusicConfig.acoustics(roomDef: table): table
+	local size, geometry = roomDef.size or MusicConfig.RoomSize, roomDef.geometry
+	local wall = MusicConfig.WallAcoustics[geometry.wallStyle] or MusicConfig.WallAcoustics.flat
+
+	-- Sound dies at the walls. The bigger a room is for its walls, the longer the echo (after Sabine's rule)
+	local volume = size.X * size.Y * size.Z
+	local walls = 2 * (size.X * size.Y + size.X * size.Z + size.Y * size.Z)
+	local decay = volume / walls * 0.4
+	if geometry.ceilingOpen then
+		decay *= MusicConfig.OpenSkyDecay
+	end
+
+	return {
+		decay       = math.clamp(decay, 0.1, 20),
+		diffusion   = wall.scatter,
+		density     = 0.3 + wall.scatter * 0.7,
+		wet         = if geometry.ceilingOpen then -14 else -6,  -- in dB: how loud the echo is
+		chorusDepth = wall.bend,
+		chorusRate  = math.clamp(geometry.wallPeriods * 0.15, 0, 20),  -- more waves in the wall, faster wobble
+		chorusMix   = MusicConfig.ChorusMix,
+	}
+end
+
+------------------------------------------------------------------------
 -- Interaction
 ------------------------------------------------------------------------
 MusicConfig.ScaleSelectEnabled   = true  -- let players override a room's scale

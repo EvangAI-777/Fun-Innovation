@@ -369,3 +369,12 @@ class TestFirstPitches:
         assert "readBody.RichText = true" in client and "readBody.Text = Config.markdown(noteData.body" in client
         # What somebody types is never a tag, and that comes before everything else
         assert config.index('"<", "&lt;"') < config.index("string.split(text")
+
+    def test_every_room_has_its_own_acoustics(self):
+        config, client = _read("Generative Music Rooms", "MusicConfig"), _read("Generative Music Rooms", "MusicClient")
+        acoustics = config.split("MusicConfig.WallAcoustics = {")[1].split("\n}")[0]
+        for style in re.findall(r'wallStyle = "(\w+)"', config):
+            assert re.search(rf"^\t{style}\s+= {{", acoustics, re.M), style
+        assert "MusicConfig.acoustics(roomDef)" in client
+        for effect in ("ReverbSoundEffect", "ChorusSoundEffect"):
+            assert f'Instance.new("{effect}")' in client

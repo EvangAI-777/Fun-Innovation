@@ -26,17 +26,17 @@ Plugin-dependent projects. Experiences that require external services or API key
 |---------|-----------|--------|---------|--------|
 | Flow Field Obby | `Flow Field Obby/` | `flowfield.html` | 1.0.3 | Built |
 | Verse Engine Skywriting | `Verse Engine Skywriting/` | `verse_engine.py` | 1.0.3 | Built |
-| Ecosystem Survival | `Ecosystem Survival/` | `ecosystem.html` | 1.0.3 | Built |
-| Generative Music Rooms | `Generative Music Rooms/` | `generative-music.html` | 1.0.3 | Built |
-| Living Story RPG | `Living Story RPG/` | `living_story.py` | 1.0.4 | Built |
+| Ecosystem Survival | `Ecosystem Survival/` | `ecosystem.html` | 1.1.0 | Built |
+| Generative Music Rooms | `Generative Music Rooms/` | `generative-music.html` | 1.1.0 | Built |
+| Living Story RPG | `Living Story RPG/` | `living_story.py` | 1.1.0 | Built |
 | Academic Planner Study Hub | `Academic Planner Study Hub/` | `academic-planner.html` | 1.0.4 | Built |
-| Notes Organizer Bulletin Board | `Notes Organizer Bulletin Board/` | `notes-organizer.html` | 1.0.4 | Built |
+| Notes Organizer Bulletin Board | `Notes Organizer Bulletin Board/` | `notes-organizer.html` | 1.1.0 | Built |
 
 ## Implementation Details
 
 ### Ecosystem Survival -- Built
 
-Third-person survival. Pick a species at spawn. Herbivores navigate biome terrain and eat plants while fleeing predators. Predators hunt with cooldowns and manage stamina. NPC plants grow, mature, and spread seeds. Players coexist with NPC flora and fauna in a Perlin-noise biome grid. Energy decays over time -- eat to survive, sprint to chase or flee, reproduce to grow your population. The leaderboard tracks ecosystem health, not kills.
+Third-person survival. Pick a species at spawn. Plants can't move: they compete for light by growing out of each other's shade, spread seeds, and come back as one of their own seedlings when they get eaten. Herbivores navigate biome terrain and eat plants while fleeing predators. Predators hunt with cooldowns and manage stamina. NPC plants grow, mature, and spread seeds. Players coexist with NPC flora and fauna in a Perlin-noise biome grid. Energy decays over time -- eat to survive, sprint to chase or flee, reproduce to grow your population. The leaderboard tracks ecosystem health, not kills.
 
 | File | Type | Studio Location |
 |------|------|-----------------|
@@ -64,7 +64,7 @@ See [`Flow Field Obby/SETUP.md`](./Flow%20Field%20Obby/SETUP.md) for full setup 
 
 ### Generative Music Rooms -- Built
 
-Six mood-themed rooms in a hexagonal ring. Each room's walls are shaped by a different waveform (sine, sawtooth, square, triangle, noise). Floor tiles pulse in ripple patterns synced to a global beat clock. Walk between rooms and the visuals cross-fade. The composition reacts to player count and activity -- more players means more layers, running adds percussion, jumping triggers melodic hits, standing still lets the ambient bed breathe. Fully functional as a visual installation; populate `MusicConfig.SoundAssets` with Creator Store audio IDs for the full audio-reactive experience.
+Six mood-themed rooms in a hexagonal ring. Each room's walls are shaped by a different waveform (sine, sawtooth, square, triangle, noise). Floor tiles pulse in ripple patterns synced to a global beat clock. Walk between rooms and the visuals cross-fade. Every room has the reverb and chorus of its own shape. The composition reacts to player count and activity -- more players means more layers, running adds percussion, jumping triggers melodic hits, standing still lets the ambient bed breathe. Fully functional as a visual installation; populate `MusicConfig.SoundAssets` with Creator Store audio IDs for the full audio-reactive experience.
 
 | File | Type | Studio Location |
 |------|------|-----------------|
@@ -78,7 +78,7 @@ See [`Generative Music Rooms/SETUP.md`](./Generative%20Music%20Rooms/SETUP.md) f
 
 ### Living Story RPG -- Built
 
-A persistent multiplayer town where NPCs remember individual players via DataStore. Seven NPCs with branching dialogue trees -- the Keeper, the Guide, the Wounded Stranger, the Merchant, the Scholar, the Guardian, and the Voice. Each conversation adjusts seven personality traits (curious, cautious, bold, kind, detached, honest, deceptive) and stores memories. The town's mood -- lighting, fog, sky colour, NPC greetings -- shifts based on the aggregate personality of all online players. The Voice in the tower reflects your accumulated choices back at you with personality-aware endings. Typewriter text effect in the dialogue GUI as a nod to the terminal-based original.
+A persistent multiplayer town where NPCs remember individual players via DataStore. Seven NPCs with branching dialogue trees -- the Keeper, the Guide, the Wounded Stranger, the Merchant, the Scholar, the Guardian, and the Voice. Each conversation adjusts seven personality traits (curious, cautious, bold, kind, detached, honest, deceptive) and stores memories. The town's mood shifts based on the aggregate personality of all online players, and the town with it: a bold crowd gets a palisade and watchtowers, a kind one a thriving market, and with it change the light, the music, and where people stand. The Voice in the tower reflects your accumulated choices back at you with personality-aware endings. Typewriter text effect in the dialogue GUI as a nod to the terminal-based original.
 
 | File | Type | Studio Location |
 |------|------|-----------------|
@@ -120,7 +120,7 @@ See [`Academic Planner Study Hub/SETUP.md`](./Academic%20Planner%20Study%20Hub/S
 
 ### Notes Organizer Bulletin Board -- Built
 
-Write a note, it becomes a framed object you can place on walls, tables, or floating in mid-air. Folders become rooms. Visit other players' rooms and read their public notes. Private notes are faded signs that only their writer can read. Persistent via DataStore.
+Write a note, it becomes a framed object you can place on walls, tables, or floating in mid-air. Markdown shows as styled text. Folders become rooms. Visit other players' rooms and read their public notes. Private notes are faded signs that only their writer can read. Persistent via DataStore.
 
 | File | Type | Studio Location |
 |------|------|-----------------|
@@ -174,6 +174,20 @@ Every class, property, method and enum that the checker could follow, 3,508 uses
 
 The three servers ran through all of this outside Roblox, in a small pretend version of it with a storage and a filter that can fail. They haven't been tried in Studio yet.
 
+### Code changes (1.1.0 -- what the first pitches promised)
+
+Every game started as a pitch in this file. Reading the old pitches again showed that four games had been built smaller. Now they're up to it:
+
+- **Ecosystem Survival** -- the pitch had three species to play, and only two were built. Now you can be a plant. Herbivores and predators bite players too, so you really can be the one getting eaten.
+- **Living Story RPG** -- the town was meant to change with the people in it, not only its light. Now walls, market stalls, people and music change too.
+- **Notes Organizer** -- notes show Markdown. Styling only counts at the edges of words, so nobody can use it to sneak a word past Roblox's filter.
+- **Music Rooms** -- every room has its own reverb and chorus, worked out from its size, ceiling and walls.
+
+Found on the way:
+
+- **The end of the world came after ten minutes** -- in Ecosystem Survival the predators ate everything and then starved, in 6 out of 6 tries. After that there were only plants, forever. Now predators breed slower, and when a species is about to die out, a few wander in from the edge.
+- **Two people lived inside walls** -- in Living Story, the Merchant stood inside the solid market stall and the Scholar inside the solid library. Nobody could have seen them. Both stand outside now.
+
 ### Claim verification results
 
 | Claim | Result | Notes |
@@ -181,7 +195,7 @@ The three servers ran through all of this outside Roblox, in a small pretend ver
 | No outbound HTTP requests | Verified | `HttpService` is used in Academic Planner and Notes Organizer for `JSONEncode`/`JSONDecode` only (DataStore serialization). No `GetAsync`, `PostAsync`, or network calls anywhere. |
 | No plugins | Verified | Zero plugin references across all 28 files |
 | No external APIs | Verified | All `require()` calls reference internal modules via `ReplicatedStorage` or `ServerStorage` |
-| No external assets | Verified | Only placeholder empty strings in `MusicConfig.SoundAssets` |
+| No external assets | Verified | Only placeholder empty strings in `MusicConfig.SoundAssets`. Living Story's music uses one short sound that comes with Roblox itself |
 | DataStore usage accurate | Verified | Flow Field Obby, Verse Engine, Ecosystem, and Music Rooms use no DataStore. Academic Planner, Notes Organizer, and Living Story RPG use DataStore as documented. |
 | Script types match SETUP.md | Verified | All 7 projects: 2 ModuleScript + 1 Script + 1 LocalScript, placed as documented |
 | No deprecated APIs | Verified (1.0.3) | `task.*` used throughout, no legacy `spawn`/`wait`/`delay`, no `FindPartOnRay`, no `Instance.new` with parent arg. `Velocity` replaced with `AssemblyLinearVelocity` in v1.0.2. All `tick()` calls replaced with `os.clock()` in v1.0.3. |
@@ -193,11 +207,11 @@ Roblox Studio needs Windows or a Mac and a Roblox account, so none of the seven 
 | Not checked yet | What was checked instead | How to check it |
 |---|---|---|
 | **Playing it** -- nobody has seen or played these games in Roblox | All 28 scripts compile. Every class, property, method and enum the checker could follow exists in Roblox's docs. It doesn't notice a script writing to something that is only for reading | Follow the game's SETUP.md, press Play, and keep the Output window open: red lines are errors |
-| **More players** -- no two real players have met | The three servers that save ran with pretend players, one and two at a time | In Studio's testing menu, pick **Server & Clients** with 2 players |
+| **More players** -- no two real players have met | The three servers that save ran with pretend players, one and two at a time, and Ecosystem Survival with four | In Studio's testing menu, pick **Server & Clients** with 2 players |
 | **Saving** -- no save has gone to Roblox's real storage | A pretend storage that can fail, for the three games that save | Publish the game (private is fine), turn on API access, play, leave, and come back |
 | **The text filter** -- it has never seen a real text | A pretend filter that can fail | Try it in a published game, because as far as we know Studio doesn't really filter. Join with two accounts and write to each other |
 | **Phones and controllers** -- nobody has tried | Nothing | Studio can pretend to be a phone. A real one is better |
-| **Sound** -- the music rooms come without sounds | The beat and the layers are in the code | Fill in `MusicConfig.SoundAssets`, and listen |
+| **Sound** -- the music rooms come without sounds, and nobody has heard Living Story's melody | The beat, the layers, the effects and the notes are in the code | Fill in `MusicConfig.SoundAssets`, and listen |
 
 Each SETUP.md has its own list to tick off, under "What Needs a Person". One evening with a friend covers most of it.
 
@@ -210,6 +224,7 @@ All projects now carry semantic version numbers in their SETUP.md files:
 - **1.0.2** -- Code verification: bug fixes, deprecated API replacement, missing feature implementation (4 projects patched)
 - **1.0.3** -- Full code audit: 3 critical fixes, 4 bug fixes, `tick()` removal, DataStore error logging, input validation, dead code cleanup
 - **1.0.4** -- Checked against Roblox's docs: text filtering, and saves that can't be lost to a failed read (3 projects patched)
+- **1.1.0** -- What the first pitches promised: playable plants, a town that changes, Markdown notes, room acoustics (4 projects)
 
 ## Adding a Project
 
