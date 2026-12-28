@@ -100,7 +100,7 @@ See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design 
 
 ## Roadmap
 
-Minecraft Studio is built in layers. Each layer is fully functional and testable on its own before the next begins.
+Minecraft Studio is built in layers. Each layer is fully functional and testable on its own before the next begins. The earlier versions of this plan are in [`HISTORY.md`](./Design/HISTORY.md).
 
 | Layer | Name | What It Delivers | Status |
 |-------|------|-----------------|--------|

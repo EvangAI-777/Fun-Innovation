@@ -28,6 +28,8 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Th
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
 
+What this said at v0.4.0, with the first priorities of every task, is in [`HISTORY.md`](./HISTORY.md).
+
 ## The Layers to 1.0
 
 ### Layer 1 (v0.3.0) -- Export Engine ✓ DONE
