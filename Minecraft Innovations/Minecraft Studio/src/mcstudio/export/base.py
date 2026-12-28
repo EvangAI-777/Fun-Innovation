@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
 
@@ -78,9 +79,12 @@ def _full_name(name: str, mod_id: str) -> str:
     return name if ":" in name else f"{mod_id}:{name}"
 
 
-def _tag_table(tag: str) -> str:
-    """The loot table that gives one random item with a tag."""
-    return f"any_of/{tag.replace(':', '/')}"
+def _tag_table(tag: str, taken: Collection[str]) -> str:
+    """The loot table that gives one random item with a tag. The mod's own tables keep their names."""
+    folder, name = "any_of", tag.replace(":", "/")
+    while f"{folder}/{name}" in taken:
+        folder += "_"
+    return f"{folder}/{name}"
 
 
 def leaves_folder(thing_id: str) -> bool:
@@ -208,12 +212,14 @@ class Exporter(ABC):
                 continue  # Only the mod knows this type
             path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
             self._write_json(path, self._recipe_to_json(recipe, project, version))
-        for table in self._loot_tables(project):
+        tables = self._loot_tables(project)
+        taken = {t.table_id for t in tables}
+        for table in tables:
             path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
-            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version))
+            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version, taken))
             for entry in (e for pool in table.pools for e in pool.entries if e.entry_type == LootEntryType.TAG):
                 tag = _full_name(entry.item_id, project.mod_id)
-                path = mod_dir / version.data_dir("loot_tables") / f"{_tag_table(tag)}.json"
+                path = mod_dir / version.data_dir("loot_tables") / f"{_tag_table(tag, taken)}.json"
                 self._write_json(path, {"type": "minecraft:generic", "pools": [
                     {"rolls": 1, "entries": [{"type": "minecraft:tag", "name": tag, "expand": True}]},
                 ]})
@@ -495,7 +501,7 @@ class Exporter(ABC):
         params = condition_params or {}
         return [self._condition_to_json(c, params.get(c.value), version) for c in conditions]
 
-    def _loot_table_to_json(self, loot_table: LootTable, mod_id: str, version: McVersion) -> dict:
+    def _loot_table_to_json(self, loot_table: LootTable, mod_id: str, version: McVersion, taken: Collection[str] = ()) -> dict:
         """Convert a loot table model to vanilla Minecraft loot table JSON."""
         pools = []
         for pool in loot_table.pools:
@@ -508,7 +514,7 @@ class Exporter(ABC):
                     case LootEntryType.TAG:
                         # Minecraft gives every item in a tag the full weight, and skips the entry's functions.
                         # A table of its own for the tag makes both work.
-                        e = {"type": "minecraft:loot_table", table_key: f"{mod_id}:{_tag_table(name)}"}
+                        e = {"type": "minecraft:loot_table", table_key: f"{mod_id}:{_tag_table(name, taken)}"}
                     case LootEntryType.TABLE:
                         e = {"type": "minecraft:loot_table", table_key: name}
                     case LootEntryType.EMPTY:

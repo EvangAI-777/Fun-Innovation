@@ -238,6 +238,17 @@ class TestEditor:
         editor.session.undo()
         assert editor.pool("hall").entries == [PoolEntry("hall")]
 
+    def test_a_piece_by_its_full_name(self, editor):
+        """``gems:hall`` in a pool is the mod's own hall."""
+        full = f"{editor.session.project.mod_id}:hall"
+        editor.create_pool("both", full, "tower", "other_mod:hall")
+        editor.set_entry("both", "hall", weight=3)
+        assert [(e.piece, e.weight) for e in editor.pool("both").entries] == [(full, 3), ("tower", 1), ("other_mod:hall", 1)]
+        editor.remove_piece("hall")
+        assert [e.piece for e in editor.pool("both").entries] == ["tower", "other_mod:hall"]
+        editor.remove_entry("both", f"{editor.session.project.mod_id}:tower")
+        assert [e.piece for e in editor.pool("both").entries] == ["other_mod:hall"]
+
     def test_painting_is_one_step(self, editor):
         for x in range(3):
             editor.set_block("tower", x, 0, 0, "dirt", drag="stroke")

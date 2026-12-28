@@ -22,20 +22,20 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (2476 tests across 6 suites)
-.github/workflows/        — CI (ci.yml) and GitHub Pages deployment (pages.yml)
+tests/                    — All test suites (2479 tests across 6 suites)
+.github/workflows/        — CI (ci.yml), the Windows app (mcstudio-exe.yml) and GitHub Pages (pages.yml)
 ```
 
 ## Build & Test Commands
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2476 tests)
+make test             # Run all 6 test suites (2479 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # Roblox static analysis (102 tests)
 make test-originals   # Original project tests (48 tests)
 make test-automuse    # AutoMuse tests (426 tests)
-make test-mcstudio    # Minecraft Studio tests (1406 tests)
+make test-mcstudio    # Minecraft Studio tests (1409 tests)
 make test-omniversal  # Omniversal suite (405 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
@@ -46,6 +46,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **WE DON'T DOWNGRADE FROM DOCS** — When the docs promise something the code doesn't do yet, fix the code so it does. Don't water the docs down to match the code. We upgrade everything so it goes up to that.
 - **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
 - **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
+- **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
 - **Documentation naming** — Each theme has a `*ME.md` file (e.g., `FUNME.md`, `HEARME.md`, `MUSEME.md`). Each Roblox project has a `SETUP.md`.
 - **Roblox project pattern** — Every Roblox project uses a 4-script modular architecture (Server, Client, Config, Shared) documented in its `SETUP.md`.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).

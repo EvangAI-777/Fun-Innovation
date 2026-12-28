@@ -134,6 +134,15 @@ class TestAverages:
         assert editor.average_drops() == {"ruby": 1.5, "opal": 1.5}
         assert editor.average_drops(luck=1) == {"ruby": 3, "opal": 3}
 
+    def test_tiny_chances(self, editor):
+        for chance in (0.002, 0.0001, 0.0000003):
+            assert editor.set_chance(0, 0, chance) == pytest.approx(chance, rel=0.01)
+        assert sum(e.weight for e in editor.pool(0).entries) < 2**31
+        before = [e.weight for e in editor.pool(0).entries]
+        with pytest.raises(ValueError, match="1 in 10,000,000"):
+            editor.set_chance(0, 0, 1e-9)
+        assert [e.weight for e in editor.pool(0).entries] == before
+
     def test_random_chance(self, editor):
         editor.set_condition("random_chance", pool=0, chance=0.5)
         assert editor.average_drops() == {"ruby": 0.375, "opal": 0.125}
@@ -214,6 +223,18 @@ class TestNewLoot:
         assert entry["functions"][0]["count"] == {"type": "minecraft:uniform", "min": 3, "max": 3}
         helper = json.loads((folder / "any_of/minecraft/planks.json").read_text())
         assert helper["pools"][0]["entries"] == [{"type": "minecraft:tag", "name": "minecraft:planks", "expand": True}]
+
+    def test_a_table_with_the_name_of_a_tags_table(self, session, editor, tmp_path):
+        """The mod's own table keeps its file."""
+        editor.add_entry(0, "#minecraft:planks", kind="tag")
+        own = LootTableEditor.create(session, "any_of/minecraft/planks")
+        own.add_entry(own.add_pool(), "minecraft:diamond")
+        folder = next(export_project(session.project, "datapack", tmp_path).rglob("loot_table"))
+        own = json.loads((folder / "any_of/minecraft/planks.json").read_text())
+        assert own["pools"][0]["entries"] == [{"type": "minecraft:item", "name": "minecraft:diamond"}]
+        entry = json.loads((folder / "chests/ruins.json").read_text())["pools"][0]["entries"][2]
+        assert entry["value"] == "gems:any_of_/minecraft/planks"
+        assert (folder / "any_of_/minecraft/planks.json").exists()
 
     def test_nbt(self):
         entry = LootEntry("a", functions=[LootFunction.SET_NBT], function_params={"set_nbt": {"nbt": "{A:1}"}})

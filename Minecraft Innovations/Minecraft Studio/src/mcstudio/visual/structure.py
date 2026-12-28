@@ -102,7 +102,7 @@ class StructureEditor:
         with self.session.change(f"Remove piece {piece_id}") as project:
             project.structure_pieces.remove(piece)
             for pool in project.structure_pools:
-                pool.entries = [e for e in pool.entries if e.piece != piece_id]
+                pool.entries = [e for e in pool.entries if self._own(e.piece) != piece.piece_id]
 
     def import_piece(self, piece_id: str, data: bytes) -> StructurePiece:
         """Bring in a file that one of Minecraft's structure blocks saved."""
@@ -225,10 +225,14 @@ class StructureEditor:
             piece.jigsaws.append(Jigsaw(*here, pool=pool, target=name))
             other.jigsaws.append(Jigsaw(*there, name=name))
             into = project.get_structure_pool(pool) or project.add_structure_pool(StructurePool(pool))
-            if not any(e.piece == other_id for e in into.entries):
+            if not any(self._own(e.piece) == self._own(other_id) for e in into.entries):
                 into.entries.append(PoolEntry(other_id))
 
     # --- Pools and processors ---
+
+    def _own(self, name: str) -> str:
+        """``tower`` and ``my_mod:tower`` are the same piece."""
+        return name.removeprefix(f"{self.session.project.mod_id}:")
 
     def create_pool(self, pool_id: str, *pieces: str, fallback: str = "minecraft:empty") -> StructurePool:
         with self.session.change(f"Add pool {pool_id}") as project:
@@ -242,7 +246,7 @@ class StructureEditor:
         if extra := set(values) - known:
             raise ValueError(f"A pool entry has no {sorted(extra)[0]!r}. It has: {', '.join(sorted(known))}")
         with self.session.change(f"Change {pool_id}", drag and f"pool {pool_id} {piece} {drag}"):
-            entry = next((e for e in pool.entries if e.piece == piece), None)
+            entry = next((e for e in pool.entries if self._own(e.piece) == self._own(piece)), None)
             if entry is None:
                 pool.entries.append(entry := PoolEntry(piece))
             for name, value in values.items():
@@ -250,10 +254,10 @@ class StructureEditor:
 
     def remove_entry(self, pool_id: str, piece: str) -> None:
         pool = self.pool(pool_id)
-        if not any(e.piece == piece for e in pool.entries):
+        if not any(self._own(e.piece) == self._own(piece) for e in pool.entries):
             raise ValueError(f"The pool {pool_id!r} has no piece {piece!r}")
         with self.session.change(f"Remove {piece or 'nothing'} from {pool_id}"):
-            pool.entries = [e for e in pool.entries if e.piece != piece]
+            pool.entries = [e for e in pool.entries if self._own(e.piece) != self._own(piece)]
 
     def chances(self, pool_id: str) -> dict[str, float]:
         """How likely each piece is to be tried first, from 0 to 1."""

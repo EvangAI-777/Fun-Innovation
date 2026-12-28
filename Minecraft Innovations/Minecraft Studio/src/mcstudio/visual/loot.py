@@ -16,7 +16,7 @@ sliders take a ``drag`` name: calls that follow each other with the same one are
 from __future__ import annotations
 
 from copy import deepcopy
-from math import gcd
+from math import ceil, gcd
 
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.validate import Problem
@@ -24,6 +24,8 @@ from mcstudio.validate import Problem
 from .session import EditSession
 
 _MOST_WEIGHT = 1000  # weights are whole numbers, and small ones are easier to read
+_BIGGEST_TOTAL = 2**31 - 1 - 1000  # Minecraft adds them up in an int; the rest is for rounding
+_SMALLEST_CHANCE = 1e-7
 
 
 class LootTableEditor:
@@ -161,6 +163,8 @@ class LootTableEditor:
             raise ValueError("The only entry of a pool is always picked. Add an empty entry to make it less likely")
         if not 0 < chance < 1:
             raise ValueError(f"The chance must be between 0 and 1, got {chance}")
+        if chance < _SMALLEST_CHANCE:
+            raise ValueError(f"The chance can't be below 1 in {round(1 / _SMALLEST_CHANCE):,}, got {chance}")
         others = [max(e.weight, 0) for i, e in enumerate(entries) if i != entry]
         if not sum(others):
             others = [1] * len(others)
@@ -278,6 +282,9 @@ def _whole_weights(shares: list[float]) -> list[int]:
         weights = [max(round(s * total), 1) if s else 0 for s in shares]
         if all(abs(w / sum(weights) - s) <= 0.005 * s for w, s in zip(weights, shares)):
             break
+    else:  # a chance this small needs bigger numbers
+        total = min(ceil(200 / min(s for s in shares if s)), _BIGGEST_TOTAL)
+        weights = [max(round(s * total), 1) if s else 0 for s in shares]
     divisor = gcd(*weights)
     return [w // divisor for w in weights]
 

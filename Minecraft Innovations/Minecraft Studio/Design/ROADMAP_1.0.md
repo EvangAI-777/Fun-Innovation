@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.5.1)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1406 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1409 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -81,6 +81,18 @@ Before the Java/Kotlin transition, the Python export engine ships as `mcstudio.e
 | GitHub Actions workflow: build + upload release artifact | Small | ✓ Done |
 | GitHub Release automation on tag push | Small | ✓ Done, waiting for the first `mcstudio-v*` tag |
 | Smoke tests for the built binary | Small | ✓ Done: the terminal, the whole window, and a double-click |
+
+What the first window already covers of Layer 4, and what is left:
+
+| Layer 4 wants | The first window has |
+|---|---|
+| Explorer panel | Everything in the mod, sorted by kind |
+| Properties panel | Simple values can be changed. Lists and IDs can't yet |
+| New, open, save | Done |
+| Adding things | Blocks and items. Recipes, mobs and the rest are missing |
+| Dockable panels | Panels can be resized, not moved |
+| Light and dark theme | Dark only |
+| Keyboard shortcuts | Five fixed ones: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z and Ctrl+Y |
 
 ### Language Transition Point
 
@@ -197,7 +209,7 @@ Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
-- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1406 tests.
+- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1409 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases once a version is tagged. The first window is in v0.5.1.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.

@@ -300,20 +300,21 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
 | Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
 | Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
-| CLI | 7 commands: new, add-block, add-item, validate, export, info, loaders | Done |
-| Explorer Panel | -- | Not started (Layer 4) |
+| CLI | 8 commands: new, add-block, add-item, validate, export, info, loaders, window | Done |
+| First window | `mcstudio.app` -- one simple version of the explorer, the pictures and the properties, shipped as `mcstudio.exe` | Done |
+| Explorer Panel | A first version in `mcstudio.app.explorer`; the full one comes with the IDE shell | Started (Layer 4) |
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
 | Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
 | Visual Editors -- Panels, Java data generation classes, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
-| IDE Shell | -- | Not started (Layer 4) |
+| IDE Shell | JavaFX and Compose Desktop get compared first | Next (Layer 4) |
 
 Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1406 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+1409 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 
