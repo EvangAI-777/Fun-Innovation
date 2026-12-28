@@ -2,6 +2,7 @@ package mcstudio.desktop.compose
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.delay
+import mcstudio.export.TARGETS
 import mcstudio.desktop.*
 import java.awt.Cursor
 import java.awt.FileDialog
@@ -42,6 +44,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import javax.swing.JFileChooser
 import kotlin.math.pow
 import kotlin.system.exitProcess
 
@@ -75,6 +78,9 @@ fun main(args: Array<String>) = application {
     }
 }
 
+/** A question in front of the window. */
+enum class Ask { ADD, EXPORT }
+
 /** What the window shows. Changing any of it redraws whatever uses it. */
 class Studio {
     private var mod = OpenMod.example()
@@ -86,7 +92,9 @@ class Studio {
     var turns by mutableStateOf(0)
     var zoom by mutableStateOf(1f)
     var move by mutableStateOf(Offset.Zero)
+    var ask by mutableStateOf<Ask?>(null)
     val opened = mutableStateMapOf<String, Boolean>()
+    private var inside by mutableStateOf(setOf<Way>())  // the lists and maps that are open in the properties
     val output = mutableStateListOf(
         "This is the test mod that checks the Studio itself. Drag a panel by its title to move it. Drag the picture, or zoom with the wheel.")
 
@@ -96,12 +104,13 @@ class Studio {
     val modified get() = look { modified }
     val undoLabel get() = look { undoLabel }
     val redoLabel get() = look { redoLabel }
-    val properties get() = look { properties(pick) }
+    val properties get() = look { properties(pick, inside) }
     val picture by derivedStateOf { look { pictureOf(this, pick, turns) } }
 
     fun things(group: String) = look { things(group) }
 
     fun pick(to: Pick) {
+        if (pick != to) inside = emptySet()
         pick = to
         fit()
     }
@@ -111,7 +120,60 @@ class Studio {
         move = Offset.Zero
     }
 
-    fun set(property: String, text: String) = attempt { mod.set(pick, property, text) }
+    fun set(property: String, text: String) = set(listOf(property), text)
+
+    fun set(way: Way, text: String) = attempt { mod.set(pick, way, text) }
+
+    fun isOpen(way: Way) = way in inside
+
+    fun unfold(way: Way) {
+        inside = if (way in inside) inside - setOf(way) else inside + setOf(way)
+    }
+
+    /** One more in a list or a map, and where it is. */
+    fun add(way: Way, name: String? = null): Way? {
+        var new: Way? = null
+        attempt {
+            new = mod.add(pick, way, name)
+            inside = inside + setOf(way, new!!)
+        }
+        return new
+    }
+
+    /** Take a value out. What was open after it in the same list has moved, so that closes. */
+    fun remove(way: Way) = attempt {
+        mod.remove(pick, way)
+        val from = if (way.last() is Int) way.dropLast(1) else way
+        inside = inside.filter { it.size <= from.size && it != way || it.take(from.size) != from }.toSet()
+    }
+
+    fun addThing(group: String, id: String, template: String) = attempt {
+        val new = mod.add(group, id, template)
+        ask = null
+        opened[group] = true
+        search = ""
+        pick(new)
+        say("Added ${mod.undoLabel?.substringAfter(' ')}. Everything about it is in the properties.")
+    }
+
+    fun removeThing() = attempt {
+        val name = OpenMod.nameOf(mod.thing(pick))
+        mod.remove(pick)
+        pick(Pick())
+        say("Took out $name. Undo brings it back.")
+    }
+
+    fun export(target: String, to: Path?) = attempt {
+        ask = null
+        val folder = to ?: chooseFolder("Where should the $target project go?") ?: return
+        say("Exported for $target: ${mod.export(target, folder)}")
+    }
+
+    private fun chooseFolder(title: String): Path? = JFileChooser().run {
+        dialogTitle = title
+        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+        if (showDialog(null, "Export here") == JFileChooser.APPROVE_OPTION) selectedFile.toPath() else null
+    }
 
     fun undo() = step(mod.undo(), "Undid")
 
@@ -119,6 +181,8 @@ class Studio {
 
     private fun step(label: String?, what: String) {
         changes++
+        val group = pick.group
+        if (group != null && pick.index >= mod.things(group).size) pick(Pick())
         if (label != null) say("$what: $label")
     }
 
@@ -216,6 +280,11 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
                 }
                 Box(place.background(color(theme.accent).copy(alpha = 0.3f)))
             }
+            when (studio.ask) {
+                Ask.ADD -> Dialog(studio, "Add something new") { AddThing(studio) }
+                Ask.EXPORT -> Dialog(studio, "Make a project out of the mod") { ExportTo(studio) }
+                null -> Unit
+            }
         }
     }
 }
@@ -230,7 +299,68 @@ private fun Tools(studio: Studio) = Row(
     Press("Undo", studio.undoLabel != null) { studio.undo() }
     Press("Redo", studio.redoLabel != null) { studio.redo() }
     Spacer(Modifier.width(10.dp))
+    Press("Add") { studio.ask = Ask.ADD }
+    Press("Take out", studio.pick.group != null) { studio.removeThing() }
+    Press("Export") { studio.ask = Ask.EXPORT }
+    Spacer(Modifier.width(10.dp))
     Press("Light / dark") { studio.theme = studio.theme.other }
+}
+
+/** A question in the middle of the window. A click beside it closes it. */
+@Composable
+private fun Dialog(studio: Studio, title: String, inside: @Composable () -> Unit) = Box(
+    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { studio.ask = null } }, Alignment.Center,
+) {
+    Column(Modifier.width(440.dp).background(color(studio.theme.panel)).border(1.dp, color(studio.theme.line)).pointerInput(Unit) { detectTapGestures { } }
+        .padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Write(title, bold = true)
+        inside()
+    }
+}
+
+@Composable
+private fun AddThing(studio: Studio) {
+    var group by remember { mutableStateOf(studio.pick.group.takeIf { it in KINDS } ?: "blocks") }
+    val kind = KINDS.getValue(group)
+    var template by remember(group) { mutableStateOf(kind.templates[0]) }
+    var id by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    var problem by remember { mutableStateOf("") }
+    fun add() {
+        studio.addThing(group, id, template)
+        if (studio.ask != null) problem = studio.output.last()
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for ((name, one) in KINDS) Press(one.name, picked = name == group) { group = name } }
+    Write("What should it be like?", color = studio.theme.soft)
+    val list = remember(group) { LazyListState() }
+    Box(Modifier.fillMaxWidth().height(220.dp).background(color(studio.theme.field))) {
+        Scrolled(list) {
+            LazyColumn(Modifier.fillMaxSize(), list) {
+                items(kind.templates) { TreeRow(it.replace('_', ' '), 0, it == template) { template = it } }
+            }
+        }
+    }
+    Write("Its ID, with small letters and _ instead of spaces", color = studio.theme.soft)
+    Field(id, { id = it }, Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
+        when {
+            it.type != KeyEventType.KeyDown -> false
+            it.key == Key.Enter -> true.also { add() }
+            it.key == Key.Escape -> true.also { studio.ask = null }
+            else -> false
+        }
+    }, "ruby_${kind.name}")
+    if (problem.isNotEmpty()) Write(problem, lines = 3)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Press("Add it", id.isNotBlank()) { add() }
+        Press("Never mind") { studio.ask = null }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+@Composable
+private fun ExportTo(studio: Studio) {
+    for (target in TARGETS.keys) Press(target) { studio.export(target, null) }
+    Press("Never mind") { studio.ask = null }
 }
 
 @Composable
@@ -276,19 +406,41 @@ private fun TreeRow(text: String, depth: Int, picked: Boolean, click: () -> Unit
 @Composable
 private fun Properties(studio: Studio) {
     val theme = LocalTheme.current
-    var changing by remember(studio.pick) { mutableStateOf<String?>(null) }
+    var changing by remember(studio.pick) { mutableStateOf<Way?>(null) }
+    var naming by remember(studio.pick) { mutableStateOf<Way?>(null) }  // the map that gets something new, which needs a name first
     val list = rememberLazyListState()
+    fun add(way: Way, name: String?) {
+        naming = null
+        val new = studio.add(way, name) ?: return
+        changing = new.takeIf { to -> studio.properties.any { it.way == to && it.editable } }
+    }
     Scrolled(list) {
         LazyColumn(Modifier.fillMaxSize(), list) {
-            items(studio.properties, { it.name }) { property ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 27.dp).border(0.5.dp, color(theme.line)).combinedClickable(onDoubleClick = {
-                    if (property.editable) changing = property.name else studio.say("${property.name} can't be changed here yet.")
-                }, onClick = {}), verticalAlignment = Alignment.CenterVertically) {
-                    Write(property.name, Modifier.width(130.dp).padding(8.dp, 4.dp), if (property.editable) theme.text else theme.soft)
-                    if (changing == property.name) Editor(property.text) { text ->
-                        changing = null
-                        if (text != null) studio.set(property.name, text)
-                    } else Write(property.text, Modifier.padding(8.dp, 4.dp), if (property.editable) theme.text else theme.soft)
+            items(studio.properties, { it.way.joinToString("\n") }) { property ->
+                val way = property.way
+                val text = if (property.editable || property.holds) theme.text else theme.soft
+                Column {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 27.dp).border(0.5.dp, color(theme.line)).combinedClickable(onDoubleClick = {
+                        if (property.editable) changing = way else if (!property.holds) studio.say("${property.name} can't be changed.")
+                    }, onClick = { if (property.holds) studio.unfold(way) }), verticalAlignment = Alignment.CenterVertically) {
+                        val sign = if (!property.holds) "" else if (studio.isOpen(way)) "▾ " else "▸ "
+                        Write(sign + property.name, Modifier.width(130.dp).padding(start = (8 + (way.size - 1) * 12).dp, top = 4.dp, bottom = 4.dp), text)
+                        Box(Modifier.weight(1f)) {
+                            if (changing == way) Editor(property.text) { typed ->
+                                changing = null
+                                if (typed != null) studio.set(way, typed)
+                            } else Write(property.text, Modifier.padding(8.dp, 4.dp), text)
+                        }
+                        if (property.grows) Sign("+") { if (property.asks) naming = way else add(way, null) }
+                        if (property.goes) Sign("×") { studio.remove(way) }
+                        Spacer(Modifier.width(10.dp))  // for the scroll bar
+                    }
+                    if (naming == way) Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (property.names.isEmpty()) {
+                            Write("Its name:", Modifier.padding(8.dp, 4.dp), theme.soft)
+                            Editor("") { name -> if (name == null) naming = null else add(way, name) }
+                        } else for (name in property.names) Sign(name) { add(way, name) }
+                    }
                 }
             }
         }
@@ -392,8 +544,14 @@ private fun Write(text: String, modifier: Modifier = Modifier, color: Int = Loca
     BasicText(text, modifier, TextStyle(color(color), 13.sp, if (bold) FontWeight.Bold else null), overflow = TextOverflow.Ellipsis, maxLines = lines)
 
 @Composable
-private fun Press(text: String, enabled: Boolean = true, click: () -> Unit) = Write(
-    text, Modifier.alpha(if (enabled) 1f else 0.4f).background(color(LocalTheme.current.line)).clickable(enabled, onClick = click).padding(12.dp, 5.dp))
+private fun Press(text: String, enabled: Boolean = true, picked: Boolean = false, click: () -> Unit) = Write(
+    text, Modifier.alpha(if (enabled) 1f else 0.4f).background(color(LocalTheme.current.run { if (picked) accent else line }))
+        .clickable(enabled, onClick = click).padding(12.dp, 5.dp), if (picked) 0xFFFFFF else LocalTheme.current.text)
+
+/** A small button at the end of a row. */
+@Composable
+private fun Sign(text: String, click: () -> Unit) =
+    Write(text, Modifier.clickable(onClick = click).padding(7.dp, 4.dp), LocalTheme.current.soft, bold = true)
 
 @Composable
 private fun Field(text: String, change: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "") {
@@ -443,6 +601,33 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
     studio.search = ""
     File(folder, "mod.json").toPath().let { studio.save(it); studio.open(it) }
     check(!studio.modified) { "save and open" }
+    for ((group, kind) in KINDS) {
+        studio.ask = Ask.ADD
+        delay(100)
+        studio.addThing(group, "Not good", kind.templates[0])
+        check(studio.ask == Ask.ADD && !studio.modified) { "a wrong ID was taken" }
+        if (group == "blocks") snap("add")
+        studio.addThing(group, "checked", kind.templates.last())
+        check(studio.ask == null && studio.modified && studio.pick.group == group) { "adding to $group" }
+        for (row in studio.properties) if (row.holds) studio.unfold(row.way)
+        delay(200)
+        if (group == "entities") snap("lists")
+        studio.properties.filter { it.grows && !it.asks }.forEach { check(studio.add(it.way) != null) { "adding to ${it.way}" } }
+        delay(100)
+        while (studio.modified) studio.undo()
+    }
+    studio.addThing("items", "checked_gem", "bread")
+    studio.ask = Ask.EXPORT
+    delay(200)
+    snap("export")
+    for (target in TARGETS.keys) File(folder, target).let {
+        it.mkdirs()
+        studio.export(target, it.toPath())
+        check(it.walk().any { file -> file.name == if (target == "datapack") "pack.mcmeta" else "checked_gem.png" }) { "exporting for $target" }
+    }
+    studio.removeThing()
+    check(studio.things("items").none { OpenMod.nameOf(it) == "checked_gem" }) { "taking out" }
+    while (studio.modified) studio.undo()
     for (group in GROUPS.values) for (i in studio.things(group).indices) {
         studio.pick(Pick(group, i))
         delay(20)

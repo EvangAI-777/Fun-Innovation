@@ -111,6 +111,8 @@ class JavaWriter:
         return self.line(f"{modifiers} {type_name} {name};")
 
     def comment(self, text: str) -> JavaWriter:
+        """All in one line. Java reads a backslash with a u as a character, in a comment too."""
+        text = text.replace("\n", " ").replace("\r", " ").replace("\\u", "\\ u")
         return self.line(f"// {text}")
 
     def build(self) -> str:
@@ -134,7 +136,7 @@ class JavaWriter:
 
 def to_java_string(value: str) -> str:
     """Wrap a Python string as a Java string literal."""
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
     return f'"{escaped}"'
 
 

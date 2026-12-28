@@ -26,6 +26,13 @@ Both windows could do exactly the same things:
 - Switch between light and dark.
 - Open and save a mod.
 
+New in the Compose one since then:
+
+- Press Add, pick a block, an item, a mob or a recipe, and say what it should be like. It works as it is, and everything about it can be changed.
+- Click a list in the properties to open it. The + puts one more in, and the × takes one out.
+- Take out removes the whole thing you picked. Undo brings it back.
+- Press Export, pick a loader, and get a whole project. The window doesn't look for mistakes yet, so run `mcstudio validate` or press Check in `mcstudio.exe` first.
+
 What counted was how it feels: does it scroll nicely, does the text look good, is it nice to drag things around?
 
 ## What we measured
@@ -47,13 +54,24 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 
 ## How it's built
 
-- `shared/` has everything that isn't a window: reading and saving a mod, undo, the panels, and drawing blocks. Both windows used it.
+- `shared/` has everything that isn't a window: the mod itself, undo, the panels, and drawing blocks. Both windows used it.
+- `shared/src/main/kotlin/model/` is what a mod is made of: blocks, items, mobs, recipes and everything else. It checks every value like the Python side, and saves the same file, letter for letter.
+- `shared/src/main/kotlin/codegen/` writes the Java and the data files, and `export/` makes whole projects of them: Fabric, Quilt, Forge, NeoForge, Architectury, data packs and resource packs.
 - `compose/` is the window.
-- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in next.
+- The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`.
+- `tools/save_mods.py` asks Python what becomes of 3,292 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 9,372. The two differ in one thing: Python lets a `null` pass in many places where it means nothing, and Kotlin says which one it is.
+- `tools/save_exports.py` has Python export those mods, each for another loader and Minecraft version, and the example mod for all of them. A test has Kotlin make the same files: every line, every pixel and every structure. If something is different, `--files` saves the files too, and then the test says which line it is.
+
+Layer 4 goes in four steps:
+
+- [x] The mod data moves to Kotlin
+- [x] The exporters move to Kotlin, all 7 of them. Each makes the same files as the Python one
+- [x] Adding things in the window: blocks, items, mobs and recipes, and editing lists
+- [ ] Your own keyboard shortcuts, and the v0.6.0 release
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
-*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included. So does this `desktop/` folder alone. Only `tools/save_pictures.py` asks for the Studio itself (`pip install` its folder).*
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included. So does this `desktop/` folder alone. Only the scripts in `tools/` ask for the Studio itself (`pip install` its folder).*
 
 ---
 

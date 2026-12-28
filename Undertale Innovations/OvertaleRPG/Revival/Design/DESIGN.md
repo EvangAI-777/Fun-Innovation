@@ -75,12 +75,12 @@ Status: **Draft — pending archive excavation**
 
 From [the game's page](https://gamejolt.com/games/overtale/108207), written by the team:
 
-- **Scope:** a full RPG with routes, open areas and voices. A tech demo of walking around is what got finished.
-- **Combat:** a bullet board for a party of four, with FIGHT, ACT and SPARE.
-- **Party:** Asriel, Lucas Howard, Tony Roman and Sierra.
-- **Tone:** a new story that keeps the comedy of Undertale.
-- **Engine:** Unity 5 and C#, in cel-shaded 3D. The code was never released.
-- **Art and music as they are:** only with a yes from each artist.
+- **What was the intended scope of the original project? Full RPG? Demo? Episode 1?** A full RPG with routes, open areas and voices. A tech demo of walking around is what got finished.
+- **What combat system was designed? Turn-based? Bullet-hell hybrid? Something original?** A bullet board for a party of four, with FIGHT, ACT and SPARE.
+- **How many playable characters?** Four: Asriel, Lucas Howard, Tony Roman and Sierra.
+- **What's the tone? Comedy? Drama? Meta-commentary? All three?** A new story that keeps the comedy of Undertale.
+- **What engine was it built in?** Unity 5 and C#, in cel-shaded 3D. The code was never released.
+- **How much of the original art/music is usable as-is?** Only what comes with a yes from each artist.
 
 ### Questions to Answer After Archive Review
 
@@ -98,7 +98,7 @@ Scope to be defined after Phase 1 (Excavation) and Phase 2 (Assessment) are comp
 
 Status: **Pending — no decision yet**
 
-The original was built in Unity 5, but its code was never released, so there is nothing to port. That leaves the choice open. What matters now is whether the revival wants to be 3D like the original, or 2D like Undertale.
+Engine choice depends on what the archive reveals (what engine was the original built in, what assets exist, what format they're in). The first part has its answer: the original was built in Unity 5, but its code was never released, so there is nothing to port. That leaves the choice open. What matters now is whether the revival wants to be 3D like the original, or 2D like Undertale.
 
 ### Candidates
 
@@ -122,7 +122,7 @@ The original was built in Unity 5, but its code was never released, so there is 
 
 Godot 4 is the default choice unless the archive reveals strong reasons to use something else. It's free, handles 2D pixel art natively, has built-in dialogue/localization support, and exports to every platform.
 
-The original wasn't an RPG Maker project, so the reason that spoke for RPG Maker MZ is gone. Godot 4 can also do cel-shaded 3D, in case the revival wants the original's look.
+The first plan had one exception: if the original builds are RPG Maker projects with salvageable event data, RPG Maker MZ becomes the pragmatic choice — porting events is easier than rebuilding them. They turned out to be Unity, so that exception doesn't apply. Godot 4 can also do cel-shaded 3D, in case the revival wants the original's look.
 
 To be finalized after the Playable Builds folder has been examined.
 

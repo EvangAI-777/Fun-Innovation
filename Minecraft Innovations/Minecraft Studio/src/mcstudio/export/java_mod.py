@@ -40,7 +40,7 @@ GRADLE_VERSION = "8.14.3"
 
 def groovy_string(text: str) -> str:
     """Single-quoted Groovy literal, which leaves ``$`` alone."""
-    escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+    escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
     return f"'{escaped}'"
 
 

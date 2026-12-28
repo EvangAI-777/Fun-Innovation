@@ -11,6 +11,7 @@ from pathlib import Path
 from mcstudio.model.look import SIDES
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
+from mcstudio.model.texture import LARGEST
 from mcstudio.png import write_png
 
 # Material -> (R, G, B) mapping for placeholder block textures
@@ -78,7 +79,7 @@ def placeholders(project: ModProject) -> dict[str, tuple[int, int, bytes]]:
         add(f"particle/{particle.particle_id}", (255, 255, 255), 8, 8)  # white, so that it shows in the particle's own colors
     for screen in project.screens:
         for image in screen.of_type(WidgetType.IMAGE):
-            add(f"gui/{image.texture}", _ITEM_COLOR, max(image.width, 1), max(image.height, 1))
+            add(f"gui/{image.texture}", _ITEM_COLOR, min(max(image.width, 1), LARGEST), min(max(image.height, 1), LARGEST))  # stretched if it shows bigger
     return found
 
 

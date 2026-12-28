@@ -1,5 +1,7 @@
 """Tests for Java code generation utilities."""
 
+import pytest
+
 from mcstudio.codegen.java import JavaWriter, to_java_string, to_pascal_case, to_camel_case
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer
 from mcstudio.codegen.events import generate_event_handler_class
@@ -110,6 +112,8 @@ class TestHelpers:
         assert to_java_string("hello") == '"hello"'
         assert to_java_string('say "hi"') == '"say \\"hi\\""'
         assert to_java_string("line\nbreak") == '"line\\nbreak"'
+        assert to_java_string("old\r\nWindows") == '"old\\r\\nWindows"'
+        assert "// two lines in C:\\ users" in JavaWriter().comment("two\rlines in C:\\users").build()
 
     def test_to_pascal_case(self):
         assert to_pascal_case("cool_mod") == "CoolMod"
@@ -250,6 +254,10 @@ class TestWorldgenCodegen:
         biome = Biome(biome_id="green_biome", grass_color="#00FF00")
         result = generate_biome_json(biome, "testmod")
         assert result["effects"]["grass_color"] == 0x00FF00
+
+    def test_a_biome_color_that_is_none(self):
+        with pytest.raises(ValueError, match="'blue' isn't a color. Colors look like #78A7FF"):
+            generate_biome_json(Biome(biome_id="green_biome", fog_color="blue"), "testmod")
 
     def test_configured_feature_ore(self):
         feature = PlacedFeature(

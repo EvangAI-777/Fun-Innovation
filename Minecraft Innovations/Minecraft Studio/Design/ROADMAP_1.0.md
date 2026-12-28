@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.5.3)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1633 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1635 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -27,6 +27,8 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Th
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
+
+What this said at v0.4.0, with the first priorities of every task, is in [`HISTORY.md`](./HISTORY.md).
 
 ## The Layers to 1.0
 
@@ -119,10 +121,11 @@ The Python model and export engine remain as the reference implementation and ca
 | Choose UI framework (JavaFX vs. Compose Desktop -- prototype both, pick one) -- **done: Compose Desktop** | Medium | Critical |
 | Application frame with dockable panels | Large | Critical |
 | Explorer panel (registry tree view: Blocks, Items, Entities, World Gen, Recipes, Loot, Events) | Medium | Critical |
+| Adding blocks, items, mobs and recipes from templates, editing lists, and exporting, in the Compose window -- **done** | Medium | High |
 | Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |
 | Project creation/open/save flow | Medium | High |
-| Port data model from Python to Java/Kotlin | Large | Critical |
-| Port export engine from Python to Java/Kotlin | Large | Critical |
+| Port data model from Python to Java/Kotlin -- **done**, in `desktop/shared` | Large | Critical |
+| Port export engine from Python to Java/Kotlin -- **done**, in `desktop/shared`. All 7 targets make the same files as the Python one | Large | Critical |
 | Theme support (light/dark) | Small | Medium |
 | Keybinding system | Small | Medium |
 

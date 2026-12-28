@@ -144,6 +144,14 @@ Nobody has played this in Roblox Studio yet. [How the seven games were checked i
 - Rooms are spaced 80 studs from center in a hexagonal ring — plenty of room to walk between them
 - The Chaos room has all layer thresholds at 1, so even a solo player gets the full experience there
 
+## Version History
+
+- **1.1.0** -- Every room has its own reverb and chorus, worked out from its shape
+- **1.0.3** -- Per-room BPM (beat events now fire at each room's configured tempo), `sound.Playing` fixed to `sound.IsPlaying`, `tick()` replaced with `os.clock()`
+- **1.0.2** -- Deprecated API fix: Velocity replaced with AssemblyLinearVelocity for activity detection
+- **1.0.1** -- API audit: font enums updated to BuilderSans/BuilderSansBold, service access normalized to GetService
+- **1.0.0** -- First version
+
 ## A Small Repo of Its Own
 
 This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.

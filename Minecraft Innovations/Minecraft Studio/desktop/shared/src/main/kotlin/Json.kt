@@ -1,10 +1,39 @@
 package mcstudio.desktop
 
-/** Reads and writes JSON. Objects keep their order, so a saved mod looks like the one the Python side saves. */
+import java.math.BigDecimal
+import java.math.MathContext
+import kotlin.math.abs
+
+/** Reads and writes JSON, letter for letter the way Python does. So a mod's file is the same whichever Studio saves it. */
 object Json {
     fun read(text: String): Any? = Reader(text).document()
 
-    fun write(value: Any?, indent: String = "  "): String = buildString { put(value, "\n", indent) }
+    fun write(value: Any?): String = buildString { put(value, "\n", "  ") }
+
+    /** All in one line, for people. A line break in a text is a \n. */
+    fun show(value: Any?): String = when (value) {
+        is Map<*, *> -> value.entries.joinToString(prefix = "{", postfix = "}") { (key, inside) -> "${show(key.toString())}: ${show(inside)}" }
+        is List<*> -> value.joinToString(prefix = "[", postfix = "]", transform = ::show)
+        is String -> value.asIterable().joinToString("", "\"", "\"") { escaped(it) ?: it.toString() }
+        is Number -> number(value)
+        else -> value.toString()
+    }
+
+    /** 5 stays 5, and 5.0 stays 5.0. Very big and small ones look like 1e+16 and 1e-05. */
+    fun number(value: Number): String {
+        if (value !is Double || !value.isFinite() || value == 0.0) return value.toString()
+        val java = BigDecimal(value.toString()).stripTrailingZeros()
+        // Java always wants two digits, and for the very smallest numbers one can be enough: 5e-324 is 4.9E-324 there
+        val exact = java.round(MathContext(1)).stripTrailingZeros().takeIf { it.toDouble() == value } ?: java
+        val exponent = exact.precision() - exact.scale() - 1
+        if (exponent in -4..15) return exact.toPlainString().let { if ('.' in it) it else "$it.0" }
+        val digits = exact.unscaledValue().abs().toString()
+        return (if (value < 0) "-" else "") + digits[0] + (if (digits.length > 1) "." + digits.drop(1) else "") +
+            "e" + (if (exponent < 0) "-" else "+") + abs(exponent).toString().padStart(2, '0')
+    }
+
+    /** Python's whole numbers can be of any size, so this takes the smallest kind that fits. */
+    fun whole(text: String): Number? = text.toIntOrNull() ?: text.toLongOrNull() ?: text.toBigIntegerOrNull()
 
     private fun StringBuilder.put(value: Any?, line: String, indent: String) {
         when (value) {
@@ -15,7 +44,8 @@ object Json {
             }
             is List<*> -> putAll('[', ']', value, line, indent) { inside, next -> put(inside, next, indent) }
             is String -> putText(value)
-            else -> append(value)  // numbers, true, false and null
+            is Number -> append(number(value))
+            else -> append(value)  // true, false and null
         }
     }
 
@@ -35,13 +65,14 @@ object Json {
     private fun StringBuilder.putText(text: String) {
         append('"')
         for (c in text) when {
-            c == '"' || c == '\\' -> append('\\').append(c)
-            c == '\n' -> append("\\n")
-            c < ' ' -> append("\\u%04x".format(c.code))
+            escaped(c) != null -> append(escaped(c))
+            c !in ' '..'~' -> append("\\u%04x".format(c.code))
             else -> append(c)
         }
         append('"')
     }
+
+    private fun escaped(c: Char): String? = if (c == '"' || c == '\\') "\\$c" else SHORT[c]?.let { "\\$it" }
 
     private class Reader(private val text: String) {
         private var at = 0
@@ -81,7 +112,7 @@ object Json {
                 "true" -> true
                 "false" -> false
                 "null" -> null
-                else -> (if (NUMBER.matches(word)) word.toLongOrNull() ?: word.toDouble() else null) ?: wrong("a value")
+                else -> (if (NUMBER.matches(word)) whole(word) ?: word.toDouble() else null) ?: wrong("a value")
             }
         }
 
@@ -111,5 +142,6 @@ object Json {
         }
     }
 
+    private val SHORT = mapOf('\n' to 'n', '\t' to 't', '\r' to 'r', '\b' to 'b', '\u000c' to 'f')
     private val NUMBER = Regex("""-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?""")
 }

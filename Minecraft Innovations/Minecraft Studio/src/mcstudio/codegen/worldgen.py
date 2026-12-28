@@ -47,8 +47,11 @@ _LEAFY_WOODS = {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangr
 def generate_biome_json(biome: Biome, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
     """Generate a Minecraft biome JSON. Each loader adds the mod's mobs to it, as it does for vanilla biomes."""
 
-    def hex_to_int(hex_str: str) -> int:
-        return int(hex_str.lstrip("#"), 16)
+    def hex_to_int(color: str) -> int:
+        try:
+            return int(color.lstrip("#"), 16)
+        except ValueError:
+            raise ValueError(f"{color!r} isn't a color. Colors look like #78A7FF") from None
 
     effects: dict = {
         "sky_color": hex_to_int(biome.sky_color),
