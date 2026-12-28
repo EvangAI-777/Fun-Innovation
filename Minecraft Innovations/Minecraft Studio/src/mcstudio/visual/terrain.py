@@ -187,8 +187,9 @@ class TerrainPreview:
     def __init__(self, terrain: Terrain, mod_id: str, seed: int = 0) -> None:
         self.terrain = Terrain.from_dict(deepcopy(terrain.to_dict()))
         self.mod_id, self.seed = mod_id, seed
-        self.terrain.used_by(terrain.output)  # finds a circle now, and not halfway through
+        used = self.terrain.used_by(terrain.output)  # finds a circle now, and not halfway through
         self._nodes = {n.node_id: n for n in self.terrain.nodes}
+        self._unclear = {n for n in used if self._nodes[n].kind == K.CACHE_2D and self.terrain.changes_with_height(n)}
         self._noises: dict[str, GameNoise] = {}
         self._flat: dict[tuple[str, int, int], float] = {}
         self._corners: dict[tuple[int, int, int], float] = {}
@@ -250,6 +251,8 @@ class TerrainPreview:
             if key not in self._flat:
                 self._flat[key] = self._value(node.input("input"), x, 0, z, flat)
             return self._flat[key]
+        if flat and source in self._unclear:
+            raise ValueError(f"The preview can't show {source!r}: it is a cache_2d of something that changes with height")
         inputs = [self._value(node.input(name), x, y, z, flat) for name in kind.inputs]
         match kind:
             case K.CONSTANT:

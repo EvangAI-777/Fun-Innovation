@@ -321,6 +321,13 @@ def height_choice(feature: PlacedFeature) -> tuple[int, int, int | None] | None:
     return low, high, plateau
 
 
+def chunk_width(feature: PlacedFeature) -> int:
+    """How many of a chunk's 16 rows and columns a feature can start on."""
+    # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
+    # that isn't there yet and crashes the game, so stay off that column
+    return 15 if feature.feature_type == FeatureType.LAKE and _full_id(feature.block) != "minecraft:lava" else 16
+
+
 def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
     """Generate a placed_feature JSON."""
     placement = feature.placement
@@ -328,10 +335,8 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: M
     if placement.rarity is not None:
         modifiers.append({"type": "minecraft:rarity_filter", "chance": placement.rarity})
     modifiers.append({"type": "minecraft:count", "count": placement.count})
-    if feature.feature_type == FeatureType.LAKE and _full_id(feature.block) != "minecraft:lava":
-        # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
-        # that isn't there yet and crashes the game, so stay off that column
-        spread = version.uniform_int(0, 14)
+    if (width := chunk_width(feature)) < 16:
+        spread = version.uniform_int(0, width - 1)
         modifiers.append({"type": "minecraft:random_offset", "xz_spread": spread, "y_spread": 0})
     else:
         modifiers.append({"type": "minecraft:in_square"})

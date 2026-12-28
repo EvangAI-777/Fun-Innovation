@@ -398,7 +398,11 @@ class StudioWindow:
     def _paint_village(self, structure_id: str, area: tuple) -> None:
         made_from = structure_id, self.seed, self._changes()
         if self._village is None or self._village[0] != made_from:
-            self._village = made_from, scene.village(self.project, structure_id, self.seed)
+            try:
+                self._village = made_from, scene.village(self.project, structure_id, self.seed)
+            except ValueError as error:  # something in the mod isn't right yet
+                self._village = made_from, {}
+                self.say(str(error), "error")
         self.caption["text"] = f"{structure_id}, as the world with seed {self.seed} gets it"
         self._paint(scene.draw_blocks(self._village[1], self.turns), area)
 

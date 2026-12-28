@@ -4,7 +4,7 @@ import pytest
 
 from mcstudio.codegen.worldgen import generate_placed_feature_json
 from mcstudio.model import Block, ModProject
-from mcstudio.model.worldgen import FeatureType, HeightRangeType
+from mcstudio.model.worldgen import FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 from mcstudio.visual import EditSession, WorldgenEditor
 
 
@@ -120,6 +120,13 @@ class TestPreview:
         editor.set_feature("ruby", count=2, rarity=4)
         assert editor.attempts_per_chunk("ruby") == 0.5
         assert len(editor.preview("ice", chunks=40)) == pytest.approx(800, rel=0.15)
+
+    @pytest.mark.parametrize("block, last", [("minecraft:water", 14), ("minecraft:lava", 15)])
+    def test_water_lakes_stay_off_the_last_row(self, editor, block, last):
+        """Like in the exported files, because Minecraft crashes there."""
+        editor.biome("ice").features[:] = [PlacedFeature("pond", FeatureType.LAKE, block, placement=PlacementConfig(count=20))]
+        found = editor.preview("ice", chunks=8)
+        assert max(t.x % 16 for t in found) == max(t.z % 16 for t in found) == last
 
     def test_heights(self, editor):
         editor.add_feature("ice", "ruby", "ore", "ruby_ore")

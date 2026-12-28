@@ -690,19 +690,18 @@ class _Validator:
         for node in terrain.nodes:
             if node.node_id not in used:
                 self.warn(where, f"node {node.node_id!r} isn't connected to the output, so it does nothing")
-            if node.kind in (NodeKind.FLAT_CACHE, NodeKind.CACHE_2D):
-                if tall := [n for n in terrain.used_by(node.node_id) if self._depends_on_height(terrain.get_node(n))]:
-                    self.warn(where, f"node {node.node_id!r} remembers one value for all heights, but {tall[0]!r} changes with height")
+            if node.kind in (NodeKind.FLAT_CACHE, NodeKind.CACHE_2D) and (tall := terrain.changes_with_height(node.input("input"))):
+                message = f"node {node.node_id!r} remembers one value for all heights, but {tall!r} changes with height"
+                if node.kind == NodeKind.FLAT_CACHE:
+                    self.warn(where, message)
+                else:  # which height it remembers depends on what uses it, and sometimes it doesn't remember at all
+                    self.error(where, f"{message}. Use a flat_cache, which always takes the value at height 0, or no cache")
         ground = terrain.block.removeprefix("minecraft:")
         if ground in vanilla_names("block", self.project.mc_version) - _ORE_GROUND and terrain.get_node(terrain.output):
             if any(f.feature_type == FeatureType.ORE for b in self.project.biomes for f in b.features):
                 self.warn(where, f"Minecraft only puts ores in stone, so there won't be any in ground made of {terrain.block!r}")
         if _is_number(terrain.output):
             self.warn(where, f"the output is the plain number {terrain.output}, so the world is all {'ground' if terrain.output > 0 else 'air or sea'}")
-
-    @staticmethod
-    def _depends_on_height(node: DensityNode) -> bool:
-        return node.kind == NodeKind.Y_GRADIENT or node.kind == NodeKind.NOISE and node.setting("y_scale") != 0
 
     def _density_node(self, where: str, node: DensityNode) -> None:
         for name in node.kind.settings:

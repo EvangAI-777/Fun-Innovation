@@ -173,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1409 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1412 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -349,6 +349,8 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | Remove a piece, and a pool that calls it `my_mod:tower` keeps looking for it | The structure editor | Ours | Both names count as the same piece |
 | Ask for 1 in 10,000, get 1 in 1,001 | The loot table editor | Ours | Bigger weights, down to 1 in 10 million |
 | A mod's own table called `any_of/minecraft/planks` gets overwritten | The export | Ours | The table for the tag moves aside |
+| The map of a biome shows water lakes in rows where we never put them | The world gen preview | Ours | It follows the same rule as the export |
+| Land with a `cache_2d` around something that changes with height comes out different from the preview | Minecraft remembers one height, and which one depends on who asks | The mod | The Studio calls it an error, and suggests a `flat_cache` |
 | Windows can't download the repository | A folder called `Misc.`, because no name there may end with a dot | Ours | It's called `Misc` now |
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |

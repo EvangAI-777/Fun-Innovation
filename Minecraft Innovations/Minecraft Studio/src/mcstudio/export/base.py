@@ -566,8 +566,8 @@ def _register(cls: type[Exporter]) -> type[Exporter]:
     return cls
 
 
-def export_project(project: ModProject, loader: str, output_dir: str | Path) -> Path:
-    """Export a project using the named loader."""
+def loader_name(loader: str) -> str:
+    """The name in EXPORTERS for what somebody typed, such as ``DATA_PACK``."""
     loader = loader.lower().strip()
     if loader == "data_pack":
         loader = "datapack"
@@ -575,6 +575,12 @@ def export_project(project: ModProject, loader: str, output_dir: str | Path) -> 
         raise ValueError(
             f"Unknown loader: {loader!r}. Available: {', '.join(sorted(EXPORTERS))}"
         )
+    return loader
+
+
+def export_project(project: ModProject, loader: str, output_dir: str | Path) -> Path:
+    """Export a project using the named loader."""
+    loader = loader_name(loader)
     _check_paths(project)
     exporter = EXPORTERS[loader]()
     return exporter.export(project, Path(output_dir))

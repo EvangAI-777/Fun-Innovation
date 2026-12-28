@@ -11,7 +11,7 @@ from full_project import make_full_project
 
 from mcstudio.export.base import export_project
 from mcstudio.model import Biome, Block, DensityNode, ModProject, Noise, NodeKind, PlacedFeature, Terrain
-from mcstudio.validate import validate
+from mcstudio.validate import ERROR, WARNING, validate
 from mcstudio.visual import EditSession, TerrainEditor
 from mcstudio.visual.terrain import PRESETS, TerrainPreview, spline
 
@@ -123,6 +123,19 @@ class TestValidation:
     def test_problems(self, editor, change, message):
         change(editor.terrain)
         assert any(message in p.message for p in editor.problems()), editor.problems()
+
+    def test_a_cache_2d_needs_one_value_for_all_heights(self, editor):
+        """Which height Minecraft would remember depends on what uses the cache, so nobody can say what the land looks like."""
+        terrain = editor.terrain
+        terrain.nodes += [DensityNode("once", NodeKind.CACHE_2D, {"input": "height"}), DensityNode("both", NodeKind.ADD, {"a": "once", "b": "land"})]
+        terrain.output = "both"
+        assert [p.severity for p in editor.problems() if "'height' changes with height. Use a flat_cache" in p.message] == [ERROR]
+        with pytest.raises(ValueError, match="can't show 'once'"):
+            editor.preview().column(0, 0)
+        terrain.nodes += [DensityNode("level", NodeKind.FLAT_CACHE, {"input": "height"})]
+        terrain.get_node("once").inputs["input"] = "level"
+        assert [p.severity for p in editor.problems()] == [WARNING]
+        assert len(editor.preview().column(0, 0)) == 384
 
     def test_ores_need_stone(self, editor):
         editor.set_world(block="minecraft:calcite")

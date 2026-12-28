@@ -146,6 +146,18 @@ class Terrain:
         visit(source)
         return order
 
+    def changes_with_height(self, source: str | float | int) -> str | None:
+        """A node that gives ``source`` other values at other heights. What is inside a flat_cache is only asked for height 0."""
+        found: dict[str, str | None] = {}
+        for name in self.used_by(source):
+            node = self.get_node(name)
+            if node.kind == NodeKind.Y_GRADIENT or node.kind == NodeKind.NOISE and node.setting("y_scale") != 0:
+                found[name] = name
+            elif node.kind != NodeKind.FLAT_CACHE:
+                inputs = [node.input(slot) for slot in node.kind.inputs]
+                found[name] = next((found[i] for i in inputs if isinstance(i, str) and found.get(i)), None)
+        return found.get(source) if isinstance(source, str) else None
+
     def to_dict(self) -> dict:
         return {
             "nodes": [n.to_dict() for n in self.nodes],

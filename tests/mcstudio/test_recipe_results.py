@@ -76,9 +76,10 @@ def test_what_a_data_pack_leaves_out(project, tmp_path, capsys, monkeypatch):
     assert [p.where for p in left_out(project, "datapack")] == ["recipe 'charge'", "recipe 'brew'"]
     assert left_out(project, "fabric") == []
     path = str(project.save(tmp_path / "gems.json"))
-    monkeypatch.setattr("sys.argv", ["mcstudio", "export", path, "datapack", "--output", str(tmp_path)])
-    main()
-    assert "makes a plain ruby in a data pack" in capsys.readouterr().err
+    for name in ("datapack", "DATAPACK", "data_pack"):
+        monkeypatch.setattr("sys.argv", ["mcstudio", "export", path, name, "--output", str(tmp_path / name)])
+        main()
+        assert "makes a plain ruby in a data pack" in capsys.readouterr().err
 
 
 def test_no_registry_without_need(project, tmp_path):

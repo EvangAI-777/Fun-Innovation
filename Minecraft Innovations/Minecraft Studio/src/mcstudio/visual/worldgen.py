@@ -18,7 +18,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, fields, replace
 
-from mcstudio.codegen.worldgen import _climate_points, height_choice, unique_features
+from mcstudio.codegen.worldgen import _climate_points, chunk_width, height_choice, unique_features
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 from mcstudio.validate import _CLIMATE, Problem
 
@@ -228,13 +228,13 @@ class WorldgenEditor:
                 continue
             # Each feature has its own numbers, so hiding one or moving its slider doesn't shuffle the others
             rng = random.Random(f"{seed} {feature.feature_id}")
-            placement = feature.placement
+            placement, width = feature.placement, chunk_width(feature)
             for cx in range(chunks):
                 for cz in range(chunks):
                     if placement.rarity and rng.random() >= 1 / placement.rarity:
                         continue
                     for _ in range(placement.count):
-                        x, z = cx * 16 + rng.randrange(16), cz * 16 + rng.randrange(16)
+                        x, z = cx * 16 + rng.randrange(width), cz * 16 + rng.randrange(width)
                         found.append(Attempt(feature.feature_id, x, _height(feature, rng), z))
         return found
 
