@@ -1,10 +1,10 @@
 # Original Archive -- Source Material
 
-**Status: Awaiting Google Drive import**
+**Status: Empty. Waiting for a yes from the artists**
 
 ## Overview
 
-Mirror of the OvertaleRPG public Google Drive folder, last modified November 13, 2017. The original dev team released their entire production folder to the public and said anyone could do whatever they wanted with it.
+The folders of the public OvertaleRPG Google Drive, last modified November 13, 2017, ready for the files. The original team opened their production folder so that people could see what they were aiming for. Their [goodbye post](https://gamejolt.com/p/project-cancellation-i7tme6in) also says that the music and artwork belong to the people who made them, and that you have to ask first.
 
 See [`OVERME.md`](../OVERME.md) for the full backstory and revival plan.
 
@@ -26,11 +26,21 @@ See [`OVERME.md`](../OVERME.md) for the full backstory and revival plan.
 
 ## How to Populate
 
-Download the contents from the public OvertaleRPG Google Drive and place them in the matching subdirectories here. Convert `.docx` files to markdown where practical for version control. Keep originals as-is for reference.
+1. Open the Drive from the link in the [goodbye post](https://gamejolt.com/p/project-cancellation-i7tme6in), and look for the document with the artists' links.
+2. Ask whoever made the file. This repo is public, so putting a file here is sharing it.
+3. After a yes, put the file in the matching folder here, and write it down below. Convert `.docx` files to markdown where practical. Keep originals as-is for reference.
+
+Until then, read the Drive where it is, or keep a copy on your own computer. The code isn't in the Drive: the programmer didn't want it released.
+
+## Who Said Yes
+
+| File | Made by | Said yes to | When |
+|------|---------|-------------|------|
+| Nothing yet | | | |
 
 ## License
 
-The original team made this folder public and stated anyone can do whatever they want with the contents. This archive preserves their work and credits their contribution. The team abandoned the game, but the work is still theirs, so the revival remixes the textures, art and music instead of shipping these files. See "Whose Work Is It?" in [`OVERME.md`](../OVERME.md).
+There is no free license. Everything belongs to the person who made it, also after the project was abandoned. See "Whose Work Is It?" in [`OVERME.md`](../OVERME.md).
 
 *Modular: this belongs to OvertaleRPG, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 
