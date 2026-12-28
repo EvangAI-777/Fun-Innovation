@@ -195,4 +195,6 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - No linter, formatter, or type checker is configured. Don't add one unless asked.
 - Respect the experimental, creative tone. Don't impose enterprise patterns.
 - Projects are organized by creative theme — keep it that way.
+- **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
+- **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
