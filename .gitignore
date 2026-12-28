@@ -9,3 +9,7 @@ build/
 # GeoVox generated terrain files
 *.mcfunction
 Minecraft Innovations/GeoVox/examples/test_terrain.png
+
+# Gradle and Kotlin
+.gradle/
+.kotlin/

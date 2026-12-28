@@ -1,0 +1,4831 @@
+{
+  "mod_id": "fullmod",
+  "name": "Full \"$Mod\"",
+  "version": "1.2.3",
+  "description": "It's a mod\nwith $everything",
+  "authors": [
+    "Ann O'Nym",
+    "Bob"
+  ],
+  "mc_version": "1.21.4",
+  "license": "All Rights Reserved",
+  "creative_tab_label": "Full Mod",
+  "blocks": [
+    {
+      "block_id": "magic_ore",
+      "material": "stone",
+      "hardness": 4.0,
+      "resistance": 10.0,
+      "requires_tool": true,
+      "luminance": 7,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [
+        {
+          "item_id": "magic_gem",
+          "count_min": 1,
+          "count_max": 3,
+          "requires_silk_touch": false
+        },
+        {
+          "item_id": "magic_ore",
+          "count_min": 1,
+          "count_max": 1,
+          "requires_silk_touch": true
+        }
+      ],
+      "has_block_item": true,
+      "tags": [
+        "mineable/pickaxe",
+        "needs_iron_tool"
+      ],
+      "block_entity": null
+    },
+    {
+      "block_id": "stone_block",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "wood_block",
+      "material": "wood",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "dirt_block",
+      "material": "dirt",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "metal_block",
+      "material": "metal",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "sand_block",
+      "material": "sand",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "wool_block",
+      "material": "wool",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "glass_block",
+      "material": "glass",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "ice_block",
+      "material": "ice",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "leaves_block",
+      "material": "leaves",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "plant_block",
+      "material": "plant",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "coral_block",
+      "material": "coral",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "amethyst_block",
+      "material": "amethyst",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "nether_block",
+      "material": "nether",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "sculk_block",
+      "material": "sculk",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "slick/ice-block.2",
+      "material": "ice",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.98,
+      "no_collision": false,
+      "transparent": true,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "odd_tagged",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [
+        "fullmod:mineable/special"
+      ],
+      "block_entity": null
+    },
+    {
+      "block_id": "ghost",
+      "material": "plant",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": true,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": false,
+      "tags": [],
+      "block_entity": null
+    },
+    {
+      "block_id": "machines/ticker",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": {
+        "fields": [
+          {
+            "name": "some_boolean",
+            "data_type": "boolean",
+            "default": true
+          },
+          {
+            "name": "some_integer",
+            "data_type": "integer",
+            "default": 7
+          },
+          {
+            "name": "some_long",
+            "data_type": "long",
+            "default": 1099511627776
+          },
+          {
+            "name": "some_decimal",
+            "data_type": "decimal",
+            "default": 1.5
+          },
+          {
+            "name": "some_text",
+            "data_type": "text",
+            "default": "say \"hi\""
+          },
+          {
+            "name": "some_block_pos",
+            "data_type": "block_pos",
+            "default": null
+          },
+          {
+            "name": "plain",
+            "data_type": "integer",
+            "default": null
+          }
+        ],
+        "inventory_size": 0,
+        "tick_lines": [
+          "entity.setSomeInteger(entity.getSomeInteger() + 1);"
+        ],
+        "synced": true
+      }
+    },
+    {
+      "block_id": "crate",
+      "material": "wood",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": {
+        "fields": [
+          {
+            "name": "uses",
+            "data_type": "integer",
+            "default": null
+          }
+        ],
+        "inventory_size": 27,
+        "tick_lines": [],
+        "synced": false
+      }
+    },
+    {
+      "block_id": "tiny_crate",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": {
+        "fields": [],
+        "inventory_size": 5,
+        "tick_lines": [
+          "entity.isEmpty();"
+        ],
+        "synced": false
+      }
+    },
+    {
+      "block_id": "odd_crate",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": {
+        "fields": [],
+        "inventory_size": 7,
+        "tick_lines": [],
+        "synced": false
+      }
+    },
+    {
+      "block_id": "gem-press",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": {
+        "fields": [
+          {
+            "name": "progress",
+            "data_type": "integer",
+            "default": null
+          },
+          {
+            "name": "goal",
+            "data_type": "integer",
+            "default": 80
+          },
+          {
+            "name": "speed",
+            "data_type": "decimal",
+            "default": 1.5
+          },
+          {
+            "name": "label",
+            "data_type": "text",
+            "default": "Press"
+          },
+          {
+            "name": "target",
+            "data_type": "block_pos",
+            "default": null
+          }
+        ],
+        "inventory_size": 3,
+        "tick_lines": [
+          "entity.setProgress((entity.getProgress() + 1) % (entity.getGoal() + 1));"
+        ],
+        "synced": false
+      }
+    }
+  ],
+  "items": [
+    {
+      "item_id": "magic_gem",
+      "max_stack_size": 16,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [
+        "beacon_payment_items"
+      ]
+    },
+    {
+      "item_id": "star",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": true,
+      "glint": true,
+      "tags": []
+    },
+    {
+      "item_id": "steak-2",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "food": {
+        "nutrition": 8,
+        "saturation": 0.8,
+        "is_meat": true,
+        "can_always_eat": true,
+        "eat_seconds": 0.5
+      }
+    },
+    {
+      "item_id": "in_building_blocks",
+      "max_stack_size": 64,
+      "creative_tab": "building_blocks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_colored_blocks",
+      "max_stack_size": 64,
+      "creative_tab": "colored_blocks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_natural_blocks",
+      "max_stack_size": 64,
+      "creative_tab": "natural_blocks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_functional_blocks",
+      "max_stack_size": 64,
+      "creative_tab": "functional_blocks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_redstone_blocks",
+      "max_stack_size": 64,
+      "creative_tab": "redstone_blocks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_tools_and_utilities",
+      "max_stack_size": 64,
+      "creative_tab": "tools_and_utilities",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_combat",
+      "max_stack_size": 64,
+      "creative_tab": "combat",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_food_and_drinks",
+      "max_stack_size": 64,
+      "creative_tab": "food_and_drinks",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_ingredients",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "in_spawn_eggs",
+      "max_stack_size": 64,
+      "creative_tab": "spawn_eggs",
+      "fireproof": false,
+      "glint": false,
+      "tags": []
+    },
+    {
+      "item_id": "wood_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "wood",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "stone_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "stone",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "iron_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "iron",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "gold_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "gold",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "diamond_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "diamond",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "netherite_magic_sword",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "netherite",
+        "attack_damage": 3.0,
+        "attack_speed": -2.4,
+        "durability": 99
+      }
+    },
+    {
+      "item_id": "magic_pickaxe",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "iron",
+        "attack_damage": 1.0,
+        "attack_speed": -2.8,
+        "durability": 77
+      }
+    },
+    {
+      "item_id": "magic_axe",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": true,
+      "tags": [],
+      "tool": {
+        "tier": "iron",
+        "attack_damage": 1.0,
+        "attack_speed": -2.8,
+        "durability": 77
+      }
+    },
+    {
+      "item_id": "magic_shovel",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "iron",
+        "attack_damage": 1.0,
+        "attack_speed": -2.8,
+        "durability": 77
+      }
+    },
+    {
+      "item_id": "magic_hoe",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": false,
+      "tags": [],
+      "tool": {
+        "tier": "iron",
+        "attack_damage": 1.0,
+        "attack_speed": -2.8,
+        "durability": 77
+      }
+    },
+    {
+      "item_id": "wise_hoe",
+      "max_stack_size": 64,
+      "creative_tab": "ingredients",
+      "fireproof": false,
+      "glint": true,
+      "tags": [],
+      "tool": {
+        "tier": "stone",
+        "attack_damage": 1.0,
+        "attack_speed": -2.8,
+        "durability": 250,
+        "enchantability": 30
+      }
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "living_entity_thing",
+      "base_class": "living_entity",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "mob_thing",
+      "base_class": "mob",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "path_finder_mob_thing",
+      "base_class": "path_finder_mob",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "animal_thing",
+      "base_class": "animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "monster_thing",
+      "base_class": "monster",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "water_animal_thing",
+      "base_class": "water_animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "flying_mob_thing",
+      "base_class": "flying_mob",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "tamable_animal_thing",
+      "base_class": "tamable_animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "float_swim",
+          "priority": 0
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 1
+        },
+        {
+          "goal_type": "ranged_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "wander_randomly",
+          "priority": 3
+        },
+        {
+          "goal_type": "look_at_player",
+          "priority": 4
+        },
+        {
+          "goal_type": "random_look_around",
+          "priority": 5
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 6
+        },
+        {
+          "goal_type": "panic",
+          "priority": 7
+        },
+        {
+          "goal_type": "breed",
+          "priority": 8
+        },
+        {
+          "goal_type": "tempt",
+          "priority": 9
+        },
+        {
+          "goal_type": "follow_parent",
+          "priority": 10
+        },
+        {
+          "goal_type": "eat_block",
+          "priority": 11
+        },
+        {
+          "goal_type": "leap_at_target",
+          "priority": 12
+        },
+        {
+          "goal_type": "hurt_by_target",
+          "priority": 13
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 14
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 15
+        },
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 16
+        },
+        {
+          "goal_type": "owner_hurt_by_target",
+          "priority": 17
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 18
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "shadow_beast",
+      "base_class": "monster",
+      "width": 1.2,
+      "height": 2.4,
+      "attributes": [
+        {
+          "attribute": "max_health",
+          "value": 30.0
+        },
+        {
+          "attribute": "attack_damage",
+          "value": 5.0
+        },
+        {
+          "attribute": "movement_speed",
+          "value": 0.25
+        },
+        {
+          "attribute": "follow_range",
+          "value": 40.0
+        },
+        {
+          "attribute": "spawn_reinforcements",
+          "value": 0.1
+        }
+      ],
+      "goals": [],
+      "fireproof": true,
+      "can_swim": false,
+      "spawn_rules": {
+        "category": "monster",
+        "weight": 20,
+        "min_group": 1,
+        "max_group": 2,
+        "biomes": [
+          "minecraft:plains",
+          "fullmod:crystal_caves",
+          "#minecraft:is_forest"
+        ]
+      },
+      "loot_table_id": "chests/treasure",
+      "ambient_sound": "entity.shadow-beast/growl",
+      "hurt_sound": "fullmod:bell",
+      "death_sound": "minecraft:entity.wolf.death"
+    },
+    {
+      "entity_id": "puddler",
+      "base_class": "water_animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "water_creature",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": []
+      }
+    },
+    {
+      "entity_id": "nibbler",
+      "base_class": "animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "tempt",
+          "priority": 1,
+          "params": {
+            "item": "steak-2",
+            "speed": 1.2
+          }
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "creature",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": []
+      }
+    },
+    {
+      "entity_id": "gem_hound",
+      "base_class": "tamable_animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [
+        {
+          "attribute": "attack_damage",
+          "value": 3.0
+        }
+      ],
+      "goals": [
+        {
+          "goal_type": "sit_when_ordered",
+          "priority": 1
+        },
+        {
+          "goal_type": "melee_attack",
+          "priority": 2
+        },
+        {
+          "goal_type": "follow_owner",
+          "priority": 3,
+          "params": {
+            "speed": 1.2,
+            "start": 8,
+            "stop": 3
+          }
+        },
+        {
+          "goal_type": "flee_entity",
+          "priority": 4,
+          "params": {
+            "target": "shadow_beast"
+          }
+        },
+        {
+          "goal_type": "owner_hurt_target",
+          "priority": 1
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 2,
+          "params": {
+            "target": "minecraft:chicken"
+          }
+        },
+        {
+          "goal_type": "nearest_attackable_target",
+          "priority": 3,
+          "params": {
+            "target": "nibbler"
+          }
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "creature",
+        "weight": 5,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": [
+          "minecraft:plains"
+        ],
+        "min_light": 0,
+        "max_light": 15,
+        "blocks": [
+          "#minecraft:planks",
+          "magic_ore"
+        ],
+        "min_y": -60,
+        "max_y": 100
+      }
+    },
+    {
+      "entity_id": "deep_fish",
+      "base_class": "water_animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "water_creature",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": [],
+        "max_y": 20
+      }
+    },
+    {
+      "entity_id": "day_fiend",
+      "base_class": "monster",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "monster",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": [],
+        "min_light": 0,
+        "min_y": 200
+      }
+    },
+    {
+      "entity_id": "high_goat",
+      "base_class": "animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "creature",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": [],
+        "min_y": 250
+      }
+    },
+    {
+      "entity_id": "ore_ghost",
+      "base_class": "flying_mob",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [],
+      "fireproof": false,
+      "can_swim": true,
+      "spawn_rules": {
+        "category": "creature",
+        "weight": 10,
+        "min_group": 1,
+        "max_group": 3,
+        "biomes": [],
+        "blocks": [
+          "minecraft:bedrock"
+        ]
+      }
+    },
+    {
+      "entity_id": "ore_eater",
+      "base_class": "animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "tempt",
+          "priority": 1,
+          "params": {
+            "item": "fullmod:magic_ore"
+          }
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    },
+    {
+      "entity_id": "plank_eater",
+      "base_class": "animal",
+      "width": 0.6,
+      "height": 1.8,
+      "attributes": [],
+      "goals": [
+        {
+          "goal_type": "tempt",
+          "priority": 1,
+          "params": {
+            "item": "#minecraft:planks"
+          }
+        }
+      ],
+      "fireproof": false,
+      "can_swim": true
+    }
+  ],
+  "biomes": [
+    {
+      "biome_id": "crystal_caves",
+      "temperature": 0.3,
+      "humidity": 0.8,
+      "continentalness": 0.0,
+      "erosion": 0.0,
+      "depth": 0.0,
+      "weirdness": 0.0,
+      "sky_color": "#78A7FF",
+      "fog_color": "#C0D8FF",
+      "water_color": "#3F76E4",
+      "water_fog_color": "#050533",
+      "features": [
+        {
+          "feature_id": "some_ore",
+          "feature_type": "ore",
+          "block": "fullmod:magic_ore",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_tree",
+          "feature_type": "tree",
+          "block": "minecraft:birch_log",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_flower",
+          "feature_type": "flower",
+          "block": "minecraft:poppy",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_vegetation_patch",
+          "feature_type": "vegetation_patch",
+          "block": "minecraft:moss_block",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_lake",
+          "feature_type": "lake",
+          "block": "minecraft:lava",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_spring",
+          "feature_type": "spring",
+          "block": "minecraft:water",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_geode",
+          "feature_type": "geode",
+          "block": "minecraft:amethyst_block",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_fossil",
+          "feature_type": "fossil",
+          "block": "minecraft:gold_ore",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_disk",
+          "feature_type": "disk",
+          "block": "minecraft:clay",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_iceberg",
+          "feature_type": "iceberg",
+          "block": "minecraft:packed_ice",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_random_patch",
+          "feature_type": "random_patch",
+          "block": "minecraft:pumpkin",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "bare_tree",
+          "feature_type": "tree",
+          "block": "minecraft:stripped_spruce_log",
+          "size": 9,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "own_disk",
+          "feature_type": "disk",
+          "block": "stone_block",
+          "size": 3,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "custom_geode",
+          "feature_type": "geode",
+          "block": "minecraft:stone",
+          "size": 9,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "rimmed_lake",
+          "feature_type": "lake",
+          "block": "minecraft:mud",
+          "size": 9,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform",
+            "rarity": 9
+          }
+        },
+        {
+          "feature_id": "rock_spring",
+          "feature_type": "spring",
+          "block": "minecraft:netherrack",
+          "size": 9,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "uniform_ore",
+          "feature_type": "ore",
+          "block": "minecraft:gold_ore",
+          "size": 9,
+          "placement": {
+            "count": 4,
+            "height_min": -32,
+            "height_max": 64,
+            "height_range_type": "uniform",
+            "rarity": 2
+          }
+        },
+        {
+          "feature_id": "triangle_ore",
+          "feature_type": "ore",
+          "block": "minecraft:gold_ore",
+          "size": 9,
+          "placement": {
+            "count": 4,
+            "height_min": -32,
+            "height_max": 64,
+            "height_range_type": "triangle",
+            "rarity": 2
+          }
+        },
+        {
+          "feature_id": "trapezoid_ore",
+          "feature_type": "ore",
+          "block": "minecraft:gold_ore",
+          "size": 9,
+          "placement": {
+            "count": 4,
+            "height_min": -32,
+            "height_max": 64,
+            "height_range_type": "trapezoid",
+            "rarity": 2
+          }
+        }
+      ],
+      "grass_color": "#00FF00",
+      "foliage_color": "#11FF11",
+      "spawn_costs": {
+        "shadow_beast": {
+          "energy_budget": 0.7,
+          "charge": 0.15
+        }
+      }
+    },
+    {
+      "biome_id": "dry_flats",
+      "temperature": 1.8,
+      "humidity": 0.0,
+      "continentalness": 0.0,
+      "erosion": 0.4,
+      "depth": 0.0,
+      "weirdness": 0.0,
+      "sky_color": "#78A7FF",
+      "fog_color": "#C0D8FF",
+      "water_color": "#3F76E4",
+      "water_fog_color": "#050533",
+      "features": [
+        {
+          "feature_id": "some_flower",
+          "feature_type": "flower",
+          "block": "minecraft:poppy",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_tree",
+          "feature_type": "tree",
+          "block": "minecraft:birch_log",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        },
+        {
+          "feature_id": "some_ore",
+          "feature_type": "ore",
+          "block": "fullmod:magic_ore",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        }
+      ]
+    },
+    {
+      "biome_id": "dry_twin",
+      "temperature": 1.8,
+      "humidity": 0.0,
+      "continentalness": 0.0,
+      "erosion": 0.4,
+      "depth": 0.0,
+      "weirdness": 0.0,
+      "sky_color": "#78A7FF",
+      "fog_color": "#C0D8FF",
+      "water_color": "#3F76E4",
+      "water_fog_color": "#050533",
+      "features": [
+        {
+          "feature_id": "some_ore",
+          "feature_type": "ore",
+          "block": "fullmod:magic_ore",
+          "size": 6,
+          "placement": {
+            "count": 8,
+            "height_min": -64,
+            "height_max": 320,
+            "height_range_type": "uniform"
+          }
+        }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "type": "brewing",
+      "recipe_id": "brew_focus",
+      "ingredient": "magic_gem",
+      "result": "focus",
+      "base": "minecraft:awkward"
+    },
+    {
+      "type": "brewing",
+      "recipe_id": "brew_deep",
+      "ingredient": "minecraft:redstone",
+      "result": "fullmod:deep/focus-2",
+      "base": "focus"
+    },
+    {
+      "type": "custom",
+      "recipe_id": "crush/ore",
+      "type_id": "crushing",
+      "ingredients": [
+        "magic_ore",
+        "#minecraft:planks"
+      ],
+      "result": "fullmod:magic_gem",
+      "count": 3,
+      "values": {
+        "time": 40,
+        "needs_water": true,
+        "energy": 6000000000,
+        "bonus_chance": 0.5,
+        "sound_name": "a \"loud\" one",
+        "spot": [
+          1,
+          64,
+          -5
+        ]
+      },
+      "result_nbt": "{Charge:5}"
+    },
+    {
+      "type": "custom",
+      "recipe_id": "crush/dirt",
+      "type_id": "crushing",
+      "ingredients": [
+        "minecraft:dirt"
+      ],
+      "result": "minecraft:sand",
+      "count": 1,
+      "values": {}
+    },
+    {
+      "type": "custom",
+      "recipe_id": "melt",
+      "type_id": "melting",
+      "ingredients": [
+        "minecraft:sand"
+      ],
+      "result": "minecraft:glass",
+      "count": 2,
+      "values": {}
+    },
+    {
+      "type": "crafting_shaped",
+      "recipe_id": "ore_block",
+      "pattern": [
+        "GG",
+        "PP"
+      ],
+      "key": {
+        "G": "fullmod:magic_gem",
+        "P": "#minecraft:planks"
+      },
+      "result": "fullmod:magic_ore",
+      "count": 2
+    },
+    {
+      "type": "crafting_shapeless",
+      "recipe_id": "gems",
+      "ingredients": [
+        "magic_ore",
+        "minecraft:stick"
+      ],
+      "result": "magic_gem",
+      "count": 4,
+      "result_nbt": "{Charge:5}"
+    },
+    {
+      "type": "smelting",
+      "recipe_id": "smelt",
+      "ingredient": "fullmod:magic_ore",
+      "result": "fullmod:magic_gem",
+      "experience": 0.7,
+      "cooking_time": 200,
+      "result_nbt": "{Charge:5}"
+    },
+    {
+      "type": "blasting",
+      "recipe_id": "blast",
+      "ingredient": "fullmod:magic_ore",
+      "result": "fullmod:magic_gem",
+      "experience": 0.1,
+      "cooking_time": 100
+    },
+    {
+      "type": "smoking",
+      "recipe_id": "smoke",
+      "ingredient": "minecraft:beef",
+      "result": "fullmod:steak-2",
+      "experience": 0.1,
+      "cooking_time": 100
+    },
+    {
+      "type": "campfire_cooking",
+      "recipe_id": "campfire",
+      "ingredient": "minecraft:beef",
+      "result": "fullmod:steak-2",
+      "experience": 0.35,
+      "cooking_time": 300
+    },
+    {
+      "type": "stonecutting",
+      "recipe_id": "cut",
+      "ingredient": "fullmod:magic_ore",
+      "result": "fullmod:magic_gem",
+      "count": 2,
+      "result_nbt": "{Charge:5}"
+    },
+    {
+      "type": "smithing_transform",
+      "recipe_id": "smith",
+      "template": "minecraft:netherite_upgrade_smithing_template",
+      "base": "minecraft:iron_axe",
+      "addition": "fullmod:magic_gem",
+      "result": "fullmod:magic_axe",
+      "result_nbt": "{Charge:5}"
+    }
+  ],
+  "recipe_types": [
+    {
+      "type_id": "crushing",
+      "inputs": 3,
+      "fields": [
+        {
+          "name": "time",
+          "data_type": "integer",
+          "default": 100
+        },
+        {
+          "name": "needs_water",
+          "data_type": "boolean",
+          "default": null
+        },
+        {
+          "name": "energy",
+          "data_type": "long",
+          "default": 5000000000
+        },
+        {
+          "name": "bonus_chance",
+          "data_type": "decimal",
+          "default": 0.25
+        },
+        {
+          "name": "sound_name",
+          "data_type": "text",
+          "default": "crunch"
+        },
+        {
+          "name": "spot",
+          "data_type": "block_pos",
+          "default": null
+        }
+      ]
+    },
+    {
+      "type_id": "melting",
+      "inputs": 1,
+      "fields": []
+    }
+  ],
+  "loot_tables": [
+    {
+      "table_id": "chests/treasure",
+      "table_type": "chest",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 3,
+          "bonus_rolls": 1.0,
+          "entries": [
+            {
+              "item_id": "magic_gem",
+              "weight": 5,
+              "count_min": 1,
+              "count_max": 4,
+              "conditions": [],
+              "functions": [
+                "set_count",
+                "enchant_randomly",
+                "apply_bonus",
+                "explosion_decay",
+                "copy_name",
+                "furnace_smelt",
+                "looting_enchant",
+                "set_nbt",
+                "exploration_map"
+              ]
+            },
+            {
+              "item_id": "minecraft:diamond",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [
+                "random_chance"
+              ],
+              "functions": [],
+              "condition_params": {
+                "random_chance": {
+                  "chance": 0.3
+                }
+              }
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "table_id": "blocks/ghost",
+      "table_type": "block",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "magic_gem",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [
+                "survives_explosion",
+                "killed_by_player",
+                "match_tool",
+                "silk_touch",
+                "without_silk_touch",
+                "biome",
+                "random_chance_with_looting"
+              ],
+              "functions": [],
+              "condition_params": {
+                "match_tool": {
+                  "items": [
+                    "minecraft:shears",
+                    "magic_hoe"
+                  ]
+                }
+              }
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "table_id": "blocks/odd_tagged",
+      "table_type": "block",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "magic_gem",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [
+                "match_tool"
+              ],
+              "functions": [],
+              "condition_params": {
+                "match_tool": {
+                  "items": "#minecraft:axes"
+                }
+              }
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "table_id": "chests/gem",
+      "table_type": "chest",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "magic_gem",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": []
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "table_id": "chests/surprise",
+      "table_type": "chest",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "minecraft:planks",
+              "weight": 1,
+              "count_min": 3,
+              "count_max": 3,
+              "conditions": [],
+              "functions": [],
+              "entry_type": "tag"
+            }
+          ],
+          "conditions": []
+        },
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "chests/gem",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": [],
+              "entry_type": "table"
+            }
+          ],
+          "conditions": []
+        },
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": [],
+              "entry_type": "empty"
+            }
+          ],
+          "conditions": []
+        },
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "minecraft:stick",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [
+                "biome"
+              ],
+              "functions": [
+                "set_nbt"
+              ],
+              "function_params": {
+                "set_nbt": {
+                  "nbt": "{Charge:5}"
+                }
+              },
+              "condition_params": {
+                "biome": {
+                  "biomes": [
+                    "dry_flats",
+                    "minecraft:plains"
+                  ]
+                }
+              }
+            }
+          ],
+          "conditions": []
+        },
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "minecraft:bone",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [
+                "biome"
+              ],
+              "functions": [
+                "set_nbt"
+              ],
+              "function_params": {
+                "set_nbt": {
+                  "nbt": "{Charge:5}"
+                }
+              },
+              "condition_params": {
+                "biome": {
+                  "biomes": [
+                    "crystal_caves"
+                  ]
+                }
+              }
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "table_id": "chests/maps",
+      "table_type": "chest",
+      "pools": [
+        {
+          "rolls_min": 1,
+          "rolls_max": 1,
+          "bonus_rolls": 0.0,
+          "entries": [
+            {
+              "item_id": "minecraft:map",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": [
+                "exploration_map"
+              ],
+              "function_params": {
+                "exploration_map": {
+                  "zoom": 1
+                }
+              }
+            },
+            {
+              "item_id": "minecraft:book",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": [
+                "enchant_randomly"
+              ],
+              "function_params": {
+                "enchant_randomly": {
+                  "enchantments": [
+                    "minecraft:mending"
+                  ]
+                }
+              }
+            },
+            {
+              "item_id": "minecraft:gold_ingot",
+              "weight": 1,
+              "count_min": 1,
+              "count_max": 1,
+              "conditions": [],
+              "functions": [
+                "looting_enchant"
+              ],
+              "function_params": {
+                "looting_enchant": {
+                  "min": 1,
+                  "max": 3
+                }
+              }
+            }
+          ],
+          "conditions": []
+        }
+      ]
+    }
+  ],
+  "advancements": [
+    {
+      "advancement_id": "root",
+      "display": {
+        "icon": "fullmod:magic_gem",
+        "title": "Title",
+        "description": "Text",
+        "frame": "task",
+        "show_toast": true,
+        "announce_to_chat": true,
+        "hidden": false
+      },
+      "criteria": [
+        {
+          "name": "t",
+          "trigger": "minecraft:tick",
+          "conditions": {}
+        }
+      ]
+    },
+    {
+      "advancement_id": "eat",
+      "display": {
+        "icon": "steak-2",
+        "title": "Title",
+        "description": "Text",
+        "frame": "goal",
+        "show_toast": true,
+        "announce_to_chat": true,
+        "hidden": false
+      },
+      "criteria": [
+        {
+          "name": "a",
+          "trigger": "minecraft:consume_item",
+          "conditions": {}
+        },
+        {
+          "name": "b",
+          "trigger": "minecraft:inventory_changed",
+          "conditions": {}
+        }
+      ],
+      "parent": "root",
+      "requirements": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "advancement_id": "kill",
+      "display": {
+        "icon": "minecraft:bow",
+        "title": "Title",
+        "description": "Text",
+        "frame": "challenge",
+        "show_toast": true,
+        "announce_to_chat": true,
+        "hidden": false
+      },
+      "criteria": [
+        {
+          "name": "k",
+          "trigger": "minecraft:player_killed_entity",
+          "conditions": {}
+        }
+      ],
+      "parent": "root"
+    },
+    {
+      "advancement_id": "empty",
+      "display": {
+        "icon": "fullmod:magic_gem",
+        "title": "Title",
+        "description": "Text",
+        "frame": "task",
+        "show_toast": true,
+        "announce_to_chat": true,
+        "hidden": false
+      },
+      "criteria": [],
+      "parent": "root"
+    }
+  ],
+  "event_handlers": [
+    {
+      "event_type": "player_join",
+      "handler_name": "on0",
+      "priority": "highest",
+      "body_lines": [
+        "LOGGER.info(\"player_join is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "player_leave",
+      "handler_name": "on1",
+      "priority": "high",
+      "body_lines": [
+        "LOGGER.info(\"player_leave is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "player_respawn",
+      "handler_name": "on2",
+      "priority": "normal",
+      "body_lines": [
+        "LOGGER.info(\"player_respawn is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "player_attack_entity",
+      "handler_name": "on3",
+      "priority": "low",
+      "body_lines": [
+        "LOGGER.info(\"player_attack_entity is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "player_interact_block",
+      "handler_name": "on4",
+      "priority": "lowest",
+      "body_lines": [
+        "LOGGER.info(\"player_interact_block is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "block_break",
+      "handler_name": "on5",
+      "priority": "highest",
+      "body_lines": [
+        "LOGGER.info(\"block_break is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "block_place",
+      "handler_name": "on6",
+      "priority": "high",
+      "body_lines": [
+        "LOGGER.info(\"block_place is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "entity_spawn",
+      "handler_name": "on7",
+      "priority": "normal",
+      "body_lines": [
+        "LOGGER.info(\"entity_spawn is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "entity_death",
+      "handler_name": "on8",
+      "priority": "low",
+      "body_lines": [
+        "LOGGER.info(\"entity_death is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "server_starting",
+      "handler_name": "on9",
+      "priority": "lowest",
+      "body_lines": [
+        "LOGGER.info(\"server_starting is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "server_started",
+      "handler_name": "on10",
+      "priority": "highest",
+      "body_lines": [
+        "LOGGER.info(\"server_started is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "server_stopping",
+      "handler_name": "on11",
+      "priority": "high",
+      "body_lines": [
+        "LOGGER.info(\"server_stopping is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "world_load",
+      "handler_name": "on13",
+      "priority": "low",
+      "body_lines": [
+        "LOGGER.info(\"world_load is hooked up\");"
+      ]
+    },
+    {
+      "event_type": "world_tick",
+      "handler_name": "tick",
+      "priority": "low",
+      "body_lines": []
+    },
+    {
+      "event_type": "player_join",
+      "handler_name": "joinFirst",
+      "priority": "highest",
+      "body_lines": []
+    }
+  ],
+  "sounds": [
+    {
+      "sound_id": "magic_hum",
+      "subtitle": null,
+      "variants": [],
+      "fixed_range": null
+    },
+    {
+      "sound_id": "entity.shadow-beast/growl",
+      "subtitle": "Shadow beast growls",
+      "variants": [
+        {
+          "sound": "beast/growl_1",
+          "is_event": false,
+          "volume": 0.8,
+          "pitch": 0.7,
+          "weight": 3,
+          "stream": false,
+          "attenuation_distance": 32
+        },
+        {
+          "sound": "fullmod:beast/growl_2",
+          "is_event": false,
+          "volume": 1.0,
+          "pitch": 1.0,
+          "weight": 1,
+          "stream": true,
+          "attenuation_distance": 16
+        },
+        {
+          "sound": "minecraft:entity.wolf.growl",
+          "is_event": true,
+          "volume": 1.0,
+          "pitch": 1.0,
+          "weight": 1,
+          "stream": false,
+          "attenuation_distance": 16
+        },
+        {
+          "sound": "magic_hum",
+          "is_event": true,
+          "volume": 1.0,
+          "pitch": 1.0,
+          "weight": 1,
+          "stream": false,
+          "attenuation_distance": 16
+        }
+      ],
+      "fixed_range": null
+    },
+    {
+      "sound_id": "bell",
+      "subtitle": null,
+      "variants": [
+        {
+          "sound": "minecraft:block.bell.use",
+          "is_event": true,
+          "volume": 1.0,
+          "pitch": 1.0,
+          "weight": 1,
+          "stream": false,
+          "attenuation_distance": 16
+        }
+      ],
+      "fixed_range": 48.0
+    }
+  ],
+  "particles": [
+    {
+      "particle_id": "gem_spark",
+      "shape": "point",
+      "count": 30,
+      "size": 1.0,
+      "angle": 25.0,
+      "spread": 0.0,
+      "speed": 0.2,
+      "min_lifetime": 100,
+      "max_lifetime": 120,
+      "gravity": 0.5,
+      "collision": true,
+      "colors": [
+        16777215
+      ],
+      "fade_out": false,
+      "glowing": true,
+      "scale": 0.25
+    },
+    {
+      "particle_id": "magic/puff",
+      "shape": "sphere",
+      "count": 40,
+      "size": 1.0,
+      "angle": 25.0,
+      "spread": 0.1,
+      "speed": 0.1,
+      "min_lifetime": 80,
+      "max_lifetime": 80,
+      "gravity": 0.0,
+      "collision": true,
+      "colors": [
+        16711680,
+        65280,
+        255
+      ],
+      "fade_out": true,
+      "glowing": false,
+      "scale": 0.25
+    },
+    {
+      "particle_id": "halo",
+      "shape": "ring",
+      "count": 50,
+      "size": 1.0,
+      "angle": 25.0,
+      "spread": 0.0,
+      "speed": 0.01,
+      "min_lifetime": 80,
+      "max_lifetime": 80,
+      "gravity": 0.0,
+      "collision": false,
+      "colors": [
+        16764928
+      ],
+      "fade_out": false,
+      "glowing": false,
+      "scale": 0.25
+    },
+    {
+      "particle_id": "geyser",
+      "shape": "cone",
+      "count": 60,
+      "size": 1.0,
+      "angle": 25.0,
+      "spread": 0.0,
+      "speed": 0.3,
+      "min_lifetime": 60,
+      "max_lifetime": 80,
+      "gravity": 1.0,
+      "collision": true,
+      "colors": [
+        11591935,
+        3170559
+      ],
+      "fade_out": false,
+      "glowing": false,
+      "scale": 0.25
+    },
+    {
+      "particle_id": "beam",
+      "shape": "line",
+      "count": 40,
+      "size": 4.0,
+      "angle": 25.0,
+      "spread": 0.0,
+      "speed": 0.0,
+      "min_lifetime": 80,
+      "max_lifetime": 80,
+      "gravity": 0.0,
+      "collision": true,
+      "colors": [
+        16728319
+      ],
+      "fade_out": true,
+      "glowing": false,
+      "scale": 0.25
+    }
+  ],
+  "potions": [
+    {
+      "potion_id": "focus",
+      "effects": [
+        {
+          "effect": "minecraft:speed",
+          "duration": 1200,
+          "amplifier": 1
+        },
+        {
+          "effect": "night_vision",
+          "duration": 600,
+          "amplifier": 0
+        }
+      ],
+      "name": null
+    },
+    {
+      "potion_id": "deep/focus-2",
+      "effects": [
+        {
+          "effect": "minecraft:regeneration",
+          "duration": 200,
+          "amplifier": 0
+        }
+      ],
+      "name": "Deep Focus"
+    }
+  ],
+  "commands": [
+    {
+      "name": "fulltest",
+      "permission": 0,
+      "body_lines": [],
+      "children": [
+        {
+          "name": "word",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "word",
+              "reply": "word is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "string",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "string",
+              "reply": "string is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "text",
+              "reply": "text is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "integer",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "integer",
+              "reply": "integer is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "decimal",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "decimal",
+              "reply": "decimal is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "boolean",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "boolean",
+              "reply": "boolean is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "player",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "player",
+              "reply": "player is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "players",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "players",
+              "reply": "players is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "entity",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "entity",
+              "reply": "entity is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "entities",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "entities",
+              "reply": "entities is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "block_pos",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "block_pos",
+              "reply": "block_pos is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "item",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "item",
+              "reply": "item is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "block",
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "value",
+              "argument": "block",
+              "reply": "block is {value}! {nothing}",
+              "permission": 0,
+              "body_lines": [],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "aliases": [
+        "ft"
+      ]
+    },
+    {
+      "name": "add",
+      "reply": "Say what to add",
+      "permission": 0,
+      "body_lines": [],
+      "children": [
+        {
+          "name": "a",
+          "argument": "integer",
+          "min_value": 1,
+          "permission": 0,
+          "body_lines": [],
+          "children": [
+            {
+              "name": "b",
+              "argument": "integer",
+              "max_value": 100,
+              "permission": 2,
+              "body_lines": [
+                "LOGGER.info(\"Adding for {}\", source.getTextName());",
+                "return a + b;"
+              ],
+              "children": []
+            },
+            {
+              "name": "half-of",
+              "permission": 0,
+              "body_lines": [],
+              "children": [
+                {
+                  "name": "c",
+                  "argument": "decimal",
+                  "min_value": 0.5,
+                  "max_value": 9,
+                  "reply": "",
+                  "permission": 0,
+                  "body_lines": [
+                    "if (c > 5) return 0;"
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "aliases": []
+    }
+  ],
+  "attachments": [
+    {
+      "attachment_id": "mana",
+      "target": "player",
+      "fields": [
+        {
+          "name": "some_boolean",
+          "data_type": "boolean",
+          "default": true
+        },
+        {
+          "name": "some_integer",
+          "data_type": "integer",
+          "default": 7
+        },
+        {
+          "name": "some_long",
+          "data_type": "long",
+          "default": 1099511627776
+        },
+        {
+          "name": "some_decimal",
+          "data_type": "decimal",
+          "default": 1.5
+        },
+        {
+          "name": "some_text",
+          "data_type": "text",
+          "default": "say \"hi\""
+        },
+        {
+          "name": "some_block_pos",
+          "data_type": "block_pos",
+          "default": null
+        }
+      ],
+      "copy_on_death": true
+    },
+    {
+      "attachment_id": "lost-on/death",
+      "target": "player",
+      "fields": [
+        {
+          "name": "count",
+          "data_type": "integer",
+          "default": 1
+        }
+      ],
+      "copy_on_death": false
+    },
+    {
+      "attachment_id": "entity_info",
+      "target": "entity",
+      "fields": [
+        {
+          "name": "count",
+          "data_type": "integer",
+          "default": 5
+        }
+      ],
+      "copy_on_death": false
+    },
+    {
+      "attachment_id": "chunk_info",
+      "target": "chunk",
+      "fields": [
+        {
+          "name": "count",
+          "data_type": "integer",
+          "default": 5
+        }
+      ],
+      "copy_on_death": false
+    },
+    {
+      "attachment_id": "world_info",
+      "target": "world",
+      "fields": [
+        {
+          "name": "count",
+          "data_type": "integer",
+          "default": 5
+        }
+      ],
+      "copy_on_death": false
+    }
+  ],
+  "packets": [
+    {
+      "packet_id": "cast_spell",
+      "direction": "to_server",
+      "fields": [
+        {
+          "name": "some_boolean",
+          "data_type": "boolean",
+          "default": null
+        },
+        {
+          "name": "some_integer",
+          "data_type": "integer",
+          "default": null
+        },
+        {
+          "name": "some_long",
+          "data_type": "long",
+          "default": null
+        },
+        {
+          "name": "some_decimal",
+          "data_type": "decimal",
+          "default": null
+        },
+        {
+          "name": "some_text",
+          "data_type": "text",
+          "default": null
+        },
+        {
+          "name": "some_block_pos",
+          "data_type": "block_pos",
+          "default": null
+        }
+      ],
+      "body_lines": [
+        "FullmodAttachments.getMana(player).setSomeInteger(someInteger);",
+        "FullmodAttachments.getMana(player).setSomeText(someText + someBlockPos.toShortString());",
+        "FullmodNetwork.sendTo(player, new ShowManaPacket(someBoolean, someInteger, someLong, someDecimal, someText, someBlockPos));"
+      ]
+    },
+    {
+      "packet_id": "show-mana",
+      "direction": "to_client",
+      "fields": [
+        {
+          "name": "some_boolean",
+          "data_type": "boolean",
+          "default": null
+        },
+        {
+          "name": "some_integer",
+          "data_type": "integer",
+          "default": null
+        },
+        {
+          "name": "some_long",
+          "data_type": "long",
+          "default": null
+        },
+        {
+          "name": "some_decimal",
+          "data_type": "decimal",
+          "default": null
+        },
+        {
+          "name": "some_text",
+          "data_type": "text",
+          "default": null
+        },
+        {
+          "name": "some_block_pos",
+          "data_type": "block_pos",
+          "default": null
+        }
+      ],
+      "body_lines": [
+        "player.displayClientMessage(net.minecraft.network.chat.Component.literal(someText + someInteger), true);",
+        "client.getSoundManager();"
+      ]
+    },
+    {
+      "packet_id": "ping",
+      "direction": "to_server",
+      "fields": [],
+      "body_lines": [
+        "player.heal(1);"
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "screen_id": "gem_press",
+      "title": "Gem Press",
+      "block": "gem-press",
+      "width": 176,
+      "height": 166,
+      "widgets": [
+        {
+          "widget_type": "slot",
+          "x": 116,
+          "y": 34,
+          "width": 18,
+          "height": 18,
+          "text": "",
+          "color": 4210752,
+          "slot": 2,
+          "take_only": true,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "slot",
+          "x": 44,
+          "y": 20,
+          "width": 18,
+          "height": 18,
+          "text": "",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "slot",
+          "x": 44,
+          "y": 48,
+          "width": 18,
+          "height": 18,
+          "text": "",
+          "color": 4210752,
+          "slot": 1,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "progress_bar",
+          "x": 74,
+          "y": 38,
+          "width": 30,
+          "height": 8,
+          "text": "",
+          "color": 3055183,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "progress",
+          "max_value": "goal",
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "progress_bar",
+          "x": 8,
+          "y": 20,
+          "width": 8,
+          "height": 46,
+          "text": "",
+          "color": 14708768,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "progress",
+          "max_value": 100,
+          "upward": true,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "label",
+          "x": 74,
+          "y": 50,
+          "width": 0,
+          "height": 9,
+          "text": "{progress}/{goal}",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "label",
+          "x": 74,
+          "y": 26,
+          "width": 0,
+          "height": 9,
+          "text": "x{speed}",
+          "color": 8405152,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "label",
+          "x": 90,
+          "y": 6,
+          "width": 0,
+          "height": 9,
+          "text": "{target}",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "button",
+          "x": 138,
+          "y": 18,
+          "width": 32,
+          "height": 14,
+          "text": "Reset",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": [
+            "entity.setProgress(0);",
+            "player.closeContainer();"
+          ]
+        },
+        {
+          "widget_type": "button",
+          "x": 138,
+          "y": 34,
+          "width": 32,
+          "height": 14,
+          "text": "Fast",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": [
+            "entity.setGoal(20);"
+          ]
+        },
+        {
+          "widget_type": "text_field",
+          "x": 74,
+          "y": 62,
+          "width": 80,
+          "height": 14,
+          "text": "",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "label",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "image",
+          "x": 22,
+          "y": 34,
+          "width": 16,
+          "height": 16,
+          "text": "",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "gem_icon",
+          "body_lines": []
+        }
+      ],
+      "show_player_inventory": true
+    },
+    {
+      "screen_id": "dial",
+      "title": "Dial",
+      "block": "fullmod:machines/ticker",
+      "width": 176,
+      "height": 120,
+      "widgets": [
+        {
+          "widget_type": "label",
+          "x": 8,
+          "y": 24,
+          "width": 0,
+          "height": 9,
+          "text": "Count {some_integer}, {some_boolean}",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "label",
+          "x": 8,
+          "y": 52,
+          "width": 0,
+          "height": 9,
+          "text": "{some_long}, {some_text}",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "progress_bar",
+          "x": 8,
+          "y": 40,
+          "width": 160,
+          "height": 6,
+          "text": "",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "some_integer",
+          "max_value": 2000,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        }
+      ],
+      "show_player_inventory": false
+    },
+    {
+      "screen_id": "welcome",
+      "title": "Hello!",
+      "block": null,
+      "width": 200,
+      "height": 80,
+      "widgets": [
+        {
+          "widget_type": "label",
+          "x": 8,
+          "y": 24,
+          "width": 0,
+          "height": 9,
+          "text": "A screen with no \"block\"",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": []
+        },
+        {
+          "widget_type": "button",
+          "x": 60,
+          "y": 46,
+          "width": 80,
+          "height": 20,
+          "text": "Heal",
+          "color": 4210752,
+          "slot": 0,
+          "take_only": false,
+          "field_name": "",
+          "max_value": 100,
+          "upward": false,
+          "texture": "",
+          "body_lines": [
+            "player.heal(4);"
+          ],
+          "packet": "cast_spell",
+          "packet_values": [
+            "true",
+            "7",
+            "8",
+            "1.5",
+            "\"clicked\"",
+            "minecraft.player.blockPosition()"
+          ]
+        }
+      ],
+      "show_player_inventory": false
+    }
+  ],
+  "config": {
+    "sections": [
+      {
+        "name": "general",
+        "entries": [
+          {
+            "key": "enabled",
+            "value_type": "bool",
+            "default": true,
+            "comment": "Turns the mod on"
+          },
+          {
+            "key": "max_range",
+            "value_type": "int",
+            "default": 32,
+            "min_value": 1,
+            "max_value": 256
+          },
+          {
+            "key": "at-least",
+            "value_type": "int",
+            "default": 5,
+            "min_value": 1
+          },
+          {
+            "key": "anything",
+            "value_type": "int",
+            "default": -7
+          },
+          {
+            "key": "name",
+            "value_type": "string",
+            "default": "say \"hi\""
+          }
+        ],
+        "comment": "Main settings"
+      },
+      {
+        "name": "other",
+        "entries": [
+          {
+            "key": "name",
+            "value_type": "string",
+            "default": "x"
+          },
+          {
+            "key": "speed",
+            "value_type": "float",
+            "default": 1.5
+          },
+          {
+            "key": "chance",
+            "value_type": "float",
+            "default": 0.5,
+            "min_value": 0.0,
+            "max_value": 1.0
+          },
+          {
+            "key": "spec",
+            "value_type": "int",
+            "default": 1
+          },
+          {
+            "key": "config_path",
+            "value_type": "int",
+            "default": 1
+          },
+          {
+            "key": "_",
+            "value_type": "int",
+            "default": 1
+          }
+        ]
+      }
+    ]
+  },
+  "structure_pieces": [
+    {
+      "piece_id": "tower",
+      "width": 7,
+      "height": 6,
+      "depth": 7,
+      "blocks": {
+        "0 0 0": "stone_bricks",
+        "0 0 1": "stone_bricks",
+        "0 0 2": "stone_bricks",
+        "0 0 3": "stone_bricks",
+        "0 0 4": "stone_bricks",
+        "0 0 5": "stone_bricks",
+        "0 0 6": "stone_bricks",
+        "0 1 0": "stone_bricks",
+        "0 1 1": "stone_bricks",
+        "0 1 2": "stone_bricks",
+        "0 1 4": "stone_bricks",
+        "0 1 5": "stone_bricks",
+        "0 1 6": "stone_bricks",
+        "0 2 0": "stone_bricks",
+        "0 2 1": "stone_bricks",
+        "0 2 2": "stone_bricks",
+        "0 2 3": "stone_bricks",
+        "0 2 4": "stone_bricks",
+        "0 2 5": "stone_bricks",
+        "0 2 6": "stone_bricks",
+        "0 3 0": "stone_bricks",
+        "0 3 1": "stone_bricks",
+        "0 3 2": "stone_bricks",
+        "0 3 3": "stone_bricks",
+        "0 3 4": "stone_bricks",
+        "0 3 5": "stone_bricks",
+        "0 3 6": "stone_bricks",
+        "0 4 0": "stone_bricks",
+        "0 4 1": "stone_bricks",
+        "0 4 2": "stone_bricks",
+        "0 4 3": "stone_bricks",
+        "0 4 4": "stone_bricks",
+        "0 4 5": "stone_bricks",
+        "0 4 6": "stone_bricks",
+        "0 5 0": "stone_bricks",
+        "0 5 1": "stone_bricks",
+        "0 5 2": "stone_bricks",
+        "0 5 3": "stone_bricks",
+        "0 5 4": "stone_bricks",
+        "0 5 5": "stone_bricks",
+        "0 5 6": "stone_bricks",
+        "1 0 0": "stone_bricks",
+        "1 0 1": "stone_bricks",
+        "1 0 2": "stone_bricks",
+        "1 0 3": "stone_bricks",
+        "1 0 4": "stone_bricks",
+        "1 0 5": "stone_bricks",
+        "1 0 6": "stone_bricks",
+        "1 1 0": "stone_bricks",
+        "1 1 1": "minecraft:chest[facing=east,type=single,waterlogged=false]",
+        "1 1 2": "minecraft:air",
+        "1 1 3": "minecraft:air",
+        "1 1 4": "minecraft:air",
+        "1 1 5": "stone_block",
+        "1 1 6": "stone_bricks",
+        "1 2 0": "stone_bricks",
+        "1 2 1": "minecraft:air",
+        "1 2 2": "minecraft:air",
+        "1 2 3": "minecraft:air",
+        "1 2 4": "minecraft:air",
+        "1 2 5": "minecraft:air",
+        "1 2 6": "stone_bricks",
+        "1 3 0": "stone_bricks",
+        "1 3 1": "minecraft:air",
+        "1 3 2": "minecraft:air",
+        "1 3 3": "minecraft:air",
+        "1 3 4": "minecraft:air",
+        "1 3 5": "minecraft:air",
+        "1 3 6": "stone_bricks",
+        "1 4 0": "stone_bricks",
+        "1 4 1": "minecraft:air",
+        "1 4 2": "minecraft:air",
+        "1 4 3": "minecraft:air",
+        "1 4 4": "minecraft:air",
+        "1 4 5": "minecraft:air",
+        "1 4 6": "stone_bricks",
+        "1 5 0": "stone_bricks",
+        "1 5 1": "stone_bricks",
+        "1 5 2": "stone_bricks",
+        "1 5 3": "stone_bricks",
+        "1 5 4": "stone_bricks",
+        "1 5 5": "stone_bricks",
+        "1 5 6": "stone_bricks",
+        "2 0 0": "stone_bricks",
+        "2 0 1": "stone_bricks",
+        "2 0 2": "stone_bricks",
+        "2 0 3": "stone_bricks",
+        "2 0 4": "stone_bricks",
+        "2 0 5": "stone_bricks",
+        "2 0 6": "stone_bricks",
+        "2 1 0": "stone_bricks",
+        "2 1 1": "minecraft:air",
+        "2 1 2": "minecraft:air",
+        "2 1 3": "minecraft:air",
+        "2 1 4": "minecraft:air",
+        "2 1 5": "minecraft:air",
+        "2 1 6": "stone_bricks",
+        "2 2 0": "stone_bricks",
+        "2 2 1": "minecraft:air",
+        "2 2 2": "minecraft:air",
+        "2 2 3": "minecraft:air",
+        "2 2 4": "minecraft:air",
+        "2 2 5": "minecraft:air",
+        "2 2 6": "stone_bricks",
+        "2 3 0": "stone_bricks",
+        "2 3 1": "minecraft:air",
+        "2 3 2": "minecraft:air",
+        "2 3 3": "minecraft:air",
+        "2 3 4": "minecraft:air",
+        "2 3 5": "minecraft:air",
+        "2 3 6": "stone_bricks",
+        "2 4 0": "stone_bricks",
+        "2 4 1": "minecraft:air",
+        "2 4 2": "minecraft:air",
+        "2 4 3": "minecraft:air",
+        "2 4 4": "minecraft:air",
+        "2 4 5": "minecraft:air",
+        "2 4 6": "stone_bricks",
+        "2 5 0": "stone_bricks",
+        "2 5 1": "stone_bricks",
+        "2 5 2": "stone_bricks",
+        "2 5 3": "stone_bricks",
+        "2 5 4": "stone_bricks",
+        "2 5 5": "stone_bricks",
+        "2 5 6": "stone_bricks",
+        "3 0 0": "stone_bricks",
+        "3 0 1": "stone_bricks",
+        "3 0 2": "stone_bricks",
+        "3 0 4": "stone_bricks",
+        "3 0 5": "stone_bricks",
+        "3 0 6": "stone_bricks",
+        "3 1 1": "minecraft:air",
+        "3 1 2": "minecraft:air",
+        "3 1 3": "minecraft:air",
+        "3 1 4": "minecraft:air",
+        "3 1 5": "minecraft:air",
+        "3 2 0": "stone_bricks",
+        "3 2 1": "minecraft:air",
+        "3 2 2": "minecraft:air",
+        "3 2 3": "minecraft:air",
+        "3 2 4": "minecraft:air",
+        "3 2 5": "minecraft:air",
+        "3 2 6": "stone_bricks",
+        "3 3 0": "stone_bricks",
+        "3 3 1": "minecraft:air",
+        "3 3 2": "minecraft:air",
+        "3 3 3": "minecraft:air",
+        "3 3 4": "minecraft:air",
+        "3 3 5": "minecraft:air",
+        "3 3 6": "stone_bricks",
+        "3 4 0": "stone_bricks",
+        "3 4 1": "minecraft:air",
+        "3 4 2": "minecraft:air",
+        "3 4 3": "minecraft:air",
+        "3 4 4": "minecraft:air",
+        "3 4 5": "minecraft:air",
+        "3 4 6": "stone_bricks",
+        "3 5 0": "stone_bricks",
+        "3 5 1": "stone_bricks",
+        "3 5 2": "stone_bricks",
+        "3 5 4": "stone_bricks",
+        "3 5 5": "stone_bricks",
+        "3 5 6": "stone_bricks",
+        "4 0 0": "stone_bricks",
+        "4 0 1": "stone_bricks",
+        "4 0 2": "stone_bricks",
+        "4 0 3": "stone_bricks",
+        "4 0 4": "stone_bricks",
+        "4 0 5": "stone_bricks",
+        "4 0 6": "stone_bricks",
+        "4 1 0": "stone_bricks",
+        "4 1 1": "minecraft:air",
+        "4 1 2": "minecraft:air",
+        "4 1 3": "minecraft:air",
+        "4 1 4": "minecraft:air",
+        "4 1 5": "minecraft:air",
+        "4 1 6": "stone_bricks",
+        "4 2 0": "stone_bricks",
+        "4 2 1": "minecraft:air",
+        "4 2 2": "minecraft:air",
+        "4 2 3": "minecraft:air",
+        "4 2 4": "minecraft:air",
+        "4 2 5": "minecraft:air",
+        "4 2 6": "stone_bricks",
+        "4 3 0": "stone_bricks",
+        "4 3 1": "minecraft:air",
+        "4 3 2": "minecraft:air",
+        "4 3 3": "minecraft:air",
+        "4 3 4": "minecraft:air",
+        "4 3 5": "minecraft:air",
+        "4 3 6": "stone_bricks",
+        "4 4 0": "stone_bricks",
+        "4 4 1": "minecraft:air",
+        "4 4 2": "minecraft:air",
+        "4 4 3": "minecraft:air",
+        "4 4 4": "minecraft:air",
+        "4 4 5": "minecraft:air",
+        "4 4 6": "stone_bricks",
+        "4 5 0": "stone_bricks",
+        "4 5 1": "stone_bricks",
+        "4 5 2": "stone_bricks",
+        "4 5 3": "stone_bricks",
+        "4 5 4": "stone_bricks",
+        "4 5 5": "stone_bricks",
+        "4 5 6": "stone_bricks",
+        "5 0 1": "stone_bricks",
+        "5 0 2": "stone_bricks",
+        "5 0 3": "stone_bricks",
+        "5 0 4": "stone_bricks",
+        "5 0 5": "stone_bricks",
+        "5 0 6": "stone_bricks",
+        "5 1 0": "stone_bricks",
+        "5 1 1": "minecraft:furnace[facing=south,lit=false]",
+        "5 1 2": "minecraft:air",
+        "5 1 3": "minecraft:air",
+        "5 1 4": "minecraft:air",
+        "5 1 5": "minecraft:air",
+        "5 1 6": "stone_bricks",
+        "5 2 0": "stone_bricks",
+        "5 2 1": "minecraft:air",
+        "5 2 2": "minecraft:air",
+        "5 2 3": "minecraft:air",
+        "5 2 4": "minecraft:air",
+        "5 2 5": "minecraft:air",
+        "5 2 6": "stone_bricks",
+        "5 3 0": "stone_bricks",
+        "5 3 1": "minecraft:air",
+        "5 3 2": "minecraft:air",
+        "5 3 3": "minecraft:air",
+        "5 3 4": "minecraft:air",
+        "5 3 5": "minecraft:air",
+        "5 3 6": "stone_bricks",
+        "5 4 0": "stone_bricks",
+        "5 4 1": "minecraft:air",
+        "5 4 2": "minecraft:air",
+        "5 4 3": "minecraft:air",
+        "5 4 4": "minecraft:air",
+        "5 4 5": "minecraft:air",
+        "5 4 6": "stone_bricks",
+        "5 5 0": "stone_bricks",
+        "5 5 1": "stone_bricks",
+        "5 5 2": "stone_bricks",
+        "5 5 3": "stone_bricks",
+        "5 5 4": "stone_bricks",
+        "5 5 5": "stone_bricks",
+        "5 5 6": "stone_bricks",
+        "6 0 0": "stone_bricks",
+        "6 0 1": "stone_bricks",
+        "6 0 2": "stone_bricks",
+        "6 0 3": "stone_bricks",
+        "6 0 4": "stone_bricks",
+        "6 0 5": "stone_bricks",
+        "6 0 6": "stone_bricks",
+        "6 1 0": "stone_bricks",
+        "6 1 1": "stone_bricks",
+        "6 1 2": "stone_bricks",
+        "6 1 4": "stone_bricks",
+        "6 1 5": "stone_bricks",
+        "6 1 6": "stone_bricks",
+        "6 2 0": "stone_bricks",
+        "6 2 1": "stone_bricks",
+        "6 2 2": "stone_bricks",
+        "6 2 3": "stone_bricks",
+        "6 2 4": "stone_bricks",
+        "6 2 5": "stone_bricks",
+        "6 2 6": "stone_bricks",
+        "6 3 0": "stone_bricks",
+        "6 3 1": "stone_bricks",
+        "6 3 2": "stone_bricks",
+        "6 3 3": "stone_bricks",
+        "6 3 4": "stone_bricks",
+        "6 3 5": "stone_bricks",
+        "6 3 6": "stone_bricks",
+        "6 4 0": "stone_bricks",
+        "6 4 1": "stone_bricks",
+        "6 4 2": "stone_bricks",
+        "6 4 3": "stone_bricks",
+        "6 4 4": "stone_bricks",
+        "6 4 5": "stone_bricks",
+        "6 4 6": "stone_bricks",
+        "6 5 0": "stone_bricks",
+        "6 5 1": "stone_bricks",
+        "6 5 2": "stone_bricks",
+        "6 5 3": "stone_bricks",
+        "6 5 4": "stone_bricks",
+        "6 5 5": "stone_bricks",
+        "6 5 6": "stone_bricks"
+      },
+      "block_data": {
+        "1 1 1": {
+          "LootTable": "chests/gem"
+        }
+      },
+      "jigsaws": [
+        {
+          "x": 3,
+          "y": 1,
+          "z": 0,
+          "facing": "north",
+          "pool": "ways",
+          "name": "minecraft:empty",
+          "target": "fullmod:ways",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 6,
+          "y": 1,
+          "z": 3,
+          "facing": "east",
+          "pool": "ways",
+          "name": "minecraft:empty",
+          "target": "fullmod:ways",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 3,
+          "facing": "west",
+          "pool": "ways",
+          "name": "minecraft:empty",
+          "target": "fullmod:ways",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "z": 6,
+          "facing": "south",
+          "pool": "ways",
+          "name": "fullmod:towers",
+          "target": "fullmod:ways",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 3,
+          "y": 5,
+          "z": 3,
+          "facing": "up",
+          "pool": "roofs",
+          "name": "minecraft:empty",
+          "target": "fullmod:roofs",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "z": 3,
+          "facing": "up",
+          "pool": "altars",
+          "name": "minecraft:empty",
+          "target": "fullmod:altars",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "z": 0,
+          "facing": "north",
+          "pool": "paths",
+          "name": "minecraft:empty",
+          "target": "fullmod:paths",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    },
+    {
+      "piece_id": "hall",
+      "width": 3,
+      "height": 4,
+      "depth": 9,
+      "blocks": {
+        "0 0 0": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 1": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 2": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 3": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 4": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 5": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 6": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 7": "minecraft:stripped_oak_log[axis=z]",
+        "0 0 8": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 0": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 1": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 2": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 3": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 4": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 5": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 6": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 7": "minecraft:stripped_oak_log[axis=z]",
+        "0 1 8": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 0": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 1": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 2": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 3": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 4": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 5": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 6": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 7": "minecraft:stripped_oak_log[axis=z]",
+        "0 2 8": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 0": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 1": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 2": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 3": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 4": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 5": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 6": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 7": "minecraft:stripped_oak_log[axis=z]",
+        "0 3 8": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 0": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 1": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 2": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 3": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 4": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 5": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 6": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 7": "minecraft:stripped_oak_log[axis=z]",
+        "1 0 8": "minecraft:stripped_oak_log[axis=z]",
+        "1 1 1": "minecraft:air",
+        "1 1 2": "minecraft:air",
+        "1 1 3": "minecraft:rail[shape=south_east,waterlogged=false]",
+        "1 1 4": "minecraft:air",
+        "1 1 5": "minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]",
+        "1 1 6": "minecraft:crafter[crafting=false,orientation=west_up,triggered=false]",
+        "1 1 7": "minecraft:air",
+        "1 2 0": "minecraft:stripped_oak_log[axis=z]",
+        "1 2 1": "minecraft:air",
+        "1 2 2": "minecraft:air",
+        "1 2 3": "minecraft:air",
+        "1 2 4": "minecraft:air",
+        "1 2 5": "minecraft:air",
+        "1 2 6": "minecraft:air",
+        "1 2 7": "minecraft:air",
+        "1 2 8": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 0": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 1": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 2": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 3": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 4": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 5": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 6": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 7": "minecraft:stripped_oak_log[axis=z]",
+        "1 3 8": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 0": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 1": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 2": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 3": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 4": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 5": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 6": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 7": "minecraft:stripped_oak_log[axis=z]",
+        "2 0 8": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 0": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 1": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 2": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 3": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 4": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 5": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 6": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 7": "minecraft:stripped_oak_log[axis=z]",
+        "2 1 8": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 0": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 1": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 2": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 3": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 4": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 5": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 6": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 7": "minecraft:stripped_oak_log[axis=z]",
+        "2 2 8": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 0": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 1": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 2": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 3": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 4": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 5": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 6": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 7": "minecraft:stripped_oak_log[axis=z]",
+        "2 3 8": "minecraft:stripped_oak_log[axis=z]"
+      },
+      "block_data": {},
+      "jigsaws": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 8,
+          "facing": "south",
+          "pool": "minecraft:empty",
+          "name": "fullmod:ways",
+          "target": "minecraft:empty",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "facing": "north",
+          "pool": "towers",
+          "name": "minecraft:empty",
+          "target": "fullmod:towers",
+          "turns_into": "minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    },
+    {
+      "piece_id": "roof",
+      "width": 5,
+      "height": 3,
+      "depth": 5,
+      "blocks": {
+        "0 0 0": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "0 0 1": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "0 0 2": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "0 0 3": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "0 0 4": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "1 0 0": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "1 0 1": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "1 0 2": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "1 0 3": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "1 0 4": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "2 0 0": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "2 0 1": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "2 0 3": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "2 0 4": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "3 0 0": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "3 0 1": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "3 0 2": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "3 0 3": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "3 0 4": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "4 0 0": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "4 0 1": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "4 0 2": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "4 0 3": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "4 0 4": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+        "2 2 2": "minecraft:oak_sign[rotation=3,waterlogged=false]"
+      },
+      "block_data": {},
+      "jigsaws": [
+        {
+          "x": 2,
+          "y": 0,
+          "z": 2,
+          "facing": "down",
+          "pool": "minecraft:empty",
+          "name": "fullmod:roofs",
+          "target": "minecraft:empty",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    },
+    {
+      "piece_id": "path",
+      "width": 3,
+      "height": 1,
+      "depth": 6,
+      "blocks": {
+        "0 0 0": "minecraft:dirt_path",
+        "0 0 1": "minecraft:dirt_path",
+        "0 0 2": "minecraft:dirt_path",
+        "0 0 3": "minecraft:dirt_path",
+        "0 0 4": "minecraft:dirt_path",
+        "0 0 5": "minecraft:dirt_path",
+        "1 0 0": "minecraft:dirt_path",
+        "1 0 1": "minecraft:dirt_path",
+        "1 0 2": "minecraft:dirt_path",
+        "1 0 3": "minecraft:dirt_path",
+        "1 0 4": "minecraft:dirt_path",
+        "2 0 0": "minecraft:dirt_path",
+        "2 0 1": "minecraft:dirt_path",
+        "2 0 2": "minecraft:dirt_path",
+        "2 0 3": "minecraft:dirt_path",
+        "2 0 4": "minecraft:dirt_path",
+        "2 0 5": "minecraft:dirt_path"
+      },
+      "block_data": {},
+      "jigsaws": [
+        {
+          "x": 1,
+          "y": 0,
+          "z": 5,
+          "facing": "south",
+          "pool": "minecraft:empty",
+          "name": "fullmod:paths",
+          "target": "minecraft:empty",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    },
+    {
+      "piece_id": "altar",
+      "width": 1,
+      "height": 2,
+      "depth": 1,
+      "blocks": {
+        "0 1 0": "minecraft:gold_block"
+      },
+      "block_data": {},
+      "jigsaws": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "facing": "down",
+          "pool": "minecraft:empty",
+          "name": "fullmod:altars",
+          "target": "minecraft:empty",
+          "turns_into": "minecraft:air",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    },
+    {
+      "piece_id": "end",
+      "width": 3,
+      "height": 3,
+      "depth": 1,
+      "blocks": {
+        "0 0 0": "minecraft:stone_bricks",
+        "0 1 0": "minecraft:stone_bricks",
+        "0 2 0": "minecraft:stone_bricks",
+        "1 0 0": "minecraft:stone_bricks",
+        "1 2 0": "minecraft:stone_bricks",
+        "2 0 0": "minecraft:stone_bricks",
+        "2 1 0": "minecraft:stone_bricks",
+        "2 2 0": "minecraft:stone_bricks"
+      },
+      "block_data": {},
+      "jigsaws": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "facing": "south",
+          "pool": "minecraft:empty",
+          "name": "fullmod:towers",
+          "target": "minecraft:empty",
+          "turns_into": "minecraft:stone_bricks",
+          "top": "north",
+          "rollable": true
+        }
+      ]
+    }
+  ],
+  "structure_pools": [
+    {
+      "pool_id": "tower",
+      "entries": [
+        {
+          "piece": "tower",
+          "weight": 1,
+          "processors": "ruin",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "minecraft:empty"
+    },
+    {
+      "pool_id": "ways",
+      "entries": [
+        {
+          "piece": "hall",
+          "weight": 4,
+          "processors": "",
+          "follow_ground": false
+        },
+        {
+          "piece": "",
+          "weight": 1,
+          "processors": "",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "minecraft:empty"
+    },
+    {
+      "pool_id": "towers",
+      "entries": [
+        {
+          "piece": "tower",
+          "weight": 2,
+          "processors": "ruin",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "ends"
+    },
+    {
+      "pool_id": "roofs",
+      "entries": [
+        {
+          "piece": "roof",
+          "weight": 1,
+          "processors": "",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "minecraft:empty"
+    },
+    {
+      "pool_id": "altars",
+      "entries": [
+        {
+          "piece": "altar",
+          "weight": 1,
+          "processors": "",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "minecraft:empty"
+    },
+    {
+      "pool_id": "paths",
+      "entries": [
+        {
+          "piece": "path",
+          "weight": 1,
+          "processors": "",
+          "follow_ground": true
+        }
+      ],
+      "fallback": "minecraft:empty"
+    },
+    {
+      "pool_id": "ends",
+      "entries": [
+        {
+          "piece": "end",
+          "weight": 1,
+          "processors": "",
+          "follow_ground": false
+        }
+      ],
+      "fallback": "minecraft:empty"
+    }
+  ],
+  "processor_lists": [
+    {
+      "list_id": "ruin",
+      "processors": [
+        {
+          "kind": "replace",
+          "chance": 0.3,
+          "block": "stone_bricks",
+          "into": "mossy_stone_bricks"
+        },
+        {
+          "kind": "replace",
+          "chance": 0.2,
+          "block": "minecraft:mossy_stone_bricks",
+          "into": "stone_block"
+        },
+        {
+          "kind": "decay",
+          "chance": 0.05,
+          "block": "",
+          "into": ""
+        }
+      ]
+    }
+  ],
+  "structures": [
+    {
+      "structure_id": "tower",
+      "start_pool": "tower",
+      "biomes": [],
+      "steps": 4,
+      "spacing": 12,
+      "separation": 4,
+      "height": 0,
+      "underground": false,
+      "terrain": "beard_thin",
+      "max_distance": 80
+    }
+  ],
+  "terrain": {
+    "nodes": [
+      {
+        "node_id": "height",
+        "kind": "y_gradient",
+        "inputs": {},
+        "settings": {
+          "from_y": 0,
+          "to_y": 128,
+          "from_value": 1.0,
+          "to_value": -1.0
+        }
+      },
+      {
+        "node_id": "bumps",
+        "kind": "noise",
+        "inputs": {},
+        "settings": {
+          "noise": "minecraft:surface",
+          "xz_scale": 0.5,
+          "y_scale": 0.0
+        }
+      },
+      {
+        "node_id": "bumps_once",
+        "kind": "flat_cache",
+        "inputs": {
+          "input": "bumps"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "curve",
+        "kind": "spline",
+        "inputs": {
+          "input": "bumps_once"
+        },
+        "settings": {
+          "points": [
+            [
+              -0.6,
+              -0.4,
+              0.0
+            ],
+            [
+              0.0,
+              0.1,
+              0.8
+            ],
+            [
+              0.5,
+              0.3,
+              0.1
+            ]
+          ]
+        }
+      },
+      {
+        "node_id": "curve_once",
+        "kind": "cache_2d",
+        "inputs": {
+          "input": "curve"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "hills",
+        "kind": "add",
+        "inputs": {
+          "a": "height",
+          "b": "curve_once"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "lumps",
+        "kind": "noise",
+        "inputs": {},
+        "settings": {
+          "noise": "lump",
+          "xz_scale": 1.0,
+          "y_scale": 1.5
+        }
+      },
+      {
+        "node_id": "lumps_once",
+        "kind": "cache_once",
+        "inputs": {
+          "input": "lumps"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "lumps_cubed",
+        "kind": "cube",
+        "inputs": {
+          "input": "lumps_once"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "lumps_flat",
+        "kind": "half_negative",
+        "inputs": {
+          "input": "lumps_cubed"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "lumps_flatter",
+        "kind": "quarter_negative",
+        "inputs": {
+          "input": "lumps_flat"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "rough",
+        "kind": "add",
+        "inputs": {
+          "a": "hills",
+          "b": "lumps_flatter"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "holes",
+        "kind": "abs",
+        "inputs": {
+          "input": "lumps_once"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "holes_wide",
+        "kind": "square",
+        "inputs": {
+          "input": "holes"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "small",
+        "kind": "constant",
+        "inputs": {},
+        "settings": {
+          "value": -0.004
+        }
+      },
+      {
+        "node_id": "walls",
+        "kind": "add",
+        "inputs": {
+          "a": "holes_wide",
+          "b": "small"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "strong_walls",
+        "kind": "multiply",
+        "inputs": {
+          "a": "walls",
+          "b": 8
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "cut",
+        "kind": "min",
+        "inputs": {
+          "a": "rough",
+          "b": "strong_walls"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "deep",
+        "kind": "y_gradient",
+        "inputs": {},
+        "settings": {
+          "from_y": -64,
+          "to_y": -40,
+          "from_value": 1.0,
+          "to_value": -1.0
+        }
+      },
+      {
+        "node_id": "floor",
+        "kind": "max",
+        "inputs": {
+          "a": "cut",
+          "b": "deep"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "limits",
+        "kind": "clamp",
+        "inputs": {
+          "input": "floor"
+        },
+        "settings": {
+          "min": -0.9,
+          "max": 0.8
+        }
+      },
+      {
+        "node_id": "smooth",
+        "kind": "squeeze",
+        "inputs": {
+          "input": "limits"
+        },
+        "settings": {}
+      },
+      {
+        "node_id": "land",
+        "kind": "blend",
+        "inputs": {
+          "input": "smooth"
+        },
+        "settings": {}
+      }
+    ],
+    "output": "land",
+    "noises": [
+      {
+        "noise_id": "lump",
+        "first_octave": -6,
+        "amplitudes": [
+          1.0,
+          0.0,
+          0.5
+        ]
+      }
+    ],
+    "sea_level": 60,
+    "block": "stone_block",
+    "fluid": "minecraft:water",
+    "top_block": "minecraft:grass_block",
+    "under_block": "minecraft:coarse_dirt"
+  }
+}
