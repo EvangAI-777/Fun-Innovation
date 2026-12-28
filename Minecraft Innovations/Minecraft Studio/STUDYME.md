@@ -108,7 +108,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
 | **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI, particle and texture editors, looks for blocks and colors for the world, a seed scrubber and settings for server owners -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- released**, with the first window. Built and tried out on Windows for every change |
-| **4** | **IDE Shell + Explorer** | Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window was built in JavaFX and Compose, and [Charlie picked Compose](./desktop/PICKME.md) |
+| **4** | **IDE Shell + Explorer** | Compose Desktop application frame, Explorer panel, Properties panel, project management | **v0.6.0 -- released**, as `mcstudio-window.zip`. It started with the same window built in JavaFX and Compose, and [Charlie picked Compose](./desktop/PICKME.md) |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
@@ -474,7 +474,7 @@ This project is modular: it's a small repo inside a bigger one. Take this folder
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window, Layer 4 with the new window, and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*
 

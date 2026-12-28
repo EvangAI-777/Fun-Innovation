@@ -120,7 +120,7 @@ class Studio(private val remembers: Boolean) {
 
     fun set(property: String, text: String) = set(listOf(property), text)
 
-    fun set(way: Way, text: String) = attempt { mod.set(pick, way, text) }
+    fun set(way: Way, text: String): Unit = attempt { mod.set(pick, way, text) }
 
     fun isOpen(way: Way) = way in inside
 
@@ -133,19 +133,19 @@ class Studio(private val remembers: Boolean) {
         var new: Way? = null
         attempt {
             new = mod.add(pick, way, name)
-            inside = inside + setOf(way, new!!)
+            inside = inside + setOf(way, new)
         }
         return new
     }
 
     /** Take a value out. What was open after it in the same list has moved, so that closes. */
-    fun remove(way: Way) = attempt {
+    fun remove(way: Way): Unit = attempt {
         mod.remove(pick, way)
         val from = if (way.last() is Int) way.dropLast(1) else way
         inside = inside.filter { it.size <= from.size && it != way || it.take(from.size) != from }.toSet()
     }
 
-    fun addThing(group: String, id: String, template: String) = attempt {
+    fun addThing(group: String, id: String, template: String): Unit = attempt {
         val new = mod.add(group, id, template)
         ask = null
         opened[group] = true
@@ -154,14 +154,14 @@ class Studio(private val remembers: Boolean) {
         say("Added ${mod.undoLabel?.substringAfter(' ')}. Everything about it is in the properties.")
     }
 
-    fun removeThing() = attempt {
+    fun removeThing(): Unit = attempt {
         val name = OpenMod.nameOf(mod.thing(pick))
         mod.remove(pick)
         pick(Pick())
         say("Took out $name. Undo brings it back.")
     }
 
-    fun export(target: String, to: Path?) = attempt {
+    fun export(target: String, to: Path?): Unit = attempt {
         ask = null
         val folder = to ?: chooseFolder("Where should the $target project go?") ?: return
         say("Exported for $target: ${mod.export(target, folder)}")
@@ -184,14 +184,14 @@ class Studio(private val remembers: Boolean) {
         if (label != null) say("$what: $label")
     }
 
-    fun open(from: Path?) = attempt {
+    fun open(from: Path?): Unit = attempt {
         val file = from ?: choose("Open", FileDialog.LOAD) ?: return
         mod = OpenMod.open(file)
         pick(Pick())
         say("Opened $file")
     }
 
-    fun new(id: String, name: String) = attempt {
+    fun new(id: String, name: String): Unit = attempt {
         mod = OpenMod.new(id, name)
         ask = null
         pick(Pick())
@@ -256,7 +256,7 @@ class Studio(private val remembers: Boolean) {
         Action.KEYS -> ask = Ask.KEYS
     }
 
-    fun setKeys(action: Action, keys: String?) = attempt {
+    fun setKeys(action: Action, keys: String?): Unit = attempt {
         use(shortcuts.change(action, keys))
         say(if (keys == null) "${action.title} has no shortcut now." else "$keys is for ${action.title} now.")
     }

@@ -93,7 +93,7 @@ Before the Java/Kotlin transition, the Python export engine ships as `mcstudio.e
 | A first window: project tree, pictures, properties, new/open/save, undo, check and export | Medium | ✓ Done |
 | PyInstaller/Nuitka build configuration | Small | ✓ Done (PyInstaller) |
 | GitHub Actions workflow: build + upload release artifact | Small | ✓ Done |
-| GitHub Release automation on tag push | Small | ✓ Done, waiting for the first `mcstudio-v*` tag |
+| GitHub Release automation on tag push | Small | ✓ Done. The first `mcstudio-v*` tag came with v0.5.1, and v0.6.0 brought two files |
 | Smoke tests for the built binary | Small | ✓ Done: the terminal, the whole window, and a double-click |
 
 What the first window already covers of Layer 4, and what is left:
@@ -191,6 +191,19 @@ The Python model and export engine remain as the reference implementation and ca
 
 **Exit criteria:** Minecraft Studio v1.0.0. A downloadable desktop application where you can create a mod from scratch using visual tools or code, preview it in a live Minecraft instance, test it, and publish it -- all without leaving the application.
 
+### Next -- The Newest Minecraft
+
+Charlie's ask, from December 2026: export for the newest Minecraft too, next to the older ones that work today. That's 26.4.1 right now, and 1.21.4 is the newest one the exporters know. A lot changed in between. Minecraft needs Java 25, comes with readable names of its own, and has other rules for data and resource packs.
+
+| Task | Effort | Priority |
+|------|--------|----------|
+| Data packs and resource packs for the newest Minecraft | Medium | High |
+| Fabric, NeoForge, Forge, Quilt and Architectury for it, each as soon as that loader is ready | Large | High |
+| The names that Check knows, for the newest Minecraft | Small | High |
+| The same in Kotlin, for the new window | Medium | High |
+| Build the test mod for it, and run it in a real server and a real game window, like the others | Large | High |
+| 1.20.1, 1.20.4, 1.21.3 and 1.21.4 keep working | Medium | High |
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
@@ -234,7 +247,7 @@ Each layer is a usable product on its own:
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation. v0.5.3 adds a picture for each side of a block, looks for blocks, and shaders.
-- **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional. **It's built**, and comes with the v0.6.0 release as `mcstudio-window.zip`, next to `mcstudio.exe`.
+- **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional. **It's out** since 2026-12-28: [download](https://github.com/EvangAI-777/Fun-Innovation/releases) `mcstudio-window.zip`, next to `mcstudio.exe`.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
 
