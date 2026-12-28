@@ -1,5 +1,8 @@
 package mcstudio.desktop
 
+import mcstudio.export.TARGETS
+import mcstudio.export.export
+import mcstudio.model.ModProject
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.*
@@ -84,6 +87,91 @@ class SharedTest {
             assertFailsWith<IllegalArgumentException> { mod.set(hound, name, text) }
         assertFalse(mod.modified)
         assertFalse(mod.properties(hound).first { it.name == "entity_id" }.editable)
+    }
+
+    @Test
+    fun `new things work as they are, and are added once`() {
+        val mod = OpenMod(ModProject.read(mapOf("mod_id" to "gems", "name" to "Gems")).data())
+        var count = 0
+        for ((group, kind) in KINDS) for (template in kind.templates) {
+            val pick = mod.add(group, " new_$template ", template)
+            assertEquals("new_$template", OpenMod.nameOf(mod.thing(pick)))
+            assertEquals("Add ${kind.name} new_$template", mod.undoLabel)
+            count++
+            assertFailsWith<IllegalArgumentException> { mod.add(group, "new_$template", template) }
+            assertFailsWith<IllegalArgumentException> { mod.add(group, "Not good!", template) }
+        }
+        assertEquals("The mod already has an item called new_plain", assertFailsWith<IllegalArgumentException> { mod.add("items", "new_plain", "plain") }.message)
+        System.getenv("ADDED")?.let { OpenMod(mod.mod).save(java.nio.file.Path.of(it)) }
+        for (target in TARGETS.keys) export(ModProject.read(mod.mod), target)
+        repeat(count) { mod.undo() }
+        assertFalse(mod.modified)
+    }
+
+    @Test
+    fun `lists and maps can be changed`() {
+        val mod = OpenMod.example()
+        val before = mod.mod
+        val goals = mod.thing(hound)["goals"] as List<*>
+        val new = mod.add(hound, listOf("goals"))
+        assertEquals(listOf("goals", goals.size), new)
+        mod.set(hound, new + "goal_type", "panic")
+        mod.set(hound, new + "priority", "12")
+        assertEquals(goals + mapOf("goal_type" to "panic", "priority" to 12), mod.thing(hound)["goals"])
+        mod.remove(hound, new)
+        assertEquals(goals, mod.thing(hound)["goals"])
+        repeat(4) { mod.undo() }
+        assertEquals(before, mod.mod)
+
+        val item = mod.add("items", "pie", "plain")
+        assertFailsWith<IllegalArgumentException> { mod.set(item, listOf("food", "nutrition"), "5") }
+        assertTrue(mod.properties(item).first { it.name == "food" }.run { grows && !holds && !editable && !goes })
+        mod.add(item, listOf("food"))
+        mod.set(item, listOf("food", "nutrition"), "7")
+        assertEquals(listOf<Any>("food", "nutrition"), mod.properties(item, setOf(listOf("food"))).first { it.name == "nutrition" }.way)
+        assertTrue(mod.properties(item).first { it.name == "food" }.goes)
+        mod.remove(item, listOf("food"))
+        assertNull(mod.thing(item)["food"])
+        assertFailsWith<IllegalArgumentException> { mod.remove(item, listOf("item_id")) }
+
+        val recipe = mod.add("recipes", "box", "crafting_shaped")
+        assertFailsWith<IllegalArgumentException> { mod.add(recipe, listOf("key")) }
+        assertFailsWith<IllegalArgumentException> { mod.add(recipe, listOf("key"), "#") }
+        mod.add(recipe, listOf("key"), "P")
+        mod.set(recipe, listOf("key", "P"), "#minecraft:planks")
+        assertEquals(mapOf("#" to "minecraft:stick", "P" to "#minecraft:planks"), mod.thing(recipe)["key"])
+        mod.add(Pick(), listOf("authors"))
+        mod.set(Pick(), listOf("authors", 2), "Chicken")
+        assertEquals(listOf("Charlie", "Claude", "Chicken").takeLast(1), (mod.mod["authors"] as List<*>).takeLast(1))
+    }
+
+    /** Whatever says it can grow does, and whatever says it can go does. Undo brings all of it back. */
+    @Test
+    fun `every button in the properties works`() {
+        val mod = OpenMod.example()
+        val before = mod.mod
+        val wrong = mutableListOf<String>()
+        var tried = 0
+        for (pick in listOf(Pick()) + GROUPS.values.flatMap { group -> mod.things(group).indices.map { Pick(group, it) } }) {
+            val open = mutableSetOf<Way>()
+            while (true) if (!open.addAll(mod.properties(pick, open).filter { it.holds && it.way.last() != "blocks" }.map { it.way })) break
+            for (row in mod.properties(pick, open)) {
+                fun attempt(what: String, action: () -> Unit) {
+                    tried++
+                    try {
+                        action()
+                        check(mod.undo() != null) { "nothing happened" }
+                    } catch (error: Exception) {
+                        wrong += "$what ${row.way} of $pick ${OpenMod.nameOf(mod.thing(pick))}: $error"
+                    }
+                    if (mod.mod != before) wrong += "$what ${row.way} of $pick stays after undo"
+                }
+                if (row.grows) attempt("add to") { mod.add(pick, row.way, if (row.asks) row.names.firstOrNull() ?: "zz" else null) }
+                if (row.goes) attempt("take out") { mod.remove(pick, row.way) }
+            }
+        }
+        println("$tried buttons")
+        assertEquals("", wrong.groupBy { it.replace(Regex("\\d+| of Pick.*?:"), "") }.values.joinToString("\n") { "${it.size}x ${it[0]}" })
     }
 
     @Test
