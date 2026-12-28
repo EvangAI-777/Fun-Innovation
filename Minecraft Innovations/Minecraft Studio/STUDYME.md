@@ -173,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1412 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1413 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -351,6 +351,8 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | A mod's own table called `any_of/minecraft/planks` gets overwritten | The export | Ours | The table for the tag moves aside |
 | The map of a biome shows water lakes in rows where we never put them | The world gen preview | Ours | It follows the same rule as the export |
 | Land with a `cache_2d` around something that changes with height comes out different from the preview | Minecraft remembers one height, and which one depends on who asks | The mod | The Studio calls it an error, and suggests a `flat_cache` |
+| The box with the sparkles is empty for two seconds, a few times a minute | Two kinds fall out of the box long before their turn is over | The window | It goes on to the next kind when the last dot is gone |
+| "Export for..." falls off the edge of a small screen | The window was always 1280 wide | The window | It fits the screen, and can't get narrower than its buttons |
 | Windows can't download the repository | A folder called `Misc.`, because no name there may end with a dot | Ours | It's called `Misc` now |
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
@@ -370,7 +372,7 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 
 `mcstudio.exe` is one file. It needs no Python and no installation: double-click it. From Python it is `mcstudio window`.
 
-- **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken.
+- **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken. The chicken is also the icon. It hasn't noticed that either.
 - **On the left** is everything in the mod, by kind. Click a structure, a piece, a mob or a particle to see it. The village is the one that a world with that seed really gets, on its real land. "Another world" picks the next seed. Mobs are stand-ins, because the Studio has no models yet.
 - **On the right** are the properties. Double-click one to change it. Lists and IDs can't be changed there yet.
 - **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, Check, and Export for all 7 targets. What happened is written at the bottom.

@@ -20,8 +20,9 @@ from mcstudio.visual.properties import BLOCK_TEMPLATES, FOOD_TEMPLATES, TOOL_TEM
 from . import explorer, scene
 
 EXAMPLE = Path(__file__).with_name("example_mod.json")
+ICON = Path(__file__).with_name("chicken.png")  # packaging/draw_icon.py draws it
 EXAMPLE_SEED = 11  # a small village on a nice hill
-_SKY, _PANEL, _TEXT, _SOFT, _ACCENT = "#bcd7ee", "#25282d", "#e6e8ea", "#9aa1a9", "#3c8dde"
+_SKY, _PANEL, _TEXT, _SOFT, _ACCENT, _EDGE = "#bcd7ee", "#25282d", "#e6e8ea", "#9aa1a9", "#3c8dde", "#3a3f46"
 _TICK = 50  # milliseconds, like in the game
 
 
@@ -34,8 +35,7 @@ class StudioWindow:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.root = tk.Tk()
-        self.root.geometry("1280x780")
-        self.root.minsize(800, 500)
+        self.root.iconphoto(True, tk.PhotoImage(master=self.root, file=ICON))
         self.root.report_callback_exception = self._failed
         self.path: Path | None = None
         self.shown = None  # (group, index) of what is picked, or None for the mod itself
@@ -47,6 +47,7 @@ class StudioWindow:
         self._resizing: str | None = None
         self._style()
         self._build()
+        self._fit()
         self._start(ModProject.load(path or EXAMPLE), Path(path) if path else None)
         if path is None:
             self.say("This is the test mod that checks the Studio itself. It uses every feature there is. Look around, or start your own with New.")
@@ -61,19 +62,22 @@ class StudioWindow:
         style = ttk.Style(self.root)
         style.theme_use("clam")
         self.root.configure(bg=_PANEL)
-        style.configure(".", background=_PANEL, foreground=_TEXT, fieldbackground=_PANEL, bordercolor="#3a3f46", font=("Segoe UI", 10))
-        style.configure("TButton", padding=(10, 5), background="#363b42", relief="flat")
+        style.configure(".", background=_PANEL, foreground=_TEXT, fieldbackground=_PANEL, bordercolor=_EDGE, lightcolor=_PANEL, darkcolor=_PANEL, font=("Segoe UI", 10))
+        style.configure("TButton", width=-7, padding=(10, 5), background="#363b42", relief="flat")
         style.map("TButton", background=[("disabled", _PANEL), ("active", "#474d56")], foreground=[("disabled", "#666c73")])
         style.configure("TMenubutton", padding=(10, 5), background=_ACCENT, foreground="white", relief="flat")
         style.map("TMenubutton", background=[("active", "#5aa2ea")])
         style.configure("Treeview", rowheight=24, borderwidth=0, background=_PANEL, foreground=_TEXT)
-        style.configure("Vertical.TScrollbar", background="#474d56", troughcolor="#1b1d21", arrowcolor=_TEXT, relief="flat")
+        style.configure("Vertical.TScrollbar", background="#474d56", troughcolor="#1b1d21", arrowcolor=_TEXT, relief="flat",
+                        bordercolor="#1b1d21", lightcolor="#474d56", darkcolor="#474d56")
+        style.configure("Sash", background=_PANEL, bordercolor=_PANEL, lightcolor=_EDGE)
         style.map("Vertical.TScrollbar", background=[("disabled", _PANEL)])
-        style.map("Treeview", background=[("selected", _ACCENT)], foreground=[("selected", "white")])
+        style.map("Treeview", background=[("selected", _ACCENT)], foreground=[("selected", "white")],
+                  bordercolor=[("focus", _EDGE)], lightcolor=[("focus", _PANEL)])
         style.configure("Treeview.Heading", background="#363b42", foreground=_TEXT, relief="flat")
 
     def _build(self) -> None:
-        bar = ttk.Frame(self.root, padding=6)
+        self.bar = bar = ttk.Frame(self.root, padding=6)
         bar.pack(fill="x")
         self.buttons: dict[str, ttk.Button] = {}
         for name, action in (
@@ -131,11 +135,21 @@ class StudioWindow:
         columns.add(right, weight=2)
 
         below = ttk.Frame(rows)
-        self.output = tk.Text(below, height=6, bg="#1b1d21", fg=_TEXT, relief="flat", wrap="word", state="disabled", padx=8, pady=6)
+        self.output = tk.Text(below, height=6, bg="#1b1d21", fg=_TEXT, font=("Segoe UI", 10), relief="flat", highlightthickness=0, wrap="word", state="disabled", padx=8, pady=6)
         self.output.tag_configure("error", foreground="#ff7b72")
         self.output.tag_configure("warning", foreground="#e3b341")
         self._scrolled(below, self.output)
         rows.add(below, weight=1)
+
+    def _fit(self) -> None:
+        """Start as large as the screen allows, and never get so narrow that a button falls off."""
+        self.root.update_idletasks()
+        screen = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        least = min(self.bar.winfo_reqwidth(), screen[0]), min(500, screen[1])
+        # leaves room for the borders of the window, its title and the taskbar
+        wide, high = max(least[0], min(1280, screen[0] - 24)), max(least[1], min(780, screen[1] - 110))
+        self.root.minsize(*least)
+        self.root.geometry(f"{wide}x{high}+{(screen[0] - wide) // 2}+{max(0, (screen[1] - high - 80) // 2)}")
 
     @staticmethod
     def _scrolled(frame: ttk.Frame, widget) -> None:
@@ -431,8 +445,11 @@ class StudioWindow:
         self._area, self._frame, self._spark = area, 0, self._spark % len(particles)
 
     def _tick(self) -> None:
-        """One twentieth of a second of the particles, one kind after the other."""
         self.root.after(_TICK, self._tick)
+        self._show_frame()
+
+    def _show_frame(self) -> None:
+        """One twentieth of a second of the particles, one kind after the other."""
         self.canvas.delete("spark")
         if not self._frames:
             return
@@ -442,14 +459,15 @@ class StudioWindow:
             return
         x1, y1, x2, y2 = self._area
         size = min(x2 - x1, y2 - y1) / 9
-        half = max(1.5, scale * size * 0.8)
+        half, seen = max(1.5, scale * size * 0.8), False
         for dot in frames[self._frame]:
             across, down = scene.project_point(dot.x, dot.y, dot.z)
             x, y = (x1 + x2) / 2 + across * size, y1 + (y2 - y1) * 0.55 + down * size
             if x1 + half < x < x2 - half and y1 + half < y < y2 - half:
                 self.canvas.create_rectangle(x - half, y - half, x + half, y + half, fill=_hex(_faded(dot.color, dot.alpha)), outline="", tags="spark")
+                seen = seen or dot.alpha > 0.1
         self.canvas.create_text(x1 + 8, y1 + 6, text=name, anchor="nw", fill="#aeb9c9", font=("Segoe UI", 9), tags="spark")
-        self._frame += 1
+        self._frame = self._frame + 1 if seen or self._frame < 10 else len(frames)  # don't wait at an empty box until the last one is gone
 
 
 def _faded(color: int, alpha: float, behind: int = 0x1C2230) -> int:
@@ -484,6 +502,13 @@ def check_window(folder: str | Path) -> list[str]:
         wait(600)
         check(len(window.canvas.find_all()) > 2000, "the village of the first picture")
         check(len(window.canvas.find_withtag("spark")) > 5, "the sparkles of the first picture")
+        blue = window.bar.winfo_children()[-1]
+        check(blue.winfo_rootx() + blue.winfo_width() <= window.root.winfo_screenwidth(), "the whole Export button on this screen")
+        gap = 0
+        for _ in range(3 * 70):  # every kind has its turn, without its box staying empty
+            window._show_frame()
+            gap = 0 if len(window.canvas.find_withtag("spark")) > 1 else gap + 1
+            check(gap < 6, f"an empty box of {window._frames[window._spark][0]}")
         for group in explorer.GROUPS.values():
             for i in range(len(getattr(window.project, group))):
                 check(show(group, i) > 0, f"the picture of {group}/{i}")
