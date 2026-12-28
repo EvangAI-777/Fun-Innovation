@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 
 import pytest
 
-from .page import HTML
+from page import HTML
 
 EMPTY = {"meta", "link", "input", "br", "hr", "img"}
 

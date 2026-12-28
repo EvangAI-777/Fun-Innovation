@@ -23,27 +23,18 @@ import pytest
 HTML_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
-    "..",
-    "OMNI INNOVATIONS",
-    "Omni Writer",
     "omni-writer.html",
 )
 
 WRITEME_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
-    "..",
-    "OMNI INNOVATIONS",
-    "Omni Writer",
     "WRITEME.md",
 )
 
 JSON_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
-    "..",
-    "OMNI INNOVATIONS",
-    "Omni Writer",
     "Omni Writer.json",
 )
 

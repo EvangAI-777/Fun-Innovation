@@ -1,7 +1,7 @@
 """Tests for the Verse Engine poetry generator."""
 
 import re
-from .conftest import verse_engine
+from programs import verse_engine
 
 WORDS = verse_engine.WORDS
 VOICES = verse_engine.VOICES

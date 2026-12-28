@@ -1,6 +1,6 @@
 """Tests for generative-music.html."""
 
-from .page import run_page
+from page import run_page
 
 
 def test_the_play_button_takes_the_start_screen_away_too():

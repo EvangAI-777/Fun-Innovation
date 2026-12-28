@@ -1,7 +1,7 @@
 """Tests for the Living Story personality tracking system."""
 
 import pytest
-from .conftest import living_story
+from programs import living_story
 
 Personality = living_story.Personality
 LivingStory = living_story.LivingStory

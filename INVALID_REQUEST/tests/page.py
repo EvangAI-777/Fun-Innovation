@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-HTML = Path(__file__).resolve().parents[2] / "INVALID_REQUEST" / "HTML Files"
+HTML = Path(__file__).resolve().parents[1] / "HTML Files"
 
 PRETEND_PAGE = """
 const anything = new Proxy(() => {}, { get: (own, name) => name === Symbol.toPrimitive ? () => 0 : anything, set: () => true, apply: () => anything });

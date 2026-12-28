@@ -1,9 +1,9 @@
-"""Helpers to import modules from the INVALID_REQUEST directory (which has spaces in the path)."""
+"""Loads the two Python programs, whose folder has a space in its name."""
 
 import importlib.util
 from pathlib import Path
 
-_PYTHON_DIR = Path(__file__).resolve().parent.parent.parent / "INVALID_REQUEST" / "Python Files"
+_PYTHON_DIR = Path(__file__).resolve().parent.parent / "Python Files"
 
 
 def _load(name: str, filename: str):

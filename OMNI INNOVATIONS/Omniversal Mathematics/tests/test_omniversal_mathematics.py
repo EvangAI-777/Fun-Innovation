@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-FOLDER = Path(__file__).resolve().parents[2] / "OMNI INNOVATIONS" / "Omniversal Mathematics"
+FOLDER = Path(__file__).resolve().parents[1]
 PAGE = (FOLDER / "omniversal-mathematics.html").read_text(encoding="utf-8")
 NOTATION = (FOLDER / "MATHME.md").read_text(encoding="utf-8")
 MATH = re.search(r'<script id="math">(.*?)</script>', PAGE, re.S)[1]

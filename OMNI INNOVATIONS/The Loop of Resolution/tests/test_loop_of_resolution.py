@@ -15,7 +15,7 @@ import re
 import pytest
 
 PROJECT_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "..", "OMNI INNOVATIONS", "The Loop of Resolution"
+    os.path.dirname(__file__), ".."
 )
 HTML_PATH = os.path.join(PROJECT_DIR, "loop-of-resolution.html")
 LOOPME_PATH = os.path.join(PROJECT_DIR, "LOOPME.md")
@@ -112,7 +112,6 @@ class TestAccessibility:
 
     def test_home_link(self, html):
         assert 'href="https://evangai-777.github.io/Fun-Innovation/"' in html
-        assert os.path.isfile(os.path.join(PROJECT_DIR, "..", "..", "index.html"))
 
     def test_respects_reduced_motion(self, html):
         assert "@media (prefers-reduced-motion: reduce)" in html

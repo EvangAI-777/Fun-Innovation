@@ -20,9 +20,6 @@ import pytest
 HTML_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
-    "..",
-    "OMNI INNOVATIONS",
-    "Omniversal Calculator",
     "omniversal-calculator.html",
 )
 
@@ -133,11 +130,10 @@ class TestStructure:
         for op in ops:
             assert f'data-omniop="{op}"' in html, f"missing omni operator button: {op}"
 
-    def test_notation_file_exists(self):
-        notation_path = os.path.join(
-            os.path.dirname(__file__), "..", "..", "OMNI INNOVATIONS", "Omniversal Mathematics", "MATHME.md"
-        )
-        assert os.path.isfile(notation_path), "MATHME.md must exist"
+    def test_the_docs_lead_to_the_notation(self):
+        """Its rules live in the Omniversal Mathematics project, which may be somewhere else."""
+        with open(os.path.join(os.path.dirname(HTML_PATH), "CALCULATEME.md"), encoding="utf-8") as f:
+            assert re.search(r"https://\S*Omniversal%20Mathematics", f.read())
 
     def test_button_count_reasonable(self, html):
         count = html.count("calc-btn")

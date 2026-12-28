@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from .page import run_page
+from page import run_page
 
-PAGE = (Path(__file__).parents[2] / "INVALID_REQUEST/HTML Files/academic-planner.html").read_text("utf-8")
+PAGE = (Path(__file__).parents[1] / "HTML Files/academic-planner.html").read_text("utf-8")
 
 
 def test_quotes_survive_in_the_table():

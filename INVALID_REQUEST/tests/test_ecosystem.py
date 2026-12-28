@@ -1,6 +1,6 @@
 """Runs the real Ecosystem simulation, without drawing it."""
 
-from .page import run_page
+from page import run_page
 
 
 def test_nothing_grows_where_nobody_can_see_or_eat_it():

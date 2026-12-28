@@ -76,7 +76,7 @@ python3 "INVALID_REQUEST/Python Files/verse_engine.py"
 - **generative-music.html** -- Try the different moods. Each composition is unique and never repeats.
 - **academic-planner.html** -- Saves to localStorage. Use "Scan Document" to upload syllabi via OCR, as a picture or a PDF with any number of pages. Scanning loads its two libraries from the internet; everything else works offline. Template by Taylor University student Charles Harrell Johnson III.
 - **notes-organizer.html** -- Rich text, HTML, and markdown editing. Folders, import from JSON or HTML, export as JSON. Data persists in localStorage.
-- **living_story.py** -- Pays attention to *how* you engage, not just what you pick. Your ending depends on who you've been throughout. There are six, and 540 ways to get to them.
+- **living_story.py** -- Pays attention to *how* you engage, not just what you pick. Your ending depends on who you've been throughout. There are eight, and 540 ways to get to them.
 - **verse_engine.py** -- Five voices. Melancholic and surreal produce the most interesting output. Haikus are real 5-7-5, in any voice. Press Enter for another one.
 
 ## What the Checkup Found
@@ -84,7 +84,7 @@ python3 "INVALID_REQUEST/Python Files/verse_engine.py"
 In December 2026 all seven were run for real, not just read. The best finds:
 
 - **The invisible jungle.** In the Ecosystem, plants could sprout outside the world. They filled up the plant limit out there, and the herds starved to death in front of "300 plants". Every world we tried was dead within about a minute.
-- **Kindness didn't pay.** Two of the six endings of Living Story, the kind one and the detached one, could not be reached by any of the 540 ways to play it.
+- **Kindness didn't pay.** Two of the six endings Living Story had then, the kind one and the detached one, could not be reached by any of the 540 ways to play it.
 - **The poet who couldn't say "bright".** Twelve of the voices' own words were never used by the voice they belonged to.
 - **One wrong tag.** A `</div>` where a `</nav>` should be put the whole editor of the Notes Organizer under the sidebar instead of beside it.
 - **"Everything else works offline."** That's what this file said about the Academic Planner. Without internet, its first line of code stopped the whole page: an empty table and an Add button that did nothing.
@@ -107,7 +107,7 @@ Every project in this folder was built in a single session from a prompt the sys
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Every file in it also works alone: each app is one file. Its tests are in the big repo, in [`tests/invalid_request`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/invalid_request). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Every file in it also works alone: each app is one file. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 
