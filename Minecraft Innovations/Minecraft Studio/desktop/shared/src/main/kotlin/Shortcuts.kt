@@ -4,6 +4,7 @@ import java.util.prefs.Preferences
 
 /** What a shortcut can do, and the keys it starts with. */
 enum class Action(val title: String, val start: String) {
+    NEW("New", "Ctrl+N"),
     OPEN("Open", "Ctrl+O"),
     SAVE("Save", "Ctrl+S"),
     UNDO("Undo", "Ctrl+Z"),

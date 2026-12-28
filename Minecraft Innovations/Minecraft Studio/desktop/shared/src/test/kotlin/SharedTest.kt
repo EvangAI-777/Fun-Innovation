@@ -110,6 +110,17 @@ class SharedTest {
     }
 
     @Test
+    fun `a new mod starts empty`() {
+        val mod = OpenMod.new(OpenMod.idFor(" Shiny Things! "), " Shiny Things! ")
+        assertEquals(listOf("shiny_things", "Shiny Things!"), listOf(mod.mod["mod_id"], mod.name))
+        assertFalse(mod.modified)
+        mod.add("blocks", "ruby_ore", "ore")
+        mod.undo()
+        for (target in TARGETS.keys) export(ModProject.read(mod.mod), target)
+        assertFailsWith<IllegalArgumentException> { OpenMod.new("4 eggs", "4 eggs") }
+    }
+
+    @Test
     fun `lists and maps can be changed`() {
         val mod = OpenMod.example()
         val before = mod.mod

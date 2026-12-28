@@ -58,7 +58,7 @@ fun main(args: Array<String>) = application {
     val checking = args.firstOrNull() == "--check"  // a check starts the same way every time
     val studio = remember { Studio(remembers = !checking) }
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = { studio.leave(::exitApplication) },
         title = "${if (studio.modified) "* " else ""}${studio.name} - Minecraft Studio (Compose)",
         state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize()),
         onPreviewKeyEvent = {
@@ -72,7 +72,7 @@ fun main(args: Array<String>) = application {
 }
 
 /** A question in front of the window. */
-enum class Ask { ADD, EXPORT, KEYS }
+enum class Ask { NEW, LEAVE, ADD, EXPORT, KEYS }
 
 /** What the window shows. Changing any of it redraws whatever uses it. */
 class Studio(private val remembers: Boolean) {
@@ -90,6 +90,7 @@ class Studio(private val remembers: Boolean) {
     var zoom by mutableStateOf(1f)
     var move by mutableStateOf(Offset.Zero)
     var ask by mutableStateOf<Ask?>(null)
+    private var next: () -> Unit = {}  // what to do once the changes are saved or given up
     val opened = mutableStateMapOf<String, Boolean>()
     private var inside by mutableStateOf(setOf<Way>())  // the lists and maps that are open in the properties
     val output = mutableStateListOf(
@@ -190,10 +191,34 @@ class Studio(private val remembers: Boolean) {
         say("Opened $file")
     }
 
-    fun save(to: Path?) = attempt {
-        val file = to ?: mod.file ?: choose("Save", FileDialog.SAVE) ?: return
-        mod.save(file)
-        say("Saved $file")
+    fun new(id: String, name: String) = attempt {
+        mod = OpenMod.new(id, name)
+        ask = null
+        pick(Pick())
+        say("${mod.name} is ready. Press Add for its first block, and Export when you like it.")
+    }
+
+    /** Whether it's saved. Nobody has to pick a file. */
+    fun save(to: Path?): Boolean {
+        val file = to ?: mod.file ?: choose("Save", FileDialog.SAVE) ?: return false
+        attempt {
+            mod.save(file)
+            say("Saved $file")
+        }
+        return !mod.modified
+    }
+
+    /** Asks first if there are changes that would be lost. */
+    fun leave(then: () -> Unit) {
+        next = then
+        listening = null
+        if (mod.modified) ask = Ask.LEAVE else then()
+    }
+
+    fun leaveNow(saving: Boolean) {
+        if (saving && !save(null)) return
+        ask = null
+        next()
     }
 
     fun move(panel: Panel, to: Side) {
@@ -217,8 +242,9 @@ class Studio(private val remembers: Boolean) {
     }
 
     fun run(action: Action) = when (action) {
-        Action.OPEN -> open(null)
-        Action.SAVE -> save(null)
+        Action.NEW -> leave { ask = Ask.NEW }
+        Action.OPEN -> leave { open(null) }
+        Action.SAVE -> { save(null); Unit }
         Action.UNDO -> undo()
         Action.REDO -> redo()
         Action.ADD -> ask = Ask.ADD
@@ -329,6 +355,14 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
                 Box(place.background(color(theme.accent).copy(alpha = 0.3f)))
             }
             when (studio.ask) {
+                Ask.NEW -> Dialog(studio, "A new mod") { NewMod(studio) }
+                Ask.LEAVE -> Dialog(studio, "Save the changes to ${studio.name}?") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Press("Save") { studio.leaveNow(saving = true) }
+                        Press("Don't save") { studio.leaveNow(saving = false) }
+                        Press("Never mind") { studio.ask = null }
+                    }
+                }
                 Ask.ADD -> Dialog(studio, "Add something new") { AddThing(studio) }
                 Ask.EXPORT -> Dialog(studio, "Make a project out of the mod") { ExportTo(studio) }
                 Ask.KEYS -> Dialog(studio, "Your own shortcuts") { Keys(studio) }
@@ -342,6 +376,7 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
 private fun Tools(studio: Studio) = Row(
     Modifier.fillMaxWidth().background(color(studio.theme.raised)).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
 ) {
+    Press("New") { studio.run(Action.NEW) }
     Press("Open") { studio.run(Action.OPEN) }
     Press("Save") { studio.run(Action.SAVE) }
     Spacer(Modifier.width(10.dp))
@@ -366,6 +401,31 @@ private fun Dialog(studio: Studio, title: String, inside: @Composable () -> Unit
         Write(title, bold = true)
         inside()
     }
+}
+
+@Composable
+private fun NewMod(studio: Studio) {
+    var name by remember { mutableStateOf("") }
+    var id by remember { mutableStateOf<String?>(null) }  // null as long as it follows the name
+    var problem by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    fun make() {
+        studio.new(id ?: OpenMod.idFor(name), name)
+        if (studio.ask != null) problem = studio.output.last()
+    }
+    val enter = Modifier.fillMaxWidth().onPreviewKeyEvent {
+        (it.type == KeyEventType.KeyDown && it.key == Key.Enter && name.isNotBlank()).also { yes -> if (yes) make() }
+    }
+    Write("What is your mod called?", color = studio.theme.soft)
+    Field(name, { name = it }, enter.focusRequester(focus), "Shiny Things")
+    Write("Its ID. It can't change later", color = studio.theme.soft)
+    Field(id ?: OpenMod.idFor(name), { id = it }, enter, "shiny_things")
+    if (problem.isNotEmpty()) Write(problem, lines = 3)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Press("Make it", name.isNotBlank()) { make() }
+        Press("Never mind") { studio.ask = null }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @Composable
@@ -721,6 +781,26 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
         delay(20)
     }
     studio.pick(Pick())
+    // A mod from the very start
+    studio.set("version", "9.9.9")
+    type('N'.code, ctrl)
+    check(studio.ask == Ask.LEAVE) { "changes that would be lost" }
+    delay(200)
+    snap("leave")
+    studio.leaveNow(saving = true)
+    check(studio.ask == Ask.NEW && !studio.modified) { "saving first" }
+    delay(200)
+    snap("new")
+    studio.new("4 eggs", "4 eggs")
+    check(studio.ask == Ask.NEW) { "a wrong mod ID was taken" }
+    studio.new("shiny_things", "Shiny Things")
+    studio.addThing("blocks", "ruby_ore", "ore")
+    delay(200)
+    snap("started")
+    studio.export("fabric", folder.toPath())
+    check(File(folder, "shiny_things-fabric/build.gradle").exists()) { "exporting a new mod" }
+    studio.open(File(folder, "mod.json").toPath())
+    check(studio.properties.any { it.text == "9.9.9" }) { "the saved change" }
     val image = ImageBitmap(670, 560)
     val start = System.nanoTime()
     repeat(50) {

@@ -219,6 +219,11 @@ class OpenMod(mod: Thing, var file: Path? = null) {
     }
 
     companion object {
+        fun new(id: String, name: String) = OpenMod(ModProject.read(mapOf("mod_id" to id.trim(), "name" to name.trim())).data())
+
+        /** An ID for a mod with this name: "Shiny Things" is shiny_things. */
+        fun idFor(name: String) = name.trim().lowercase().replace(Regex("[^a-z0-9]"), "_").trim('_')
+
         fun open(file: Path) = OpenMod(ModProject.load(file).data(), file)
 
         @Suppress("UNCHECKED_CAST")
