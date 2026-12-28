@@ -72,7 +72,9 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
 - **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
-- **Everything goes on the open PR** — This is for any kind of work, in any project: fixes, features, audits, docs, tests, ideas Charlie said yes to. While Codex reads, keep working on a local branch and don't push, because a push starts Codex over. Whenever Codex comes back, with findings or without, put all of it on that same PR right away. Then update the PR's title and description and let Codex read it again. Don't save anything for another PR, and don't ask, unless Charlie said it should wait.
+- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
+  - **With findings:** put the fixes and all the waiting work on the current PR, update its title and description, and send it to Codex again.
+  - **Clean:** merge the current PR (when Charlie said to), then open a new PR with the waiting work.
 - **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
 
 ## Commit & Push Strategy
