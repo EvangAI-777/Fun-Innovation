@@ -17,7 +17,8 @@ EXPECTED_VOICES = {"melancholic", "hopeful", "surreal", "observational", "fierce
 EXPECTED_WORD_TYPES = {"nouns", "verbs", "adjectives"}
 EXPECTED_TEMPLATE_TYPES = {"simple", "medium", "complex", "question", "statement"}
 VALID_PLACEHOLDERS = {"{article}", "{adj}", "{adj2}", "{noun}", "{noun2}",
-                      "{verb}", "{verb2}", "{preposition}", "{connector}"}
+                      "{verb}", "{verb2}", "{preposition}", "{connector}",
+                      "{nouns}", "{do}"}
 
 
 # ---------------------------------------------------------------------------
@@ -276,3 +277,16 @@ class TestWhatTheDocsPromise:
         monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
         verse_engine.main()
         assert capsys.readouterr().out.count("[fierce]") == 3
+
+    def test_the_first_words_and_lines_are_all_here(self):
+        """What the first version could say, it still can."""
+        body = set(verse_engine.PLURALS["body"]) | set(WORDS["body"]["nouns"])
+        assert body >= {"hands", "eyes", "heart", "bones", "skin", "breath", "voice", "blood", "mouth",
+                        "fingers", "chest", "shoulders", "spine", "tongue", "teeth"}
+        assert {"where does the {noun} {do}?", "is this {article} {noun} or {article} {noun2}?"} <= set(TEMPLATES["question"])
+        assert "all {nouns} {do}" in TEMPLATES["statement"]
+
+    def test_plain_verbs(self):
+        for verb, plain in {"holds": "hold", "carries": "carry", "touches": "touch", "aches": "ache", "passes": "pass",
+                            "vanishes": "vanish", "rises": "rise", "stretches": "stretch", "reaches": "reach"}.items():
+            assert verse_engine.plain(verb) == plain

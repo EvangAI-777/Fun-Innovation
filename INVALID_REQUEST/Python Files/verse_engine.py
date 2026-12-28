@@ -55,6 +55,18 @@ WORDS = {
     }
 }
 
+# More than one of them: the hands, the eyes, the bones
+PLURALS = {
+    'nature': ['rivers', 'stones', 'mountains', 'forests', 'leaves', 'roots', 'branches', 'seeds',
+               'clouds', 'storms', 'tides', 'shores', 'fields', 'meadows', 'valleys', 'peaks', 'stars'],
+    'time': ['moments', 'years', 'hours', 'seconds', 'memories', 'futures', 'centuries', 'instants', 'ages', 'eras'],
+    'emotion': ['griefs', 'joys', 'longings', 'fears', 'hopes', 'loves', 'losses', 'silences', 'sorrows',
+                'wonders', 'doubts'],
+    'body': ['hands', 'eyes', 'hearts', 'bones', 'voices', 'mouths', 'fingers', 'shoulders', 'tongues', 'teeth'],
+    'abstract': ['truths', 'edges', 'distances', 'shadows', 'lights', 'names', 'words', 'stories',
+                 'questions', 'answers', 'doors'],
+}
+
 # === STRUCTURAL ELEMENTS ===
 CONNECTORS = ['and', 'but', 'or', 'yet', 'still', 'though', 'while', 'as', 'like', 'when']
 PREPOSITIONS = ['in', 'on', 'through', 'beneath', 'above', 'between', 'within', 'without', 'beyond', 'before', 'after']
@@ -87,9 +99,11 @@ TEMPLATES = {
     'question': [
         "what {verb} in the {noun}?",
         "where {verb} the {noun}?",
+        "where does the {noun} {do}?",
         "why {verb} the {adj} {noun}?",
         "who {verb} the {noun}?",
         "is it {article} {noun} or {article} {noun2}?",
+        "is this {article} {noun} or {article} {noun2}?",
     ],
     'statement': [
         "this is the {noun}",
@@ -97,6 +111,7 @@ TEMPLATES = {
         "there is no {adj} {noun}",
         "only the {noun} {verb}",
         "every {noun} {verb}",
+        "all {nouns} {do}",
     ]
 }
 
@@ -186,6 +201,15 @@ def syllables(line):
     return count
 
 
+def plain(verb):
+    """holds -> hold, carries -> carry, touches -> touch"""
+    if verb.endswith('ies'):
+        return verb[:-3] + 'y'
+    if re.search(r"(ss|sh|[tuo]ch|each)es$", verb):
+        return verb[:-2]
+    return verb[:-1]
+
+
 class VerseEngine:
     def __init__(self):
         self.voice = None
@@ -240,6 +264,8 @@ class VerseEngine:
             '{noun2}': self.get_word('nouns', concept2),
             '{verb}': self.get_word('verbs', concept1),
             '{verb2}': self.get_word('verbs', concept2),
+            '{nouns}': random.choice(PLURALS[concept1]),
+            '{do}': plain(self.get_word('verbs', concept1)),
             '{preposition}': random.choice(PREPOSITIONS),
             '{connector}': random.choice(CONNECTORS),
         }
