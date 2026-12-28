@@ -114,9 +114,14 @@ jobs:
           # Somebody may have made the release on GitHub's website, which makes the tag too. Then it only needs the file
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" mcstudio.exe --clobber
-            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
-              gh release edit "$GITHUB_REF_NAME" --notes "$notes"
-            fi
+            # Notes that are there already stay, with the instructions below them
+            body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
+            case "$body" in
+              *'Download `mcstudio.exe`'*) ;;
+              *) gh release edit "$GITHUB_REF_NAME" --notes "${body:+$body
+
+          }$notes" ;;
+            esac
             exit
           fi
           gh release create "$GITHUB_REF_NAME" mcstudio.exe --verify-tag \
