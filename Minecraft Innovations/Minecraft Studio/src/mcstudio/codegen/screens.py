@@ -275,7 +275,7 @@ def generate_screen_class(
             w.add_import("net.minecraft.client.input.KeyEvent")
             parameters, arguments, key = "KeyEvent event", "event", "event.key()"
         w.open_block(f"public boolean keyPressed({parameters})")
-        w.open_block(f"if ({key} != 256 && getFocused() instanceof EditBox box && box.canConsumeInput())")
+        w.open_block(f"if ({'!event.isEscape()' if version.newer else key + ' != 256'} && getFocused() instanceof EditBox box && box.canConsumeInput())")
         w.line(f"box.keyPressed({arguments});")
         w.line("return true;")
         w.close_block()
@@ -365,13 +365,14 @@ def _write_labels(w: JavaWriter, screen: Screen, fields: dict, version: McVersio
     w.line()
     w.annotation("Override")
     text = "text" if version.newest else "drawString"
+    solid = "FF" if version.newer else ""  # a color without this can't be seen any more
     w.open_block(f"protected void {'extractLabels(GuiGraphics graphics)' if version.newest else 'renderLabels(GuiGraphics graphics, int mouseX, int mouseY)'}")
     if screen.show_player_inventory:
         w.line("super.extractLabels(graphics);" if version.newest else "super.renderLabels(graphics, mouseX, mouseY);")
     else:
-        w.line(f"graphics.{text}(font, title, titleLabelX, titleLabelY, 0x404040, false);")
+        w.line(f"graphics.{text}(font, title, titleLabelX, titleLabelY, 0x{solid}404040, false);")
     for label in labels:
-        w.line(f"graphics.{text}(font, {_label_text(label.text, fields)}, {label.x}, {label.y}, 0x{label.color:06X}, false);")
+        w.line(f"graphics.{text}(font, {_label_text(label.text, fields)}, {label.x}, {label.y}, 0x{solid}{label.color:06X}, false);")
     w.close_block()
 
 

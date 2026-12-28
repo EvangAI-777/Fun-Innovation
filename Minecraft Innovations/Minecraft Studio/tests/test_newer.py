@@ -1,6 +1,7 @@
 """Data and pictures for Minecraft 1.21.11 and 26.4.1. tests/try_packs.py and tests/try_window.py ask the game itself."""
 
 import json
+import re
 
 import pytest
 
@@ -148,3 +149,26 @@ def test_structures_that_the_newest_version_saved():
     assert pieces[0] == pieces[1] and pieces[0].blocks[spot(0, 0, 0)] == "minecraft:oak_log[axis=y]"
     names = write_nbt({"size": [1, 1, 1], "entities": [], "palette": ["minecraft:stone"], "blocks": blocks[:1]})
     assert read_nbt(names)["palette"] == ["minecraft:stone"] and read_piece("house", names).blocks[spot(0, 0, 0)] == "minecraft:stone"
+
+
+@pytest.mark.parametrize("version", ["1.21.11", "26.4.1"])
+class TestJava:
+    """What only a real server and a real window told us. Both compiled without a word."""
+
+    @pytest.fixture
+    def java(self, tmp_path, version):
+        root = export_project(make_full_project(version), "fabric", tmp_path)
+        return lambda name: next(root.rglob(f"{name}.java")).read_text()
+
+    def test_words_on_a_screen_can_be_seen(self, java, version):
+        """A color without an opacity is see-through since 1.21.6."""
+        colors = re.findall(r"graphics\.(?:text|drawString)\(.*, 0x([0-9A-F]+), false\);", java("GemPressScreen") + java("DialScreen"))
+        assert len(colors) > 4 and all(len(c) == 8 and c.startswith("FF") for c in colors)
+
+    def test_escape_leaves_a_text_field(self, java, version):
+        """Escape isn't key 256 any more in 26.4."""
+        assert "if (!event.isEscape() && " in java("GemPressScreen")
+
+    def test_what_a_command_can_take(self, java, version):
+        """26.4 stops at the start when it finds one of Brigadier's own."""
+        assert ("com.mojang.brigadier.arguments" in java("FullmodCommands")) == (version == "1.21.11")
