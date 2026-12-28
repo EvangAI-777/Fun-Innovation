@@ -31,6 +31,7 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
+make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
 make test             # Run all 7 test suites (2946 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
