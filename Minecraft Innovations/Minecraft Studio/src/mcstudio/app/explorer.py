@@ -8,18 +8,20 @@ from enum import Enum
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
+from mcstudio.model.look import ColorFilter
 from mcstudio.model.loot import LootTable
 from mcstudio.model.project import ModProject
-from mcstudio.visual import BlockEditor, EditSession, ItemEditor
+from mcstudio.visual import BlockEditor, ColorEditor, EditSession, ItemEditor, LookEditor, TextureEditor
 
 GROUPS = {
     "Blocks": "blocks", "Items": "items", "Entities": "entities", "Biomes": "biomes", "Structures": "structures",
     "Structure pieces": "structure_pieces", "Structure pools": "structure_pools", "Processor lists": "processor_lists", "Recipes": "recipes",
     "Recipe types": "recipe_types", "Loot tables": "loot_tables", "Advancements": "advancements", "Particles": "particles", "Potions": "potions",
     "Sounds": "sounds", "Screens": "screens", "Commands": "commands", "Events": "event_handlers", "Packets": "packets",
-    "Attachments": "attachments", "Textures": "textures",
+    "Attachments": "attachments", "Textures": "textures", "Block looks": "block_looks", "Shaders": "shaders",
 }
 _PROJECT = ("name", "version", "description", "mc_version", "license", "creative_tab_label")
+_COLORS = {f"color_{f.name}": f.name for f in fields(ColorFilter)}  # the colors of the world, as properties of the mod
 
 
 @dataclass(frozen=True)
@@ -70,10 +72,13 @@ def _text(value) -> str:
 def properties(thing) -> list[Property]:
     """What there is to know about a thing. The simple ones can be changed here, except the ID that others use to find it."""
     if isinstance(thing, ModProject):
-        return [Property("mod_id", thing.mod_id, False)] + [Property(n, _text(getattr(thing, n)), True) for n in _PROJECT]
+        colors = thing.color_filter or ColorFilter()
+        return [Property("mod_id", thing.mod_id, False)] + [Property(n, _text(getattr(thing, n)), True) for n in _PROJECT] + [
+            Property(name, _text(getattr(colors, own)), True) for name, own in _COLORS.items()]
     hints, own = get_type_hints(type(thing)), name_of(thing)
     return [
-        Property(f.name, _text(value := getattr(thing, f.name)), _simple(hints[f.name]) and not (
+        # A line to type in has no room for a whole shader
+        Property(f.name, _text(value := getattr(thing, f.name)), _simple(hints[f.name]) and f.name != "code" and not (
             f.name.endswith("_id") or f.name in ("name", "handler_name") and value == own))
         for f in fields(thing)
     ]
@@ -109,6 +114,8 @@ def set_property(session: EditSession, group: str | None, index: int, name: str,
     thing = getattr(project, group)[index] if group else project
     if not any(p.name == name and p.editable for p in properties(thing)):
         raise ValueError(f"{name} can't be changed here")
+    if not group and name in _COLORS:
+        return ColorEditor(session).set(**{_COLORS[name]: _parse(get_type_hints(ColorFilter)[_COLORS[name]], text)})
     value = _parse(get_type_hints(type(thing))[name], text)
     with session.change(f"Set {name} of {name_of(thing) if group else project.name}"):
         if group:
@@ -126,3 +133,38 @@ def add_block(session: EditSession, block_id: str, template: str) -> None:
 
 def add_item(session: EditSession, item_id: str, template: str | None) -> None:
     ItemEditor.create(session, item_id, template)
+
+
+NEW_PICTURE = "a new picture"
+
+
+def look_choices(project: ModProject) -> list[str]:
+    """What a block can look like: a picture to draw, or one of the mod's blocks."""
+    return [NEW_PICTURE, *(b.block_id for b in project.blocks)]
+
+
+def add_look(session: EditSession, block_id: str, choice: str) -> None:
+    """Another look for a block, next to the ones it has by chance."""
+    look = LookEditor.open(session, block_id)
+    if choice != NEW_PICTURE:
+        return look.add(model=choice)
+    name = f"{block_id.rpartition(':')[2]}_look"
+    taken = {t for v in look.variants for t in v.sides.values()}
+    return look.add(sides={"all": next(n for n in (name, *(f"{name}_{i}" for i in range(2, 999))) if n not in taken)})
+
+
+SIDE_NAMES = {"up": "Top", "down": "Bottom", "north": "North", "south": "South", "west": "West", "east": "East"}
+
+
+def draw_side(session: EditSession, block_id: str, side: str) -> None:
+    """Give a side a picture of its own, which starts as a copy of what it shows now. One step to undo."""
+    block = BlockEditor(session, block_id)
+    if side in block.block.sides:
+        return
+    name = f"{block_id}_{SIDE_NAMES[side].lower()}"
+    usual = TextureEditor.open(session, f"block/{block_id}")
+    picture, drawn = usual.png(), usual.drawn
+    with session.change(f"Draw side {side} of {block_id}"):
+        block.set_sides(**{side: name})
+        if drawn:
+            TextureEditor.open(session, f"block/{name}").load(picture)

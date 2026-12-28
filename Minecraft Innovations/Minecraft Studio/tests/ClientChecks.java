@@ -10,6 +10,7 @@ import java.util.List;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -17,8 +18,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
 
@@ -49,6 +52,15 @@ public class ClientChecks {
             AABB box = particle.getBoundingBox();
             particle.remove();
             return new double[] {(box.minX + box.maxX) / 2, box.minY, (box.minZ + box.maxZ) / 2};
+        });
+    }
+
+    /** The picture that the block at x 105 6 shows on one side, the way the game loaded it. */
+    private static String picture(GameWindow window, int x, String side) throws Exception {
+        return window.onClient(client -> {
+            BlockState state = client.level.getBlockState(new BlockPos(x, 105, 6));
+            Direction direction = Direction.byName(side);
+            return client.getBlockRenderer().getBlockModel(state).getQuads(state, direction, RandomSource.create(1)).get(0).getSprite().contents().name().toString();
         });
     }
 
@@ -200,8 +212,31 @@ public class ClientChecks {
             window.command("setblock " + x + " 100 6 " + block);
             x += 2;
         }
-        window.command("tp @p 0.5 102 -2 0 15");
+        // Blocks with a picture on each side, and Minecraft's own with another look
+        String[] looks = {"fullmod:dice", "minecraft:gold_block", "fullmod:ruby_log", "minecraft:quartz_pillar[axis=x]", "minecraft:quartz_pillar[axis=y]",
+            "minecraft:quartz_pillar[axis=z]", "minecraft:bricks", "minecraft:bricks", "minecraft:bricks", "minecraft:grass_block"};
+        for (int i = 0; i < looks.length; i++) window.command("setblock " + (i * 2 - 9) + " 105 6 " + looks[i]);
+        window.waitTicks(20);
+        for (String side : new String[] {"up", "down", "north", "south", "west", "east"}) {
+            check(picture(window, -9, side).equals("fullmod:block/dice/" + side), "the dice shows " + picture(window, -9, side) + " on side " + side);
+            check(picture(window, -7, side).equals("fullmod:block/dice/" + side), "the gold block shows " + picture(window, -7, side) + " on side " + side);
+        }
+        check(picture(window, -5, "up").equals("fullmod:block/ruby_log_top"), "the log's top shows " + picture(window, -5, "up"));
+        check(picture(window, -3, "east").equals("fullmod:block/ruby_log_top"), "a pillar along x has " + picture(window, -3, "east") + " at its end");
+        check(picture(window, -1, "up").equals("fullmod:block/ruby_log_top"), "a pillar along y has " + picture(window, -1, "up") + " at its end");
+        check(picture(window, 1, "south").equals("fullmod:block/ruby_log_top"), "a pillar along z has " + picture(window, 1, "south") + " at its end");
+        window.command("tp @p 0.5 102 -2 0 0");
         window.waitTicks(60);
         window.takeScreenshot("mobs");
+
+        // The color filter at the horizon and on the sun, and then with things in both hands and in the inventory
+        window.command("time set 23200");
+        window.command("tp @p 0.5 140 0.5 -90 -6");
+        window.waitTicks(20);
+        window.takeScreenshot("sunrise");
+        window.command("time set noon");
+        window.command("execute in minecraft:the_end run tp @p 0.5 120 0.5 0 10");
+        window.waitTicks(80);
+        window.takeScreenshot("end");
     }
 }

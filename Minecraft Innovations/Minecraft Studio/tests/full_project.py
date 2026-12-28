@@ -15,6 +15,7 @@ from mcstudio.model.entity import (
 )
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
+from mcstudio.model.look import Shader
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
@@ -31,7 +32,7 @@ from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.structure import Processor, ProcessorKind
 from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
-from mcstudio.visual import EditSession, StructureEditor, TextureEditor
+from mcstudio.visual import BlockEditor, ColorEditor, EditSession, LookEditor, StructureEditor, TextureEditor
 
 FEATURE_BLOCKS = {
     FeatureType.ORE: "fullmod:magic_ore",
@@ -107,6 +108,31 @@ def _textures(p: ModProject) -> None:
     session = EditSession(p)
     for texture_id, template, color in (("block/magic_ore", "ore", "#b0204a"), ("item/magic_gem", "gem", "#b0204a")):
         TextureEditor.open(session, texture_id).start(template, color, seed=3)
+    _looks(session)
+
+
+def _looks(session: EditSession) -> None:
+    """Blocks with a picture on each side, other looks for blocks, and other colors for the world."""
+    colors = {"up": "#ff0000", "down": "#00ff00", "north": "#0000ff", "south": "#ffff00", "west": "#ff00ff", "east": "#00ffff"}
+    dice = BlockEditor.create(session, "dice")
+    dice.set_sides(**{side: f"dice/{side}" for side in colors})
+    for side, color in colors.items():
+        TextureEditor.open(session, f"block/dice/{side}").start("plain", color)
+    BlockEditor.create(session, "ruby_log", "log").set_sides(ends="ruby_log_top", north="minecraft:block/oak_log")
+
+    # Minecraft's own blocks with one of the mod's, a new picture, and by chance
+    LookEditor.open(session, "minecraft:gold_block").add(model="dice")
+    LookEditor.open(session, "minecraft:quartz_pillar").for_every("axis", model="ruby_log")
+    LookEditor.open(session, "minecraft:quartz_pillar").set(0, turn_x=90, turn_y=90)
+    LookEditor.open(session, "minecraft:quartz_pillar").set(2, turn_x=90)
+    bricks = LookEditor.open(session, "minecraft:bricks")
+    bricks.add(sides={"all": "minecraft:block/bricks"}, weight=3)
+    bricks.add(sides={"all": "minecraft:block/bricks", "top": "brick_top"}, turn_y=180, uvlock=True)
+    LookEditor.open(session, "ruby_log").add(turn_y=90)
+    LookEditor.open(session, "ruby_log").add(turn_y=270)
+
+    ColorEditor(session).set(saturation=0.9, contrast=1.05, tint="#fff4e8")
+    session.project.add_shader(Shader("fullmod:include/unused.glsl", "#version 150\n\nfloat half_of(float x) { return x / 2.0; }\n"))
 
 
 def _blocks_and_items(p: ModProject) -> None:

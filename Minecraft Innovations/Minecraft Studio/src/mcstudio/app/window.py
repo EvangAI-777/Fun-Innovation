@@ -11,17 +11,19 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from mcstudio import __version__
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.model.entity import EntityType
+from mcstudio.model.look import Shader
 from mcstudio.model.particle import Particle
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import Screen
 from mcstudio.model.structure import Structure, StructurePiece
 from mcstudio.model.worldgen import Biome
 from mcstudio.validate import ERROR, Problem, left_out
-from mcstudio.visual import EditSession, ParticleEditor
+from mcstudio.visual import ColorEditor, EditSession, ParticleEditor
+from mcstudio.visual.look import FILTERS
 from mcstudio.visual.properties import BLOCK_TEMPLATES, FOOD_TEMPLATES, TOOL_TEMPLATES
 
 from . import explorer, scene
-from .paint import Painter, texture_of
+from .paint import Painter
 from .server_window import ServerWindow
 from .worlds import Worlds
 
@@ -89,7 +91,7 @@ class StudioWindow:
         self.buttons: dict[str, ttk.Button] = {}
         for name, action in (
             ("New", self.new), ("Open", self.open), ("Save", self.save), (None, None), ("Undo", self.undo), ("Redo", self.redo), (None, None),
-            ("Add block", self.add_block), ("Add item", self.add_item), (None, None), ("Check", self.check), ("Server...", self.open_server),
+            ("Add block", self.add_block), ("Add item", self.add_item), ("Add look", self.add_look), (None, None), ("Check", self.check), ("Server...", self.open_server),
         ):
             if name is None:
                 ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=2)
@@ -125,6 +127,14 @@ class StudioWindow:
         self.caption.pack(side="left")
         ttk.Button(tools, text="Turn", command=self.turn).pack(side="right", padx=2)
         self.texture_button = ttk.Button(tools, text="Draw its texture", command=self.draw_texture)
+        self.colors_button = ttk.Menubutton(tools, text="Colors...")
+        menu = tk.Menu(self.colors_button, tearoff=False)
+        for name in FILTERS:
+            menu.add_command(label=name, command=lambda n=name: self.use_colors(n))
+        menu.add_command(label="as in Minecraft", command=lambda: self.use_colors(None))
+        menu.add_separator()
+        menu.add_command(label="a shader file of mine...", command=self.load_shader)
+        self.colors_button["menu"] = menu
         self.canvas = tk.Canvas(middle, bg=_SKY, highlightthickness=0, width=640, height=480)
         self.canvas.bind("<Configure>", self._resized)
         self.painter, self.worlds = Painter(self, middle, tools), Worlds(self, middle)
@@ -135,7 +145,7 @@ class StudioWindow:
         self.details = ttk.Treeview(right, columns=("value",), selectmode="browse")
         self.details.heading("#0", text="Property", anchor="w")
         self.details.heading("value", text="Double-click to change", anchor="w")
-        self.details.column("#0", width=120, stretch=False)
+        self.details.column("#0", width=145, stretch=False)
         self.details.column("value", width=170)
         self.details.tag_configure("fixed", foreground=_SOFT)
         self._scrolled(right, self.details)
@@ -252,6 +262,26 @@ class StudioWindow:
         if answer := _Ask(self.root, "Add an item", ["plain", *FOOD_TEMPLATES, *TOOL_TEMPLATES]).answer:
             template = None if answer[1] == "plain" else answer[1]
             self._try(lambda: explorer.add_item(self.session, answer[0], template)) and self._show_last("items")
+
+    def add_look(self) -> None:
+        if answer := _Ask(self.root, "Another look for a block, such as minecraft:stone", explorer.look_choices(self.project)).answer:
+            self._try(lambda: explorer.add_look(self.session, *answer)) and self._show_last("block_looks")
+
+    def use_colors(self, name: str | None) -> None:
+        """Change the colors of the whole world, in the picture and in the game."""
+        colors = ColorEditor(self.session)
+        colors.use(name) if name else colors.reset()
+        self.refresh()
+
+    def load_shader(self) -> None:
+        if path := filedialog.askopenfilename(filetypes=[("Shaders", "*.fsh *.vsh *.glsl *.json")], title="It goes into Minecraft's shaders/core folder", parent=self.root):
+            self._try(lambda: self.add_shader(path)) and self._show_last("shaders")
+
+    def add_shader(self, path: str | Path) -> None:
+        path = Path(path)
+        shader = Shader(f"{'include' if path.suffix == '.glsl' else 'core'}/{path.name}", path.read_text("utf-8"))
+        with self.session.change(f"Add shader {shader.shader_id}") as project:
+            project.add_shader(shader)
 
     def _show_last(self, group: str) -> None:
         self.shown = group, len(getattr(self.project, group)) - 1
@@ -377,16 +407,17 @@ class StudioWindow:
 
     def _tools_for(self, thing) -> str | None:
         """Show the row of tools that belongs to a thing. Gives back the texture to draw on, if that is what the canvas shows."""
-        texture = texture_of(thing)
+        texture = self.painter.for_thing(thing)
         looks = isinstance(thing, (EntityType, Particle, Screen)) and texture is not None  # has a picture of its own, too
         self.texture_button["text"] = "Back" if self._drawing == self.shown else "Draw its texture"
         self.texture_button.pack(side="right", padx=2) if looks else self.texture_button.pack_forget()
         if looks and self._drawing != self.shown:
             texture = None
-        scrubs = isinstance(thing, Biome) or texture is None and bool(self.project.structures) and not isinstance(thing, (EntityType, Particle, StructurePiece))
+        scrubs = isinstance(thing, Biome) or texture is None and bool(self.project.structures) and not isinstance(thing, (EntityType, Particle, StructurePiece, Shader))
         for tools, wanted in ((self.painter, texture), (self.worlds, scrubs)):
             if bool(tools.row.winfo_manager()) != bool(wanted):
                 tools.row.pack(side="bottom", fill="x", before=self.canvas) if wanted else tools.row.pack_forget()
+        self.colors_button.pack(side="right", padx=2) if not texture and not isinstance(thing, (Biome, Particle, Shader)) else self.colors_button.pack_forget()
         if scrubs:
             self.worlds.show_seed(isinstance(thing, Biome))
         self.painter.open(texture) if texture else self.painter.close()
@@ -404,18 +435,23 @@ class StudioWindow:
             return
         p, thing = self.project, self.thing
         texture = self._tools_for(thing)
-        alone = texture is not None or isinstance(thing, (EntityType, Particle, StructurePiece))
-        picture = wide, high, self.seed, self.turns, texture and self.painter.editor.texture, repr(thing if alone else (p.name, p.entities, p.particles)), not alone and (
+        alone = texture is not None or isinstance(thing, (EntityType, Particle, StructurePiece, Shader))
+        picture = wide, high, self.seed, self.turns, texture and tuple(self.painter.editor.around().values()), repr(p.color_filter), repr(thing if alone else (p.name, p.entities, p.particles)), not alone and (
             self._changes(), isinstance(thing, Structure) and thing.structure_id, isinstance(thing, Biome) and (thing.biome_id, self.worlds.center, repr(p.biomes)))
         if picture == self._picture:
             return
         self._picture = picture
         self.canvas.delete("all")
+        self.canvas["bg"] = self._seen(int(_SKY[1:], 16))
         self._frames = []
         if texture:
             size = self.painter.editor.texture
             self.caption["text"] = f"{texture}, {size.width}x{size.height}" + ("" if self.painter.editor.drawn else ". Draw on it!")
             self.painter.draw(wide, high)
+        elif isinstance(thing, Shader):
+            self.caption["text"] = thing.shader_id
+            self.canvas.create_rectangle(0, 0, wide, high, fill="#1b1d21", outline="")
+            self.canvas.create_text(14, 12, text="\n".join(thing.code.splitlines()[:high // 16]), anchor="nw", fill=_TEXT, font=("Consolas", 10))
         elif isinstance(thing, Biome):
             self.worlds.draw(thing, wide, high)
         elif isinstance(thing, EntityType):
@@ -431,6 +467,11 @@ class StudioWindow:
             self._paint_village(thing.structure_id, (0, 0, wide, high))
         else:
             self._paint_mod(wide, high)
+
+    def _seen(self, color: int) -> str:
+        """A color of the world, the way the mod's color filter shows it."""
+        look = self.project.color_filter
+        return _hex(int.from_bytes(bytes(look.shade(tuple(color.to_bytes(3, "big")))), "big") if look else color)
 
     def _paint_mod(self, wide: int, high: int) -> None:
         """The village, with a mob and some particles in the corners."""
@@ -481,9 +522,9 @@ class StudioWindow:
         size = min((x2 - x1) * 0.92 / (max(xs) - min(xs)), (y2 - y1) * 0.88 / (max(ys) - min(ys)))
         right, down = (x1 + x2) / 2 - (min(xs) + max(xs)) / 2 * size, (y1 + y2) / 2 - (min(ys) + max(ys)) / 2 * size
         for shape in shapes:
-            color = _hex(shape.color)
+            color = self._seen(shape.color)
             self.canvas.create_polygon(
-                [v for x, y in shape.points for v in (x * size + right, y * size + down)], fill=color, outline=color if size < 5 else _hex(scene.shade(shape.color, 0.93)))
+                [v for x, y in shape.points for v in (x * size + right, y * size + down)], fill=color, outline=color if size < 5 else self._seen(scene.shade(shape.color, 0.93)))
 
     def _sparkle(self, particles: list[Particle], area: tuple) -> None:
         if (area[2] - area[0]) > self.canvas.winfo_width() * 0.9:
@@ -511,7 +552,7 @@ class StudioWindow:
             across, down = scene.project_point(dot.x, dot.y, dot.z)
             x, y = (x1 + x2) / 2 + across * size, y1 + (y2 - y1) * 0.55 + down * size
             if x1 + half < x < x2 - half and y1 + half < y < y2 - half:
-                self.canvas.create_rectangle(x - half, y - half, x + half, y + half, fill=_hex(_faded(dot.color, dot.alpha)), outline="", tags="spark")
+                self.canvas.create_rectangle(x - half, y - half, x + half, y + half, fill=self._seen(_faded(dot.color, dot.alpha)), outline="", tags="spark")
                 seen = seen or dot.alpha > 0.1
         self.canvas.create_text(x1 + 8, y1 + 6, text=name, anchor="nw", fill="#aeb9c9", font=("Segoe UI", 9), tags="spark")
         self._frame = self._frame + 1 if seen or self._frame < 10 else len(frames)  # don't wait at an empty box until the last one is gone
@@ -559,6 +600,9 @@ def check_window(folder: str | Path) -> list[str]:
         for group in explorer.GROUPS.values():
             for i in range(len(getattr(window.project, group))):
                 check(show(group, i) > 0, f"the picture of {group}/{i}")
+        window.shown = None
+        window.refresh()
+        window.root.update()
         window.go_to_seed(EXAMPLE_SEED + 1)
         window.turn()
         _check_tools(window, folder, check, show)
@@ -616,6 +660,29 @@ def _check_tools(window: StudioWindow, folder: Path, check, show) -> None:
     paint.tool.set("Pencil")
     paint.change(lambda e: e.start("ore", "#b0204a"))
     window.root.update()
+    paint.pick_side("up")
+    paint.change(lambda e: e.start("planks", "#00aa44"))
+    top = window.thing.sides["up"]
+    check(paint.editor.texture_id == f"block/{top}" and paint.sides["text"] == "Side: top", "a picture for the top alone")
+    check(len({color for _, color in paint.editor.cube()}) > 20, "a block with two pictures")
+    paint.forget_side()
+    check("up" not in window.thing.sides and paint.side is None, "the usual picture again")
+
+    explorer.add_look(window.session, "minecraft:stone", explorer.NEW_PICTURE)
+    window._show_last("block_looks")
+    check(paint.editor is not None and paint.editor.texture_id == "block/stone_look", "a new look for Minecraft's stone")
+    window.shown = None
+    window.refresh()
+    window.use_colors("black and white")
+    window.root.update()
+    shown = {canvas.itemcget(i, "fill") for i in canvas.find_all() if canvas.type(i) == "polygon"}
+    check(len(shown) > 5 and all(c[1:3] == c[3:5] == c[5:7] for c in shown), "a village in black and white")
+    window.use_colors(None)
+    (folder / "mine.fsh").write_text("#version 150\nvoid main() {}\n")
+    window.add_shader(folder / "mine.fsh")
+    window._show_last("shaders")
+    check(any("void main" in canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"), "the code of a shader")
+    window.undo()
     show("entities", 0)
     window.draw_texture()
     window.root.update()

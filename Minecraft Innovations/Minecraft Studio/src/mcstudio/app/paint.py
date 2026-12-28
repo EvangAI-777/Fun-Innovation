@@ -9,18 +9,32 @@ from tkinter import colorchooser, filedialog, ttk
 from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
 from mcstudio.model.item import Item
+from mcstudio.model.look import SIDES, BlockLook
 from mcstudio.model.particle import Particle
+from mcstudio.model.project import ModProject
 from mcstudio.model.screen import Screen, WidgetType
 from mcstudio.model.texture import Texture
 from mcstudio.png import write_png
+from mcstudio.texgen import own_texture
+from mcstudio.visual import BlockEditor
 from mcstudio.visual.texture import TEMPLATES, TextureEditor, line_spots
+
+from .explorer import SIDE_NAMES, draw_side
 
 TOOLS = ("Pencil", "Line", "Fill", "Erase", "Pick")
 _DARK, _CHECKS = "#23262b", ("#3a3f46", "#30343a")
 
 
-def texture_of(thing) -> str | None:
-    """The texture that belongs to something in the mod."""
+def texture_of(thing, project: ModProject, side: str | None = None) -> str | None:
+    """The texture that belongs to something in the mod. A block can have one for each side."""
+    if isinstance(thing, BlockLook):
+        names = [name for variant in thing.variants if not variant.model for name in variant.sides.values()]
+        return next(filter(None, (own_texture(project, name) for name in names)), None)
+    if isinstance(thing, Block):
+        if side in thing.sides:
+            return own_texture(project, thing.sides[side])
+        if set(SIDES) <= set(thing.sides):  # nobody sees its usual picture
+            return next(filter(None, (own_texture(project, name) for name in thing.sides.values())), None)
     if isinstance(thing, Texture):
         return thing.texture_id
     if isinstance(thing, Screen):
@@ -40,6 +54,7 @@ class Painter:
         self.tool, self.color = tk.StringVar(window.root, "Pencil"), "#b0204a"
         self.editor: TextureEditor | None = None
         self.live_folder: str | None = None
+        self._of: tuple | None = None  # the thing that the side belongs to
         self._stroke = 0
         self._last: tuple[int, int] | None = None
         self._place = (0, 0, 1.0)  # where the picture starts on the canvas, and how large one pixel is
@@ -60,6 +75,10 @@ class Painter:
         menu.add_command(label="the plain placeholder", command=lambda: self.change(lambda e: e.reset()))
         begin["menu"] = menu
         begin.pack(side="left", padx=(10, 2))
+        self.side: str | None = None  # the side of a block to draw on. None = the picture that all others share
+        self.sides = ttk.Menubutton(above, text="Side: all")
+        self.side_menu = tk.Menu(self.sides, tearoff=False, postcommand=self._list_sides)
+        self.sides["menu"] = self.side_menu
         more = ttk.Menubutton(row, text="Change...")
         menu = tk.Menu(more, tearoff=False)
         for name, action in (
@@ -83,6 +102,41 @@ class Painter:
             if self.live_folder:
                 self._go_live()
         self.live_button.pack(side="right", padx=2)
+
+    def for_thing(self, thing) -> str | None:
+        """The texture of a thing, on the side that is picked. Another thing starts with the usual one."""
+        if (now := (id(self.window.session), self.window.shown)) != self._of:
+            self._of, self.side = now, None
+        block = isinstance(thing, Block)
+        if self.side and not (block and self.side in thing.sides):
+            self.side = None  # undone
+        self.sides["text"] = f"Side: {SIDE_NAMES.get(self.side, 'all').lower()}"
+        self.sides.pack(side="right", padx=2) if block else self.sides.pack_forget()
+        return texture_of(thing, self.window.project, self.side)
+
+    def _list_sides(self) -> None:
+        self.side_menu.delete(0, "end")
+        has = self.window.thing.sides
+        self.side_menu.add_command(label="The usual picture", command=lambda: self.pick_side(None))
+        for side, name in SIDE_NAMES.items():
+            self.side_menu.add_command(label=f"{name}{': ' + has[side] if side in has else ', a new picture'}", command=lambda s=side: self.pick_side(s))
+        if self.side:
+            self.side_menu.add_separator()
+            self.side_menu.add_command(label=f"{SIDE_NAMES[self.side]} like the usual picture again", command=self.forget_side)
+
+    def pick_side(self, side: str | None) -> None:
+        """Draw on one side of the block. One without a picture gets its own."""
+        block = self.window.thing
+        if side is None or self.window._try(lambda: draw_side(self.window.session, block.block_id, side)):
+            self.side = side
+            self.window.refresh()
+            if side and own_texture(self.window.project, self.window.thing.sides[side]) is None:
+                self.window.say(f"This side shows {self.window.thing.sides[side]}, which isn't this mod's to draw on.")
+
+    def forget_side(self) -> None:
+        block, side = self.window.thing.block_id, self.side
+        if self.window._try(lambda: BlockEditor(self.window.session, block).set_sides(**{side: None})):
+            self.window.refresh()
 
     def close(self) -> None:
         self.editor, self._last = None, None
