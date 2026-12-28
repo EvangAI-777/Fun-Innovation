@@ -27,14 +27,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.14.3"
+          cache-provider: basic  # the open source one
       - name: Test and build
         run: gradle --console=plain :shared:test :compose:packageApp
       - name: Try it
@@ -50,7 +51,7 @@ jobs:
           $size = (Get-ChildItem -Recurse "compose/build/app/$name" | Measure-Object -Sum Length).Sum / 1MB
           Write-Output ("{0}: {1} The whole check took {2:n1} s, and the app is {3:n0} MB" -f $name, $result.Trim(), $time.TotalSeconds, $size)
           if (-not $result.StartsWith("passed")) { exit 1 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mcstudio-desktop
