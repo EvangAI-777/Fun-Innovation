@@ -120,7 +120,7 @@ bodyInput.Size = UDim2.new(1, -20, 0, 130)
 bodyInput.Position = UDim2.new(0, 10, 0, 82)
 bodyInput.BackgroundColor3 = Color3.fromRGB(35, 38, 48)
 bodyInput.BorderSizePixel = 0
-bodyInput.PlaceholderText = "Write your note..."
+bodyInput.PlaceholderText = "Write your note...\n\nMarkdown works:\n# Heading   **bold**   *italic*\n- list   - [ ] to do   > quote"
 bodyInput.PlaceholderColor3 = Color3.fromRGB(100, 100, 110)
 bodyInput.Text = ""
 bodyInput.TextColor3 = Color3.fromRGB(220, 220, 230)
@@ -262,6 +262,7 @@ readBody.Font = Enum.Font.BuilderSans
 readBody.TextXAlignment = Enum.TextXAlignment.Left
 readBody.TextYAlignment = Enum.TextYAlignment.Top
 readBody.TextWrapped = true
+readBody.RichText = true
 readBody.Parent = readOverlay
 
 local readAuthor = Instance.new("TextLabel")
@@ -626,7 +627,7 @@ local function onPromptTriggered(prompt: ProximityPrompt)
     if not noteData then return end
 
     readTitle.Text = noteData.title
-    readBody.Text = noteData.body
+    readBody.Text = Config.markdown(noteData.body, readBody.TextSize)
     readAuthor.Text = "- " .. noteData.authorName
     readNoteId = noteId
     showVisibility(noteData.isPublic)
@@ -645,7 +646,7 @@ local function fillOwnPrivateNote(prompt: ProximityPrompt)
     if not noteData or not gui then return end
 
     gui:WaitForChild("Title").Text = noteData.title
-    gui:WaitForChild("Body").Text = noteData.body
+    gui:WaitForChild("Body").Text = Config.signText(noteData.body)
     prompt.ObjectText = noteData.title
 end
 

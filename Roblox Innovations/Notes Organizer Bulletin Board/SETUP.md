@@ -1,6 +1,6 @@
 # Notes Organizer Bulletin Board -- Studio Setup
 
-**Version 1.0.4** -- Private notes are really private, with a button for it. Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
+**Version 1.1.0** -- Notes show Markdown: headings, bold, italic, lists, check boxes, quotes and code
 
 ## Overview
 
@@ -52,6 +52,7 @@ A shared creative space where notes are physical objects. Write a note, click a 
 | Feature | How It Works |
 |---------|-------------|
 | Note creation | Title + body text, assign to a folder/room |
+| Markdown | `# Heading`, `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `- list`, `- [ ] to do`, `> quote`, `---` and ``` blocks, on the sign and in the reading view. A link shows its text only, because Roblox games can't link to other places |
 | Surface placement | Raycast-based; notes snap to walls, floors, any Part surface |
 | Folder rooms | Each folder is a physical room with walls, door, themed accents |
 | Public/private | Open your own note and press "Make private". Others then see a faded sign without your text; only you can read it |
@@ -78,6 +79,7 @@ Shared (BulletinConfig)
   |-- Note sizes, colors, materials, placement range
   |-- Room dimensions, themes, max counts
   |-- DataStore key, interaction settings
+  |-- Markdown: turns a note into Roblox's rich text, for signs and the reading view
 ```
 
 ## Tuning
@@ -99,6 +101,7 @@ Nobody has played this in Roblox Studio yet. [How the seven games were checked i
 
 - [ ] Hang a note on a wall, on the floor and on a table. Does it sit right, and can you read it?
 - [ ] With two players: make a note private. Does the other one see only "Private Note", while you still read your own?
+- [ ] Write a note with a heading, **bold** and a list. Does it look right on the sign, and up close?
 - [ ] Does the text filter let normal notes through? Try this one in a published game.
 - [ ] Leave, come back, and see whether all notes and rooms are where you left them.
 - [ ] Do the rooms of two players stay apart?
