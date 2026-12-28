@@ -10,4 +10,4 @@ a = Analysis(
     excludes=["pytest"],
 )
 # The terminal it is started from stays usable. After a double-click there is none, and its own one is hidden
-exe = EXE(PYZ(a.pure), a.scripts, a.binaries, a.datas, name="mcstudio", console=True, hide_console="hide-early", upx=False)
+exe = EXE(PYZ(a.pure), a.scripts, a.binaries, a.datas, name="mcstudio", icon="chicken.ico", console=True, hide_console="hide-early", upx=False)

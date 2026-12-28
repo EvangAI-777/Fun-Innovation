@@ -105,7 +105,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
 | **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- first window done**, built and tried out on Windows for every change |
-| **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
+| **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window in both, to [pick one](./desktop/PICKME.md) |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive JavaFX/Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
@@ -173,7 +173,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1412 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1413 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -350,8 +350,10 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | Ask for 1 in 10,000, get 1 in 1,001 | The loot table editor | Ours | Bigger weights, down to 1 in 10 million |
 | A mod's own table called `any_of/minecraft/planks` gets overwritten | The export | Ours | The table for the tag moves aside |
 | The map of a biome shows water lakes in rows where we never put them | The world gen preview | Ours | It follows the same rule as the export |
-| Land with a `cache_2d` around something that changes with height comes out different from the preview | Minecraft remembers one height, and which one depends on who asks | The mod | The Studio calls it an error, and suggests a `flat_cache` |
-| Windows can't download the repository | A folder called `Misc.`, because no name there may end with a dot | Ours | It's called `Misc` now |
+| Land with a `cache_2d` around something that changes with height comes out different from the preview | The terrain preview | Minecraft remembers one height, and which one depends on who asks | The Studio calls it an error, and suggests a `flat_cache` |
+| The box with the sparkles is empty for two seconds, a few times a minute | The window | Ours: two kinds fall out of the box long before their turn is over | It goes on to the next kind when the last dot is gone |
+| "Export for..." falls off the edge of a small screen | The window | Ours: it was always 1280 wide | It fits the screen, and can't get narrower than its buttons |
+| Windows can't download the repository | A folder called `Misc.` | Ours: no name there may end with a dot | It's called `Misc` now |
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
@@ -370,7 +372,7 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 
 `mcstudio.exe` is one file. It needs no Python and no installation: double-click it. From Python it is `mcstudio window`.
 
-- **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken.
+- **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken. The chicken is also the icon. It hasn't noticed that either.
 - **On the left** is everything in the mod, by kind. Click a structure, a piece, a mob or a particle to see it. The village is the one that a world with that seed really gets, on its real land. "Another world" picks the next seed. Mobs are stand-ins, because the Studio has no models yet.
 - **On the right** are the properties. Double-click one to change it. Lists and IDs can't be changed there yet.
 - **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, Check, and Export for all 7 targets. What happened is written at the bottom.

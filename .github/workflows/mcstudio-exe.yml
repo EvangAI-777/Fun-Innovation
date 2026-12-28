@@ -1,7 +1,7 @@
 name: Minecraft Studio for Windows
 
 # Builds mcstudio.exe, starts it, and tries out the whole window.
-# Pushing a tag such as mcstudio-v0.5.1 also makes a release with it.
+# A tag such as mcstudio-v0.5.1 also makes a release with it.
 
 on:
   push:
@@ -108,6 +108,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Somebody may have made the release on GitHub's website, which makes the tag too. Then it only needs the file
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" mcstudio.exe --clobber
+            exit
+          fi
           gh release create "$GITHUB_REF_NAME" mcstudio.exe --verify-tag \
             --title "Minecraft Studio ${GITHUB_REF_NAME#mcstudio-v}" \
             --notes "Download \`mcstudio.exe\` and double-click it. It needs no Python and no installation. It opens with the Studio's own test mod, so there is something to look at right away. Windows may warn you that it doesn't know the publisher, because the file isn't signed."

@@ -1,6 +1,7 @@
 """The desktop app, without its window. ``mcstudio window --check`` tries the window itself, and the Windows build runs that."""
 
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,17 @@ class TestExample:
     def test_no_list_is_forgotten(self, full):
         lists = {name for name, value in vars(full).items() if isinstance(value, list)}
         assert lists - set(explorer.GROUPS.values()) == {"authors"}
+
+
+def test_the_chicken_is_the_icon():
+    """In every size that Windows asks for."""
+    data = (APP.parents[2] / "packaging/chicken.ico").read_bytes()
+    kind, count = struct.unpack("<HH", data[2:6])
+    entries = [struct.unpack("<BBBBHHII", data[6 + 16 * i:22 + 16 * i]) for i in range(count)]
+    assert kind == 1 and [e[0] or 256 for e in entries] == [16, 24, 32, 48, 64, 256]
+    pictures = [data[e[7]:e[7] + e[6]] for e in entries]
+    assert all(p.startswith(b"\x89PNG") and p.endswith(b"IEND\xaeB`\x82") for p in pictures)
+    assert (APP / "chicken.png").read_bytes() == pictures[4]
 
 
 class TestPicture:

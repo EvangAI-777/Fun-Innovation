@@ -1,0 +1,2 @@
+# The app saves with \n everywhere, so the mods it is compared with have to stay that way on Windows too
+*.json text eol=lf
