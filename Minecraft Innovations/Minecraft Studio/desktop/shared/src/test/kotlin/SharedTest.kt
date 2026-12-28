@@ -67,6 +67,17 @@ class SharedTest {
     }
 
     @Test
+    fun `whole numbers can be of any size`() {
+        val mod = OpenMod(mapOf("mod_id" to "gems", "blocks" to listOf(mapOf("block_id" to "gem", "hardness" to 5000000000))))
+        val gem = Pick("blocks", 0)
+        for ((text, number) in listOf("6000000000" to 6000000000, "99999999999999999999" to "99999999999999999999".toBigInteger(), "3" to 3)) {
+            assertTrue(mod.properties(gem).first { it.name == "hardness" }.editable)
+            mod.set(gem, "hardness", text)
+            assertEquals(number, mod.thing(gem)["hardness"])
+        }
+    }
+
+    @Test
     fun `wrong values are refused`() {
         val mod = OpenMod.example()
         for ((name, text) in listOf("height" to "tall", "height" to "NaN", "height" to "-1", "goals" to "none"))

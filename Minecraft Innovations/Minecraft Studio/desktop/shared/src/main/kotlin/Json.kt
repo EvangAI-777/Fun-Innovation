@@ -29,6 +29,9 @@ object Json {
             "e" + (if (exponent < 0) "-" else "+") + abs(exponent).toString().padStart(2, '0')
     }
 
+    /** Python's whole numbers can be of any size, so this takes the smallest kind that fits. */
+    fun whole(text: String): Number? = text.toIntOrNull() ?: text.toLongOrNull() ?: text.toBigIntegerOrNull()
+
     private fun StringBuilder.put(value: Any?, line: String, indent: String) {
         when (value) {
             is Map<*, *> -> putAll('{', '}', value.entries, line, indent) { (key, inside), next ->
@@ -105,7 +108,7 @@ object Json {
                 "true" -> true
                 "false" -> false
                 "null" -> null
-                else -> (if (NUMBER.matches(word)) word.toIntOrNull() ?: word.toLongOrNull() ?: word.toBigIntegerOrNull() ?: word.toDouble() else null) ?: wrong("a value")
+                else -> (if (NUMBER.matches(word)) whole(word) ?: word.toDouble() else null) ?: wrong("a value")
             }
         }
 

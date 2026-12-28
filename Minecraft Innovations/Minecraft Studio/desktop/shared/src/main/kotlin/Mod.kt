@@ -2,6 +2,7 @@ package mcstudio.desktop
 
 import mcstudio.model.ModProject
 import mcstudio.model.Thing
+import java.math.BigInteger
 import java.nio.file.Path
 import kotlin.io.path.writeText
 
@@ -121,7 +122,7 @@ class OpenMod(mod: Thing, var file: Path? = null) {
                 "no", "false", "off" -> false
                 else -> throw IllegalArgumentException("Type yes or no, not '$text'")
             }
-            is Int -> text.trim().toIntOrNull() ?: throw IllegalArgumentException("'$text' isn't a whole number")
+            is Int, is Long, is BigInteger -> Json.whole(text.trim()) ?: throw IllegalArgumentException("'$text' isn't a whole number")
             is Double -> text.trim().toDoubleOrNull()?.takeIf(Double::isFinite) ?: throw IllegalArgumentException("'$text' isn't a number")
             is String -> text.replace(LINE, '\n')
             else -> throw IllegalArgumentException("This can't be changed here yet")
