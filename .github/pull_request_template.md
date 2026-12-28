@@ -30,6 +30,8 @@
 - [ ] Docs and test counts match the code (we don't downgrade from docs)
 - [ ] No new dependencies, or a reason why
 - [ ] No private information
+- [ ] Every project still works when its folder is pulled out, and new docs say so
+- [ ] Credits are up to date: the Claude model, Charlie, and whose libraries and work it stands on
 
 ## Before merging
 

@@ -273,3 +273,13 @@ All notable changes to the Omni Writer are documented here.
 - **Responsive design** -- breakpoints at 768px (sidebar overlay) and 480px (compact layout).
 - **Accessible** -- skip link, ARIA labels, semantic HTML, keyboard navigation.
 - **Zero dependencies** -- single HTML file, no CDN, no frameworks, no external imports.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*Conceived with Claude, February 2026. Built up by Claude (Opus 4.6) and Charlie, March-April 2026. Version 2.2 by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*AI Mode talks to OpenAI, Google Gemini, Anthropic or [Perchance](https://perchance.org), whichever you choose. None of them made or endorsed this.*

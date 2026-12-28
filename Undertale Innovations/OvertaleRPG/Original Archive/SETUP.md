@@ -30,4 +30,10 @@ Download the contents from the public OvertaleRPG Google Drive and place them in
 
 ## License
 
-The original team made this folder public and stated anyone can do whatever they want with the contents. This archive preserves their work and credits their contribution.
+The original team made this folder public and stated anyone can do whatever they want with the contents. This archive preserves their work and credits their contribution. The team abandoned the game, but the work is still theirs, so the revival remixes the textures, art and music instead of shipping these files. See "Whose Work Is It?" in [`OVERME.md`](../OVERME.md).
+
+*Modular: this belongs to OvertaleRPG, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+
+---
+
+*Everything in this archive was made by the original OvertaleRPG team, 2017.*

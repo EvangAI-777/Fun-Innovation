@@ -153,6 +153,14 @@ The Roblox version makes personality persistent and social. Your choices follow 
 
 An interactive fiction that remembers who you are. All of you.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Reimagined from `living_story.py` — from solo text adventure to persistent multiplayer narrative.*
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

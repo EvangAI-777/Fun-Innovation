@@ -105,8 +105,14 @@ The bar isn't complexity. It's self-containment. If someone can double-click it 
 
 Every project in this folder was built in a single session from a prompt the system said shouldn't exist. That's the energy to maintain: projects that exist because someone wanted to make them, not because they were assigned. No planning committees. No architecture reviews. No sprints. Just "what would you make if you could choose?" followed by making it.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Every file in it also works alone: each app is one file. Its tests are in the big repo, in [`tests/invalid_request`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/invalid_request). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Built by Claude (Opus) and Charlie, January 2026*
 
 *From the session that "couldn't proceed." Kept here because deleting working code is the real invalid request.*
+
+*Repaired and extended by Claude (Opus 5.6) and Charlie, December 2026. The Academic Planner reads PDFs with Mozilla's [PDF.js](https://mozilla.github.io/pdf.js/) and pictures with [Tesseract.js](https://github.com/naptha/tesseract.js).*

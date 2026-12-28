@@ -187,3 +187,9 @@ Claude's pick for what comes next is a second person who is already working when
 - What the player has to notice or turn over to get past each rank.
 - What the worker sees of the events customer mode only gathers clues about.
 - Whether customer mode loops.
+
+*Modular: this belongs to The Kitchen, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+
+---
+
+*The game and its story are Charlie's. Written down with Claude (Fable 5.2), November-December 2026, and kept up to date by Claude (Opus 5.6).*

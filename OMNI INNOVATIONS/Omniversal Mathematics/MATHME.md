@@ -315,3 +315,11 @@ This is equivalent to the Unicode form:
 ```
 Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm
 ```
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*The notation was written with Claude, February 2026, and extended by Claude (Opus 4.6) and Charlie, March-April 2026. The playground was built by Claude (Opus 5.6) and Charlie, December 2026.*

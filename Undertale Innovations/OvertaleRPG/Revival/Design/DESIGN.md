@@ -114,3 +114,9 @@ Godot 4 is the default choice unless the archive reveals strong reasons to use s
 If the original builds are RPG Maker projects with salvageable event data, RPG Maker MZ becomes the pragmatic choice — porting events is easier than rebuilding them.
 
 To be finalized after the Playable Builds folder has been examined.
+
+*Modular: this belongs to OvertaleRPG, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+
+---
+
+*Based on the design of the original OvertaleRPG team, 2017. Undertale and Deltarune belong to Toby Fox. This is fan work, and not made or endorsed by him.*

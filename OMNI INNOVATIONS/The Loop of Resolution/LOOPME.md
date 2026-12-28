@@ -117,6 +117,10 @@ First version in this repo, repaired from the original Google Antigravity draft,
 - Pause Motion and reduced-motion support
 - Home link, skip link, and page metadata
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Built by Charlie and Claude, from a Google Antigravity draft. Repaired and brought into this repo by Claude (Opus 5.6), December 2026.*

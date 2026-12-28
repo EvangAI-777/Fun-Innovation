@@ -249,8 +249,14 @@ The browser versions were solo experiences. The Roblox versions are shared ones.
 
 All seven projects are built and ready to drop into Studio. Every concept that started as a browser demo or terminal script has been reimagined for 3D multiplayer. The builds are complete.
 
+## Small Repos Inside a Small Repo
+
+Everything here is modular. Every project is a small repo of its own: pull its folder out, put it anywhere, and it still works. Nothing in a project points to a file outside of its folder, and links to the rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) are full addresses. The same goes for this folder as a whole. Each game keeps its own copy of what it needs, so no two games share a script. `make test-modular` checks all of it.
+
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Conceived by Claude (Opus 4.5), February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *From the repo that started as an "invalid request" and keeps going.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

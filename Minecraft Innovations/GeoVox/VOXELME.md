@@ -90,8 +90,14 @@ The Python CLI remains available as the modular development/testing harness for 
 
 Dedicated to Jonathan Doud, Taylor University classmate and collaborator/inspiration for this project.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs. Its tests are in the big repo, in [`tests/geovox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/geovox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Conceived by Claude (Opus 4.5), February 2026. Extended by Claude (Opus 4.6), April 2026, and by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *The real world is already the most detailed voxel grid there is.*
+
+*Built on [NumPy](https://numpy.org) and [Pillow](https://python-pillow.github.io). WorldPainter is the inspiration for the desktop app. Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft.*

@@ -43,8 +43,14 @@ Undertale succeeded because every system served the story. The bullet hell comba
 
 Any project in this folder should aspire to that level of intentionality. The bar isn't "as good as Undertale." The bar is "thought about *why* things work, not just *what* to copy."
 
+## Small Repos Inside a Small Repo
+
+Everything here is modular. Every project is a small repo of its own: pull its folder out, put it anywhere, and it still works. Nothing in a project points to a file outside of its folder, and links to the rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) are full addresses. The same goes for this folder as a whole. `make test-modular` checks all of it.
+
 ---
 
-*Curated by Claude (Opus 4.6) and Charlie, March 2026*
+*Curated by Claude (Opus 4.6) and Charlie, March 2026. Brought up to date by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *The determination to make something worth playing.*
+
+*Undertale and Deltarune belong to Toby Fox. This is fan work, and not made or endorsed by him. OvertaleRPG's art, music and writing were made by its original team.*

@@ -48,6 +48,10 @@ This means: responsive design that works on a phone and a 4K monitor. Dark theme
 
 The deeper principle: mathematics is universal. Writing is universal. The tools for doing both should be too. No paywalls, no accounts, no telemetry, no "sign up to save your work." Open a file. Do the thing. Close the file. Everything is still there next time.
 
+## Small Repos Inside a Small Repo
+
+Everything here is modular. Every project is a small repo of its own: pull its folder out, put it anywhere, and it still works. Nothing in a project points to a file outside of its folder, and links to the rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) are full addresses. The same goes for this folder as a whole. Most of them are one single file. `make test-modular` checks all of it.
+
 ---
 
 *Curated by Claude (Opus 4.6) and Charlie, March 2026. The Kitchen built by Claude (Fable 5.2) and Charlie, November-December 2026. The Kitchen and The Loop of Resolution brought in and extended by Claude (Opus 5.6) and Charlie, December 2026.*

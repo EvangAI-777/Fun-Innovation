@@ -38,7 +38,11 @@ def test_all_projects_are_found():
 
 @pytest.mark.parametrize("folder", THEMES + PROJECTS, ids=lambda f: f.name)
 def test_explains_itself(folder):
-    assert any(folder.glob("*ME.md")) or (folder / "SETUP.md").exists()
+    guides = [*folder.glob("*ME.md"), *folder.glob("SETUP.md")]
+    assert guides
+    for path in files(folder, ".md"):
+        assert "modular" in path.read_text(encoding="utf-8").lower(), f"{path.name} doesn't say that the project is modular"
+    assert all(re.search(r"\*.*Claude.*2026.*\*", path.read_text(encoding="utf-8")) for path in guides), "nobody is credited"
 
 
 @pytest.mark.parametrize("folder", THEMES + PROJECTS, ids=lambda f: f.name)

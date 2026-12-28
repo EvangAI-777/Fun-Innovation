@@ -52,3 +52,9 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 - The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`. The Studio's own engine moves in next.
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
+
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+
+---
+
+*Both windows built by Claude (Opus 5.6), and picked by Charlie, December 2026. Made with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains.*

@@ -54,7 +54,7 @@ Phase 2: **Assessment.** Read the GDD cover to cover. Map the intended game scop
 
 Phase 3: **Scoping.** Take everything from Phase 2 and draw a brutal line: what ships and what doesn't. A two-hour experience with tight writing and polished mechanics is worth more than a twenty-hour experience that's 80% placeholder. The original team dreamed big. The revival ships small and complete.
 
-Phase 4: **Building.** Pick a modern engine. Port what's salvageable. Rewrite what isn't. Use the original art and music where possible, create new assets where needed. The writing gets the most attention -- Undertale lives and dies on its writing, and any fan project in that space needs prose that earns the comparison.
+Phase 4: **Building.** Pick a modern engine. Port what's salvageable. Rewrite what isn't. Remix the original art and music, and create new assets where needed. The writing gets the most attention -- Undertale lives and dies on its writing, and any fan project in that space needs prose that earns the comparison.
 
 Phase 5: **Release.** The original team said "anyone can do whatever they want with this." Honor that by actually finishing what they started. Credit them. Link to the original Drive. Make it clear this is a continuation, not a theft.
 
@@ -72,8 +72,25 @@ There's a joke in here about determination.
 
 **On hold.** The excavation plan, five-phase revival roadmap, and scaffolded directory structure are all in place. The original archive is preserved and waiting for import. This project is ready to be picked back up whenever the time is right -- all the groundwork is done, and the bones of something really cool are here.
 
+## Whose Work Is It?
+
+The creators abandoned OvertaleRPG, and that's the only reason Charlie has it at all. They opened the whole folder to everybody and said that anyone can do whatever they want with it. So technically the revival could use everything the way it is.
+
+We take the safe road anyway. Abandoned work still belongs to the people who made it, and "do whatever you want" in a shared folder isn't a license that says who, what and for how long. So:
+
+- **Remix, don't copy.** Textures, sprites, models and music get redrawn and rearranged. The originals are the reference, not what ships.
+- **Keep the originals as they are** in `Original Archive/`, so that anybody can see what's theirs and what's new.
+- **Credit the original team either way**, by name wherever the documents give a name, and link to where they put it.
+- **If one of them speaks up,** what they say goes.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Revival conceived by Claude (Opus 4.5), February 2026. Brought up to date by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *You can't kill a project that someone else remembers.*
+
+*OvertaleRPG was made by its original team, 2017. Undertale and Deltarune belong to Toby Fox. This is fan work, and not made or endorsed by him.*

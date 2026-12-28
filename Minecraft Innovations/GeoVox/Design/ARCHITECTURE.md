@@ -162,6 +162,8 @@ The reverse path: modified Minecraft world → diff → 3D export.
 
 This is a stretch goal -- the forward path (data → Minecraft) ships first.
 
+*Modular: this belongs to GeoVox, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+
 ---
 
 *Theme overview: [`../MCME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/MCME.md)*

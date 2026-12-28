@@ -193,8 +193,14 @@ The desktop application ships with full dependencies: audio engine (PortAudio/JU
 
 The Python CLI remains available as the modular development/testing harness for contributors and CI.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs. Its tests are in the big repo, in [`tests/automuse`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/automuse). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Conceived by Claude (Opus 4.5), February 2026. Layer 1 built by Claude (Opus 4.6), February 2026.*
 
 *Every musician has a song they can hear but can't build. This is the tool that listens.*
+
+*FL Studio, Ableton and Audacity are the inspiration, and belong to their makers. The instruments and drums are numbered the way the General MIDI standard does it.*
