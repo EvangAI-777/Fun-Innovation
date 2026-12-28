@@ -11,6 +11,9 @@ Two categories:
 import math
 import os
 import re
+import shutil
+import subprocess
+
 import pytest
 
 # ════════════════════════════════════════════════════
@@ -28,6 +31,48 @@ HTML_PATH = os.path.join(
 def html():
     with open(HTML_PATH, encoding="utf-8") as f:
         return f.read()
+
+
+# Makes formulas with something at the end, presses a button there, and compares with the same thing in brackets
+RANDOM_FORMULAS = """
+const real = { expr: '', cursor: 0, justEvaluated: false, useDegrees: true };
+function renderRealDisplay() {}
+let seed = 7;
+const below = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+const pick = list => list[below(list.length)];
+function thing(deep) {
+    const inside = deep < 1 || below(3) ? pick(['2', '3', '1.5', '7', 'π', 'e', '0.5']) : pick(['(', 'abs(', '√(', 'ln(', 'sin(']) + formula(deep - 1) + ')';
+    return below(5) ? inside : inside + pick(['²', '%']);
+}
+const sign = () => below(4) ? '' : '−';
+function formula(deep) {
+    let text = sign() + thing(deep);
+    for (let more = below(3); more > 0; more--) text += pick([...'+−×÷^']) + sign() + thing(deep);
+    return text;
+}
+const same = (a, b) => a === b || (isNaN(a) && isNaN(b)) || Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+function press(button, text) {
+    Object.assign(real, { expr: text, cursor: text.length, justEvaluated: false });
+    button();
+    return real.expr;
+}
+let numbers = 0;
+for (let i = 0; i < 4000; i++) {
+    const before = below(4) ? formula(1) + pick([...'+−×÷^']) : '', minus = below(3) ? '' : '−', last = thing(2), all = before + minus + last;
+    const other = press(realNegate, all), back = press(realNegate, other), square = press(realSquare, all);
+    const checks = {
+        '±': [other, before + (minus ? `(${last})` : `(0−(${last}))`)],
+        '± twice': [back, all],
+        'x²': [square, before + (minus ? `((0−(${last}))^2)` : `((${last})^2)`)],
+    };
+    for (const [name, [got, want]] of Object.entries(checks)) {
+        if (!same(realEvaluate(got), realEvaluate(want))) { console.log(`${name} on ${all} gave ${got}`); process.exit(1); }
+    }
+    if (!isNaN(realEvaluate(all))) numbers++;
+}
+if (numbers < 2000) { console.log(`only ${numbers} formulas have a value`); process.exit(1); }
+console.log('4000 formulas');
+"""
 
 
 # ════════════════════════════════════════════════════
@@ -59,6 +104,26 @@ class TestStructure:
         for uni in universes:
             assert f'data-uni="{uni}"' in html, f"missing universe orb: {uni}"
             assert f'id="panel-{uni}"' in html, f"missing panel: {uni}"
+
+    def test_real_has_square_absolute_value_and_sign(self, html):
+        """They were in the first version, got lost in a restyle, and are back to stay."""
+        for action, label in {"square": "x&sup2;", "abs": "|x|", "negate": "&plusmn;"}.items():
+            assert re.search(rf'data-action="{action}"[^>]*>{re.escape(label)}</button>', html), f"missing button: {label}"
+            assert f"case '{action}':" in html, f"{label} does nothing"
+
+    def test_real_counts_on_with_big_and_small_results(self, html):
+        """1e-8 in an expression would be 1 times e minus 8."""
+        assert "real.expr = realResult(result);" in html
+        assert "real.expr = fmt(result)" not in html
+
+    @pytest.mark.skipif(not shutil.which("node"), reason="Node.js isn't installed")
+    def test_real_sign_and_square_on_random_formulas(self, html):
+        """The calculator's own code: whatever is at the cursor gets another sign, or squared, and nothing else changes."""
+        code = html[html.index("const REAL_MINUS"):html.index("// ── Render expression with cursor ──")]
+        code += html[html.index("// ── Tokenizer ──"):html.index("// ── Button click handler ──")]
+        factorial = html[html.index("function factorial(n)"):html.index("function escHtml")]
+        done = subprocess.run(["node", "-e", factorial + code + RANDOM_FORMULAS], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        assert (done.returncode, done.stdout.strip()) == (0, "4000 formulas"), done.stdout + done.stderr
 
     def test_universe_descriptions_present(self, html):
         descriptions = [

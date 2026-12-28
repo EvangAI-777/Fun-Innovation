@@ -113,6 +113,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
 | **8** | **Testing + Publishing** | In-viewport test harness, performance profiler, one-click CurseForge/Modrinth publish | Planned |
+| | **Fonts and Design** | Fonts and design work, so the Studio looks more like Minecraft, looks better, and looks more professional | Later on |
 
 ## Status
 
@@ -424,7 +425,7 @@ The data model and export engine are the foundation that validates the core abst
 
 Every piece of this puzzle has been built in isolation by the Minecraft modding community -- Blockbench for visual tooling, Architectury for cross-loader abstraction, IntelliJ's Minecraft Development plugin for IDE integration. Nobody has assembled them into one coherent application. The testing phase proves the abstraction works. Visual editors, the embedded viewport, and the full IDE shell build on top.
 
-### The desktop app -- v0.5.3
+### The desktop app -- v0.6.0
 
 ![Minecraft Studio with the test mod open: a village on a hill, a hound next to a chicken, and particles](./Design/images/window.png)
 
@@ -436,9 +437,22 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 - **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, adding looks for blocks, Check, Export for all 7 targets, and the settings of a server's mods. What happened is written at the bottom.
 - **In a terminal** the same file is the whole command line tool: `mcstudio.exe export my_mod.json fabric`.
 
-GitHub builds it on Windows for every change to the Studio, with [`mcstudio-exe.yml`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/.github/workflows/mcstudio-exe.yml). It runs all the tests there, uses the finished file in a terminal, clicks through everything in the window (`mcstudio window --check folder`), then starts it like a double-click would and takes a picture. A tag such as `mcstudio-v0.5.3` also makes a release with the file in it. The file isn't signed, so Windows may ask whether you trust it.
+GitHub builds it on Windows for every change to the Studio, with [`mcstudio-exe.yml`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/.github/workflows/mcstudio-exe.yml). It runs all the tests there, uses the finished file in a terminal, clicks through everything in the window (`mcstudio window --check folder`), then starts it like a double-click would and takes a picture. A tag such as `mcstudio-v0.6.0` also makes a release with the file in it. The file isn't signed, so Windows may ask whether you trust it.
 
 To build it yourself: `pip install -e . pyinstaller`, then `pyinstaller packaging/mcstudio.spec`.
+
+### The new window -- v0.6.0
+
+The desktop app has a second window now, made in Kotlin with Compose Desktop. It comes with the release as `mcstudio-window.zip`: unzip all of it and double-click `StudioCompose.exe`. `mcstudio.exe` stays, and both read and save the same files.
+
+- **Start a mod** with New, or open one. Changes that would be lost get asked about first.
+- **Add** blocks, items, mobs and recipes from templates. They work as they are.
+- **Change** nearly everything in the properties, lists and maps too. Only IDs stay what they are.
+- **Move the panels** wherever you want them, and pick light or dark.
+- **Your own shortcuts**: press Shortcuts, click one, and press the keys you want for it. The window remembers them.
+- **Export** to all 7 targets, with the same files as the Python side.
+
+Some things only `mcstudio.exe` can do so far: Check, drawing textures, other looks and colors, seeds, and the settings of a server's mods. How we got here is in [`desktop/PICKME.md`](./desktop/PICKME.md).
 
 ### Where the desktop app is going
 

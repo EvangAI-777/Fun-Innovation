@@ -56,21 +56,14 @@ fun startSize(): DpSize {
 
 fun main(args: Array<String>) = application {
     val checking = args.firstOrNull() == "--check"  // a check starts the same way every time
-    val studio = remember { Studio().apply { if (!checking) layout = Layout.remembered() } }
+    val studio = remember { Studio(remembers = !checking) }
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = { studio.leave(::exitApplication) },
         title = "${if (studio.modified) "* " else ""}${studio.name} - Minecraft Studio (Compose)",
         state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize()),
-        onPreviewKeyEvent = { key ->
-            val action = if (key.type == KeyEventType.KeyDown && (key.isCtrlPressed || key.isMetaPressed)) when (key.key) {
-                Key.O -> { { studio.open(null) } }
-                Key.S -> { { studio.save(null) } }
-                Key.Z -> studio::undo
-                Key.Y -> studio::redo
-                else -> null
-            } else null
-            action?.invoke()
-            action != null
+        onPreviewKeyEvent = {
+            it.type == KeyEventType.KeyDown && if (it.key == Key.Escape) studio.escape() else
+                Shortcuts.name(it.key.nativeKeyCode, it.isCtrlPressed || it.isMetaPressed, it.isAltPressed, it.isShiftPressed)?.let(studio::press) ?: false
         },
     ) {
         StudioWindow(studio)
@@ -79,20 +72,25 @@ fun main(args: Array<String>) = application {
 }
 
 /** A question in front of the window. */
-enum class Ask { ADD, EXPORT }
+enum class Ask { NEW, LEAVE, ADD, EXPORT, KEYS }
 
 /** What the window shows. Changing any of it redraws whatever uses it. */
-class Studio {
+class Studio(private val remembers: Boolean) {
     private var mod = OpenMod.example()
     private var changes by mutableStateOf(0)  // the mod itself doesn't know about Compose, so this says when to look again
     var pick by mutableStateOf(Pick())
     var theme by mutableStateOf(Theme.DARK)
-    var layout by mutableStateOf(Layout())
+    var layout by mutableStateOf(if (remembers) Layout.remembered() else Layout())
+        private set
+    var shortcuts by mutableStateOf(if (remembers) Shortcuts.remembered() else Shortcuts())
+        private set
+    var listening by mutableStateOf<Action?>(null)  // what the next keys are going to be for
     var search by mutableStateOf("")
     var turns by mutableStateOf(0)
     var zoom by mutableStateOf(1f)
     var move by mutableStateOf(Offset.Zero)
     var ask by mutableStateOf<Ask?>(null)
+    private var next: () -> Unit = {}  // what to do once the changes are saved or given up
     val opened = mutableStateMapOf<String, Boolean>()
     private var inside by mutableStateOf(setOf<Way>())  // the lists and maps that are open in the properties
     val output = mutableStateListOf(
@@ -193,10 +191,85 @@ class Studio {
         say("Opened $file")
     }
 
-    fun save(to: Path?) = attempt {
-        val file = to ?: mod.file ?: choose("Save", FileDialog.SAVE) ?: return
-        mod.save(file)
-        say("Saved $file")
+    fun new(id: String, name: String) = attempt {
+        mod = OpenMod.new(id, name)
+        ask = null
+        pick(Pick())
+        say("${mod.name} is ready. Press Add for its first block, and Export when you like it.")
+    }
+
+    /** Whether it's saved. Nobody has to pick a file. */
+    fun save(to: Path?): Boolean {
+        val file = to ?: mod.file ?: choose("Save", FileDialog.SAVE) ?: return false
+        attempt {
+            mod.save(file)
+            say("Saved $file")
+        }
+        return !mod.modified
+    }
+
+    /** Asks first if there are changes that would be lost. */
+    fun leave(then: () -> Unit) {
+        next = then
+        listening = null
+        if (mod.modified) ask = Ask.LEAVE else then()
+    }
+
+    fun leaveNow(saving: Boolean) {
+        if (saving && !save(null)) return
+        ask = null
+        next()
+    }
+
+    fun move(panel: Panel, to: Side) {
+        layout = layout.move(panel, to).also { if (remembers) it.remember() }
+    }
+
+    /** Does what these keys are for. In a dialog they do nothing, except when it asks for them. */
+    fun press(keys: String): Boolean {
+        val listener = listening
+        if (listener != null) return true.also { setKeys(listener, keys) }
+        val action = shortcuts.action(keys) ?: return false
+        if (ask == null) run(action)
+        return true
+    }
+
+    /** Closes what is in front. */
+    fun escape(): Boolean {
+        val open = listening != null || ask != null
+        if (listening != null) listening = null else ask = null
+        return open
+    }
+
+    fun run(action: Action) = when (action) {
+        Action.NEW -> leave { ask = Ask.NEW }
+        Action.OPEN -> leave { open(null) }
+        Action.SAVE -> { save(null); Unit }
+        Action.UNDO -> undo()
+        Action.REDO -> redo()
+        Action.ADD -> ask = Ask.ADD
+        Action.TAKE_OUT -> if (pick.group != null) removeThing() else say("Pick something to take out first.")
+        Action.EXPORT -> ask = Ask.EXPORT
+        Action.TURN -> turns++
+        Action.FIT -> fit()
+        Action.LIGHT -> theme = theme.other
+        Action.KEYS -> ask = Ask.KEYS
+    }
+
+    fun setKeys(action: Action, keys: String?) = attempt {
+        use(shortcuts.change(action, keys))
+        say(if (keys == null) "${action.title} has no shortcut now." else "$keys is for ${action.title} now.")
+    }
+
+    fun usualKeys() {
+        use(Shortcuts())
+        say("The shortcuts are the usual ones again.")
+    }
+
+    private fun use(keys: Shortcuts) {
+        shortcuts = keys
+        listening = null
+        if (remembers) keys.remember()
     }
 
     private fun choose(title: String, mode: Int): Path? = FileDialog(null as Frame?, title, mode).run {
@@ -233,11 +306,12 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
     var size by remember { mutableStateOf(IntSize(1, 1)) }
     var corner by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf<Pair<Panel, Offset>?>(null) }
+    if (studio.ask == null) studio.listening = null
     fun side(at: Offset) = (at - corner).let { Layout.sideAt(it.x / size.width.toDouble(), it.y / size.height.toDouble()) }
 
     val panel: @Composable (Panel) -> Unit = { which ->
         PanelFrame(which, { dragged = which to it }, {
-            dragged?.let { (panel, at) -> side(at)?.let { studio.layout = studio.layout.move(panel, it).also(Layout::remember) } }
+            dragged?.let { (panel, at) -> side(at)?.let { studio.move(panel, it) } }
             dragged = null
         }) {
             when (which) {
@@ -281,8 +355,17 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
                 Box(place.background(color(theme.accent).copy(alpha = 0.3f)))
             }
             when (studio.ask) {
+                Ask.NEW -> Dialog(studio, "A new mod") { NewMod(studio) }
+                Ask.LEAVE -> Dialog(studio, "Save the changes to ${studio.name}?") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Press("Save") { studio.leaveNow(saving = true) }
+                        Press("Don't save") { studio.leaveNow(saving = false) }
+                        Press("Never mind") { studio.ask = null }
+                    }
+                }
                 Ask.ADD -> Dialog(studio, "Add something new") { AddThing(studio) }
                 Ask.EXPORT -> Dialog(studio, "Make a project out of the mod") { ExportTo(studio) }
+                Ask.KEYS -> Dialog(studio, "Your own shortcuts") { Keys(studio) }
                 null -> Unit
             }
         }
@@ -293,8 +376,9 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
 private fun Tools(studio: Studio) = Row(
     Modifier.fillMaxWidth().background(color(studio.theme.raised)).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
 ) {
-    Press("Open") { studio.open(null) }
-    Press("Save") { studio.save(null) }
+    Press("New") { studio.run(Action.NEW) }
+    Press("Open") { studio.run(Action.OPEN) }
+    Press("Save") { studio.run(Action.SAVE) }
     Spacer(Modifier.width(10.dp))
     Press("Undo", studio.undoLabel != null) { studio.undo() }
     Press("Redo", studio.redoLabel != null) { studio.redo() }
@@ -303,7 +387,8 @@ private fun Tools(studio: Studio) = Row(
     Press("Take out", studio.pick.group != null) { studio.removeThing() }
     Press("Export") { studio.ask = Ask.EXPORT }
     Spacer(Modifier.width(10.dp))
-    Press("Light / dark") { studio.theme = studio.theme.other }
+    Press("Light / dark") { studio.run(Action.LIGHT) }
+    Press("Shortcuts") { studio.run(Action.KEYS) }
 }
 
 /** A question in the middle of the window. A click beside it closes it. */
@@ -316,6 +401,31 @@ private fun Dialog(studio: Studio, title: String, inside: @Composable () -> Unit
         Write(title, bold = true)
         inside()
     }
+}
+
+@Composable
+private fun NewMod(studio: Studio) {
+    var name by remember { mutableStateOf("") }
+    var id by remember { mutableStateOf<String?>(null) }  // null as long as it follows the name
+    var problem by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    fun make() {
+        studio.new(id ?: OpenMod.idFor(name), name)
+        if (studio.ask != null) problem = studio.output.last()
+    }
+    val enter = Modifier.fillMaxWidth().onPreviewKeyEvent {
+        (it.type == KeyEventType.KeyDown && it.key == Key.Enter && name.isNotBlank()).also { yes -> if (yes) make() }
+    }
+    Write("What is your mod called?", color = studio.theme.soft)
+    Field(name, { name = it }, enter.focusRequester(focus), "Shiny Things")
+    Write("Its ID. It can't change later", color = studio.theme.soft)
+    Field(id ?: OpenMod.idFor(name), { id = it }, enter, "shiny_things")
+    if (problem.isNotEmpty()) Write(problem, lines = 3)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Press("Make it", name.isNotBlank()) { make() }
+        Press("Never mind") { studio.ask = null }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @Composable
@@ -345,7 +455,6 @@ private fun AddThing(studio: Studio) {
         when {
             it.type != KeyEventType.KeyDown -> false
             it.key == Key.Enter -> true.also { add() }
-            it.key == Key.Escape -> true.also { studio.ask = null }
             else -> false
         }
     }, "ruby_${kind.name}")
@@ -361,6 +470,23 @@ private fun AddThing(studio: Studio) {
 private fun ExportTo(studio: Studio) {
     for (target in TARGETS.keys) Press(target) { studio.export(target, null) }
     Press("Never mind") { studio.ask = null }
+}
+
+@Composable
+private fun Keys(studio: Studio) {
+    val said = remember { studio.output.size }
+    Write("Click one, then press the keys you want for it.", color = studio.theme.soft)
+    Column { for (action in Action.entries) Row(verticalAlignment = Alignment.CenterVertically) {
+        val waiting = studio.listening == action
+        Write(action.title, Modifier.width(170.dp))
+        Press(if (waiting) "Press the keys..." else studio.shortcuts.keys[action] ?: "none", picked = waiting) { studio.listening = if (waiting) null else action }
+        if (action in studio.shortcuts.keys) Sign("×") { studio.setKeys(action, null) }
+    } }
+    if (studio.output.size > said) Write(studio.output.last(), lines = 3)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Press("Done") { studio.ask = null }
+        Press("Back to the usual ones") { studio.usualKeys() }
+    }
 }
 
 @Composable
@@ -589,7 +715,7 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
     check(!studio.modified) { "a wrong value was taken" }
     studio.set("height", "2.5")
     studio.theme = Theme.LIGHT
-    studio.layout = studio.layout.move(Panel.PROPERTIES, Side.LEFT)
+    studio.move(Panel.PROPERTIES, Side.LEFT)
     delay(800)
     snap("light")
     studio.undo()
@@ -601,6 +727,28 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
     studio.search = ""
     File(folder, "mod.json").toPath().let { studio.save(it); studio.open(it) }
     check(!studio.modified) { "save and open" }
+    // The keys, really pressed
+    fun type(code: Int, held: Int = 0) = (java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: window).let { at ->
+        at.dispatchEvent(java.awt.event.KeyEvent(at, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, code, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+    }
+    val ctrl = java.awt.event.InputEvent.CTRL_DOWN_MASK
+    val dark = studio.theme
+    type('L'.code, ctrl)
+    check(studio.theme != dark) { "Ctrl+L" }
+    type('K'.code, ctrl)
+    check(studio.ask == Ask.KEYS) { "Ctrl+K" }
+    studio.listening = Action.LIGHT
+    type('O'.code, ctrl)
+    check(studio.listening == Action.LIGHT) { "keys that are taken" }
+    delay(200)
+    snap("shortcuts")
+    type(java.awt.event.KeyEvent.VK_F2)
+    check(studio.shortcuts.action("F2") == Action.LIGHT) { "new keys" }
+    type(java.awt.event.KeyEvent.VK_ESCAPE)
+    check(studio.ask == null) { "Escape" }
+    type(java.awt.event.KeyEvent.VK_F2)
+    check(studio.theme == dark) { "F2" }
+    studio.usualKeys()
     for ((group, kind) in KINDS) {
         studio.ask = Ask.ADD
         delay(100)
@@ -633,6 +781,29 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
         delay(20)
     }
     studio.pick(Pick())
+    // A mod from the very start
+    studio.set("version", "9.9.9")
+    type('N'.code, ctrl)
+    check(studio.ask == Ask.LEAVE) { "changes that would be lost" }
+    delay(200)
+    snap("leave")
+    studio.leaveNow(saving = true)
+    check(studio.ask == Ask.NEW && !studio.modified) { "saving first" }
+    delay(200)
+    snap("new")
+    studio.new("4 eggs", "4 eggs")
+    check(studio.ask == Ask.NEW) { "a wrong mod ID was taken" }
+    studio.new("shiny_things", "Shiny Things")
+    type('N'.code, ctrl)
+    check(studio.ask == Ask.LEAVE) { "a new mod that isn't saved" }
+    studio.escape()
+    studio.addThing("blocks", "ruby_ore", "ore")
+    delay(200)
+    snap("started")
+    studio.export("fabric", folder.toPath())
+    check(File(folder, "shiny_things-fabric/build.gradle").exists()) { "exporting a new mod" }
+    studio.open(File(folder, "mod.json").toPath())
+    check(studio.properties.any { it.text == "9.9.9" }) { "the saved change" }
     val image = ImageBitmap(670, 560)
     val start = System.nanoTime()
     repeat(50) {

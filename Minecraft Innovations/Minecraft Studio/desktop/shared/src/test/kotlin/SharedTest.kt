@@ -110,6 +110,17 @@ class SharedTest {
     }
 
     @Test
+    fun `a new mod starts empty`() {
+        val mod = OpenMod.new(OpenMod.idFor(" Shiny Things! "), " Shiny Things! ")
+        assertEquals(listOf("shiny_things", "Shiny Things!"), listOf(mod.mod["mod_id"], mod.name))
+        assertTrue(mod.modified, "it isn't in any file yet")
+        mod.add("blocks", "ruby_ore", "ore")
+        mod.undo()
+        for (target in TARGETS.keys) export(ModProject.read(mod.mod), target)
+        assertFailsWith<IllegalArgumentException> { OpenMod.new("4 eggs", "4 eggs") }
+    }
+
+    @Test
     fun `lists and maps can be changed`() {
         val mod = OpenMod.example()
         val before = mod.mod
@@ -198,5 +209,24 @@ class SharedTest {
         assertEquals(moved, Layout.parse(moved.toString()))
         for (broken in listOf("", ";;", "EXPLORER;PROPERTIES", "EXPLORER,EXPLORER;PROPERTIES;OUTPUT")) assertEquals(Layout(), Layout.parse(broken))
         assertEquals(listOf(Side.LEFT, Side.RIGHT, Side.BOTTOM, null), listOf(0.1 to 0.5, 0.9 to 0.5, 0.1 to 0.9, 0.5 to 0.5).map { (x, y) -> Layout.sideAt(x, y) })
+    }
+
+    @Test
+    fun `shortcuts can be anybody's own`() {
+        val start = Shortcuts()
+        assertEquals(Action.SAVE, start.action("Ctrl+S"))
+        assertEquals(Action.entries.size, start.keys.values.toSet().size)
+        for (action in Action.entries) assertEquals(start, start.change(action, action.start))
+        val mine = start.change(Action.SAVE, "F2").change(Action.EXPORT, "Ctrl+S").change(Action.TURN, null)
+        assertEquals(listOf(Action.SAVE, Action.EXPORT, null), listOf("F2", "Ctrl+S", "Ctrl+T").map(mine::action))
+        assertEquals(mine, Shortcuts.parse(mine.toString()))
+        for (wrong in listOf("S", "Shift+S", "Ctrl+Alt+Q", "Ctrl+C", "Alt+F4", "Ctrl+O")) assertFailsWith<IllegalArgumentException>(wrong) { start.change(Action.SAVE, wrong) }
+        assertEquals("Ctrl+O is already for Open", assertFailsWith<IllegalArgumentException> { start.change(Action.SAVE, "Ctrl+O") }.message)
+        for (broken in listOf("", ";;", "SAVE", "FLY=Ctrl+F")) assertEquals(start, Shortcuts.parse(broken))
+        // Something new since the last time doesn't take keys away
+        assertEquals(mapOf(Action.OPEN to "Ctrl+S"), Shortcuts.parse("OPEN=Ctrl+S").keys.filterValues { it in listOf("Ctrl+S", "Ctrl+O") })
+        assertEquals("Ctrl+Shift+A", Shortcuts.name('A'.code, ctrl = true, alt = false, shift = true))
+        assertEquals("F12", Shortcuts.name(java.awt.event.KeyEvent.VK_F12, ctrl = false, alt = false, shift = false))
+        assertEquals(null, Shortcuts.name(java.awt.event.KeyEvent.VK_CONTROL, ctrl = true, alt = false, shift = false))
     }
 }

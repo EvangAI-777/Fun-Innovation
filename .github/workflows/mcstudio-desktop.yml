@@ -12,6 +12,7 @@ on:
       - "Minecraft Innovations/Minecraft Studio/desktop/**"
       - ".github/workflows/mcstudio-desktop.yml"
   workflow_dispatch:
+  workflow_call:  # the release in mcstudio-exe.yml comes with this window
 
 permissions:
   contents: read

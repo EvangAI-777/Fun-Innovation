@@ -457,6 +457,12 @@
             background: #1e1e50;
             border-color: transparent;
         }
+        #panel-real .real-row-3 {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: inherit;
+        }
         #panel-real .real-sci {
             background: #252550;
             color: #9898b8;
@@ -927,6 +933,13 @@
             <!-- ═══ REAL ═══ -->
             <div class="universe-panel active" id="panel-real">
                 <div class="btn-grid cols-4 real-grid">
+                    <!-- The three from the first version, in a row of their own -->
+                    <div class="real-row-3">
+                        <button class="calc-btn real-sci" data-action="square" aria-label="x squared">x&sup2;</button>
+                        <button class="calc-btn real-sci" data-action="abs" aria-label="Absolute value">|x|</button>
+                        <button class="calc-btn real-sci" data-action="negate" aria-label="Plus or minus">&plusmn;</button>
+                    </div>
+
                     <!-- Scientific row 1 -->
                     <button class="calc-btn real-sci" data-action="fn" data-fn="sqrt">&radic;</button>
                     <button class="calc-btn real-sci" data-action="const" data-val="pi">&pi;</button>
@@ -1523,11 +1536,91 @@
             return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         }
 
+        // ── x², |x| and ± ──
+        const REAL_MINUS = '\u2212';
+
+        const REAL_POSTFIX = '!%\u00B2';
+
+        /** Where the thing that ends here starts: a number, a constant, or brackets with the function before them. -1 = nothing there. */
+        function realThing(s, end) {
+            let i = end;
+            while (i > 0 && REAL_POSTFIX.includes(s[i - 1])) i--;
+            if (s[i - 1] !== ')') {
+                const value = s.slice(0, i).match(/([0-9.]+|\u03C0|e)$/);
+                return value ? value.index : -1;
+            }
+            let depth = 0;
+            do {
+                i--;
+                if (s[i] === ')') depth++;
+                if (s[i] === '(') depth--;
+            } while (depth > 0 && i > 0);
+            if (depth > 0) return -1;
+            const name = s.slice(0, i).match(/(asin|acos|atan|abs|sin|cos|tan|ln|log|\u221A)$/);
+            return name ? name.index : i;
+        }
+
+        /** Whether this is a minus that makes something negative, and not one between two things. */
+        function realIsSign(s, i) {
+            return (s[i] === REAL_MINUS || s[i] === '-') && (i === 0 || '(+-\u2212\u00D7\u00F7^'.includes(s[i - 1]));
+        }
+
+        /** A result to count on with. 1e-8 would be 1 times e minus 8 here, so it becomes (1×10^-8). */
+        function realResult(n) {
+            const big = fmt(n).match(/^(-?)([0-9.]+)e([+-][0-9]+)$/);
+            return big ? big[1] + '(' + big[2] + '\u00D710^' + Number(big[3]) + ')' : fmt(n);
+        }
+
+        function realReplace(from, to, text) {
+            real.expr = real.expr.slice(0, from) + text + real.expr.slice(to);
+            real.cursor = from + text.length;
+            real.justEvaluated = false;
+            renderRealDisplay();
+        }
+
+        function realSquare() {
+            // Something negative gets brackets: the square of -3 is 9, and -3² is -9
+            const from = realThing(real.expr, real.cursor);
+            if (from > 0 && realIsSign(real.expr, from - 1)) {
+                realReplace(from - 1, real.cursor, '(' + real.expr.slice(from - 1, real.cursor) + ')\u00B2');
+            } else realInsert('\u00B2');
+        }
+
+        function realAbs() {
+            if (real.justEvaluated) realReplace(0, real.expr.length, 'abs(' + real.expr + ')');
+            else realInsert('abs(');
+        }
+
+        /** Changes the sign of the thing at the cursor. With nothing there, it starts something negative. */
+        function realNegate() {
+            const all = real.expr;
+            let to = real.cursor;
+            if (/[0-9.]/.test(all[to - 1])) while (/[0-9.]/.test(all[to] || '')) to++;
+            const from = realThing(all, to);
+            if (from < 0) {
+                if (realIsSign(all, to - 1)) realReplace(to - 1, to, '');
+                else if (to === 0 || '(+-\u2212\u00D7\u00F7^'.includes(all[to - 1])) realReplace(to, to, REAL_MINUS);
+                return;
+            }
+            const thing = all.slice(from, to);
+            if (from > 0 && realIsSign(all, from - 1)) { realReplace(from - 1, to, thing); return; }
+            const inside = thing.slice(2, -1);
+            if (thing[0] === '(' && thing.endsWith(')') && realIsSign(thing, 1) && realThing(inside, inside.length) === 0) {
+                // The brackets go too, unless two numbers would grow together
+                const digit = /[0-9.]/;
+                const grows = (digit.test(all[from - 1] || '') && digit.test(inside[0])) || (digit.test(all[to] || '') && digit.test(inside.slice(-1)));
+                realReplace(from, to, grows ? '(' + inside + ')' : inside);
+                return;
+            }
+            const bare = from === 0 && !REAL_POSTFIX.includes(all[to] || ' ');
+            realReplace(from, to, bare ? REAL_MINUS + thing : '(' + REAL_MINUS + thing + ')');
+        }
+
         // ── Insert / delete at cursor ──
         function realInsert(text) {
             if (real.justEvaluated) {
                 // After =, start fresh for value-producing input, continue for operators
-                const isOp = /^[+\u2212\u00D7\u00F7^!%]$/.test(text);
+                const isOp = /^[+\u2212\u00D7\u00F7^!%\u00B2]$/.test(text);
                 if (!isOp) { real.expr = ''; real.cursor = 0; }
                 real.justEvaluated = false;
             }
@@ -1544,7 +1637,7 @@
             if (real.cursor <= 0) return;
             // Delete multi-char tokens (like "sin(" or "asin(") as a unit
             const before = real.expr.slice(0, real.cursor);
-            const funcs = ['asin(','acos(','atan(','sin(','cos(','tan(','ln(','log(','√('];
+            const funcs = ['abs(','asin(','acos(','atan(','sin(','cos(','tan(','ln(','log(','√('];
             let del = 1;
             for (const f of funcs) { if (before.endsWith(f)) { del = f.length; break; } }
             real.expr = real.expr.slice(0, real.cursor - del) + real.expr.slice(real.cursor);
@@ -1619,7 +1712,7 @@
                     continue;
                 }
                 // Functions (must check before constants — "e" vs "exp")
-                const funcNames = ['asin','acos','atan','sin','cos','tan','ln','log'];
+                const funcNames = ['abs','asin','acos','atan','sin','cos','tan','ln','log'];
                 let matched = false;
                 for (const fn of funcNames) {
                     if (expr.slice(i, i + fn.length) === fn &&
@@ -1637,7 +1730,7 @@
                 // √ as function
                 if (c === '\u221A') { tokens.push({ type: 'function', value: '\u221A' }); i++; continue; }
                 // Operators and parens
-                if ('+\u2212\u00D7\u00F7^!%()'.includes(c) || c === '-') {
+                if ('+\u2212\u00D7\u00F7^!%\u00B2()'.includes(c) || c === '-') {
                     tokens.push({ type: 'operator', value: c }); i++; continue;
                 }
                 // Unknown → skip
@@ -1649,7 +1742,7 @@
         // ── Implicit multiplication ──
         function addImplicitMul(tokens) {
             const out = [];
-            const endsValue = t => ['number','constant'].includes(t.type) || [')',  '!', '%'].includes(t.value);
+            const endsValue = t => ['number','constant'].includes(t.type) || [')',  '!', '%', '\u00B2'].includes(t.value);
             const startsValue = t => ['number','constant','function'].includes(t.type) || ['(', '\u221A'].includes(t.value);
             for (let i = 0; i < tokens.length; i++) {
                 out.push(tokens[i]);
@@ -1703,11 +1796,12 @@
                 if (peek() && peek().value === '+') { next(); return parseUnary(); }
                 return parsePostfix();
             }
-            // postfix → primary ('!' | '%')*
+            // postfix → primary ('!' | '%' | '²')*
             function parsePostfix() {
                 let val = parsePrimary();
-                while (peek() && (peek().value === '!' || peek().value === '%')) {
-                    val = next().value === '!' ? factorial(val) : val / 100;
+                while (peek() && ['!', '%', '\u00B2'].includes(peek().value)) {
+                    const op = next().value;
+                    val = op === '!' ? factorial(val) : op === '%' ? val / 100 : val * val;
                 }
                 return val;
             }
@@ -1749,6 +1843,7 @@
                     case 'asin':  return Math.asin(x) * toDeg;
                     case 'acos':  return Math.acos(x) * toDeg;
                     case 'atan':  return Math.atan(x) * toDeg;
+                    case 'abs':   return Math.abs(x);
                     case 'ln':    return x <= 0 ? NaN : Math.log(x);
                     case 'log':   return x <= 0 ? NaN : Math.log10(x);
                     case '\u221A': return x < 0 ? NaN : Math.sqrt(x);
@@ -1813,6 +1908,15 @@
                     realInsert(opens > closes ? ')' : '(');
                     break;
                 }
+                case 'square':
+                    realSquare();
+                    break;
+                case 'abs':
+                    realAbs();
+                    break;
+                case 'negate':
+                    realNegate();
+                    break;
                 case 'percent':
                     realInsert('%');
                     break;
@@ -1835,7 +1939,7 @@
                             displayExpr.textContent = exprStr + ' =';
                             displayExpr.classList.remove('has-result');
                             addHistory('real', exprStr, fmt(result));
-                            real.expr = fmt(result);
+                            real.expr = realResult(result);
                             real.cursor = real.expr.length;
                             real.justEvaluated = true;
                             renderRealDisplay();
