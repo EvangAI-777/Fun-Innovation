@@ -72,7 +72,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 |--------|--------|
 | Forge | ForgeGradle project for Minecraft 1.21.4, 1.21.3, 1.20.4 or 1.20.1 |
 | NeoForge | ModDevGradle project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
-| Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
+| Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11 and 26.4.1 |
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
@@ -188,6 +188,8 @@ python tests/build_exports.py fabric-1.21.4 --run   # one target
 python tests/build_exports.py --look                 # play it
 python tests/build_exports.py --data                 # generate its data from Java
 ```
+
+**Fabric for 1.21.11 and 26.4.1** goes through all the same checks, so that makes 18 combinations. These two need Gradle 9 and Java 25. If your `gradle` is an older one, put the command for the new one in the environment variable `NEWER_GRADLE`.
 
 **The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
 
@@ -426,6 +428,10 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | "The packs work in 26.4.1", said our check, about a desert that wasn't ours | Our pack check | Ours: the test server took another kind of flat world there, and we only read its log | It reads the blocks of the saved world, too |
 | Every spawn egg would have been the pink and black square | All of Minecraft's pictures, next to the ones we use | Minecraft threw its blank egg away in 1.21.5 | Each mob's egg gets a picture of its own |
 | A color filter, and the game can't draw anything any more | A real game window on 26.4.1 | Ours: the sun's shader mentioned the fog without using any, and Vulkan is strict about that | The colors have a file of their own |
+| Maps to a village stayed plain maps in 26.4.1 | Codex, reading our code | Since 26.3 a map that leads somewhere has to be a filled one from the start | It starts filled, and turns into a plain one if there's nothing to find |
+| The mod compiles, and the 26.4.1 server stops at the start | A real server | Minecraft has classes of its own now for numbers, words and yes/no in commands. The old ones still compile | It uses the new ones there |
+| "12/80" is missing on the Gem Press | A picture of the window | A color without an opacity is see-through now. Every check had passed, because words that nobody sees are still there | The colors say that they are solid |
+| Escape wouldn't leave a text field in 26.4 | Claude, looking for the missing words | Minecraft opens its window with another library now, and Escape has another number | It asks Minecraft whether it was Escape, and the check presses it |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.

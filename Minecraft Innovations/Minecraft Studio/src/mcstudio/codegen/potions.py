@@ -1,4 +1,4 @@
-"""Potion Java codegen -- a mod's own potions, and how to brew them. Minecraft has no data files for either."""
+"""Potion Java codegen -- a mod's own potions, and how to brew them. Minecraft has no data files for either (since 26.4 it has some for brewing)."""
 
 from __future__ import annotations
 

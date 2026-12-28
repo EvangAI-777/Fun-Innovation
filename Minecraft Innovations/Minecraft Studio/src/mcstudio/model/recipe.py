@@ -314,7 +314,8 @@ class BrewingRecipe:
     """A brewing stand recipe, which turns bottles of one potion into another.
 
     ``base`` and ``result`` are potions, not items: a splash potion of the base becomes a splash potion of the result.
-    Data packs can't have these, only mods.
+    Before 26.4 data packs can't have these, only mods. From 26.4 on they are files like the other recipes, but a data
+    pack still can't add a potion of its own.
     """
     recipe_id: str
     ingredient: str

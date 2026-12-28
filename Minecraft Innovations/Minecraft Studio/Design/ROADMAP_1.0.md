@@ -23,7 +23,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Ne
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
 - Settings for server owners: change a mod's config without code, in the window or in a terminal
-- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
+- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
@@ -205,6 +205,8 @@ Charlie's ask, from December 2026: export for the newest Minecraft too, next to 
 | 1.20.1, 1.20.4, 1.21.3 and 1.21.4 keep working | Medium | High |
 
 1.21.11 comes along too, because it's the last one before the big changes. Done so far, for both: the data packs and resource packs, the names that Check knows, and structures that these versions saved. To find what changed, we laid all of Minecraft next to everything the Studio makes: data, pictures, models, sounds, shaders, structures, commands and names. Sounds and the noise under the land are the same as before. 20 of the 195 classes that our mods' Java code uses moved or are gone, and that is the next part, one loader at a time.
+
+Fabric is the first one that's done, for both versions: built, its data generated from Java and compared, and tried on a real server and in a real game window. The export has the newer tools too (Gradle 9.9.4, Loom 1.20.2, Fabric Loader 0.20.1). Next come NeoForge, Forge, Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
 
 ### Later on -- Fonts and Design
 
