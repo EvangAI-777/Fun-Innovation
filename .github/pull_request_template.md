@@ -42,3 +42,4 @@
 - [ ] The docs of every project this touches say what it does now, versions included
 - [ ] This title and description cover everything in the PR, also what was added later
 - [ ] CI is green and Codex is clean on the newest commit
+- [ ] Check audit: every box in this description was gone through again just now, and none is left empty
