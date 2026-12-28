@@ -169,8 +169,8 @@ end
 -- Data persistence
 ------------------------------------------------------------------------
 
--- Players whose save couldn't be read. They play with an empty one, and it never replaces the real one
-local unreadableSaves: { [number]: boolean } = {}
+-- Stand-ins for saves that couldn't be read. Their players play with those, and they never replace the real ones
+local unreadableSaves: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function loadPlayerData(player: Player): any
     local key = "planner_" .. tostring(player.UserId)
@@ -189,14 +189,15 @@ local function loadPlayerData(player: Player): any
     local parsed = if success then Manager.deserialize(data) else nil
     if parsed then return parsed end
 
-    unreadableSaves[player.UserId] = true
     warn("[StudyHub] Failed to load data for " .. player.Name .. ", so nothing gets saved this time: " .. tostring(data))
-    return Manager.newPlayerData()
+    local standIn = Manager.newPlayerData()
+    unreadableSaves[standIn] = true
+    return standIn
 end
 
 local function savePlayerData(player: Player)
     local data = playerDataCache[player.UserId]
-    if not data or unreadableSaves[player.UserId] then return end
+    if not data or unreadableSaves[data] then return end
 
     local key = "planner_" .. tostring(player.UserId)
     local ok, err = pcall(function()
@@ -372,7 +373,6 @@ local function onPlayerRemoving(player: Player)
     deskBuilds[player.UserId] = nil
     playerDataCache[player.UserId] = nil
     filteredTexts[player.UserId] = nil
-    unreadableSaves[player.UserId] = nil
 
     updateLibraryBoard()
 end
@@ -512,6 +512,12 @@ updateAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId, field
         dueDate = 20,
         dueTime = 20,
     }
+    local found = false
+    for _, a in data.assignments do
+        found = found or a.id == assignmentId
+    end
+    if not found then return end
+
     value = cutText(value, maxLens[field] or 100)
     if field == "abbreviation" then
         filterText(player, value)

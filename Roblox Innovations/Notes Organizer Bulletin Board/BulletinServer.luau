@@ -131,8 +131,8 @@ end
 -- Data persistence
 ------------------------------------------------------------------------
 
--- Players whose save couldn't be read. They play with an empty one, and it never replaces the real one
-local unreadableSaves: { [number]: boolean } = {}
+-- Stand-ins for saves that couldn't be read. Their players play with those, and they never replace the real ones
+local unreadableSaves: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function loadPlayerData(player: Player): any
     local key = "player_" .. tostring(player.UserId)
@@ -151,14 +151,15 @@ local function loadPlayerData(player: Player): any
     local parsed = if success then NoteManager.deserialize(data) else nil
     if parsed then return parsed end
 
-    unreadableSaves[player.UserId] = true
     warn("[Bulletin] Failed to load data for " .. player.Name .. ", so nothing gets saved this time: " .. tostring(data))
-    return NoteManager.newPlayerData()
+    local standIn = NoteManager.newPlayerData()
+    unreadableSaves[standIn] = true
+    return standIn
 end
 
 local function savePlayerData(player: Player)
     local data = playerDataCache[player.UserId]
-    if not data or unreadableSaves[player.UserId] then return end
+    if not data or unreadableSaves[data] then return end
 
     local key = "player_" .. tostring(player.UserId)
     local ok, err = pcall(function()
@@ -278,7 +279,6 @@ local function onPlayerRemoving(player: Player)
 
     playerDataCache[player.UserId] = nil
     filteredTexts[player.UserId] = nil
-    unreadableSaves[player.UserId] = nil
     playerSlots[player.UserId] = nil
 end
 
@@ -350,23 +350,25 @@ end)
 updateNoteEvent.OnServerEvent:Connect(function(player, noteId, newTitle, newBody)
     local data = playerDataCache[player.UserId]
     if not data then return end
+    local target
+    for _, note in data.notes do
+        if note.id == noteId and note.authorId == player.UserId then target = note end
+    end
+    if not target then return end
+
     newTitle = if type(newTitle) == "string" then cutText(newTitle, 100) else nil
     newBody = if type(newBody) == "string" then cutText(newBody, 2000) else nil
     if newTitle then filterText(player, newTitle) end
     if newBody then filterText(player, newBody) end
-    if playerDataCache[player.UserId] ~= data then return end
+    -- Gone in the meantime?
+    if playerDataCache[player.UserId] ~= data or not table.find(data.notes, target) then return end
 
-    for _, note in data.notes do
-        if note.id == noteId and note.authorId == player.UserId then
-            note.title = newTitle or note.title
-            note.body = newBody or note.body
-            note.modified = os.time()
-            buildNote(note)
+    target.title = newTitle or target.title
+    target.body = newBody or target.body
+    target.modified = os.time()
+    buildNote(target)
 
-            noteUpdatedEvent:FireAllClients("updated", player.Name, noteId, publicTitle(note))
-            break
-        end
-    end
+    noteUpdatedEvent:FireAllClients("updated", player.Name, noteId, publicTitle(target))
 end)
 
 -- Delete a note
