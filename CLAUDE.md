@@ -11,7 +11,7 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.2)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.3)
     desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
@@ -23,7 +23,7 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
-tests/                    — All test suites (2778 tests across 7 suites)
+tests/modular/            — Pulls every project out on its own and tests it (each project's tests are in its own tests/ folder)
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -31,14 +31,14 @@ tests/                    — All test suites (2778 tests across 7 suites)
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 7 test suites (2778 tests)
+make test             # Run all 7 test suites (2940 tests)
 make test-geovox      # GeoVox tests (89 tests)
-make test-roblox      # Roblox static analysis (125 tests)
+make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (70 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1558 tests)
-make test-omniversal  # Omniversal suite (464 tests)
-make test-modular     # Every project works when pulled out on its own (45 tests)
+make test-mcstudio    # Minecraft Studio tests (1633 tests)
+make test-omniversal  # Omniversal suite (465 tests)
+make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -47,6 +47,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Zero/minimal dependencies** — This is intentional. AutoMuse and Minecraft Studio have zero deps. GeoVox uses only numpy + Pillow. Don't add dependencies unless absolutely necessary.
 - **WE DON'T DOWNGRADE FROM DOCS** — When the docs promise something the code doesn't do yet, fix the code so it does. Don't water the docs down to match the code. We upgrade everything so it goes up to that.
 - **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
+- **Do the task that was given** — When Charlie gives tasks, do them, as they were given. Don't come up with your own version of a task that doesn't help. If something doesn't fit or can't be done, say so and ask, instead of quietly changing it.
 - **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
 - **Rules go in here right away** — When Charlie says how something should be done from now on, write it in this file right then. A rule that's only in the chat gets lost when the chat is shortened.
 - **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
@@ -57,7 +58,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Roblox rules** — Text that players write goes through Roblox's filter before anybody else sees it, and private text only goes to its writer. A save that can't be read is never overwritten. Nobody has played the games in Studio yet: what needs a person is in `FUNME.md` and in each `SETUP.md`. Tick things off there.
 - **Compose Desktop** — Charlie picked it over JavaFX for Minecraft Studio's Layer 4 and everything after it.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).
-- **Tests live in `tests/`** — All test files are in the top-level `tests/` directory, organized by project. AutoMuse and Minecraft Studio tests must run from their package directory (see Makefile).
+- **Tests live with their project** — Each project has a `tests/` folder of its own, so they come along when somebody pulls it out. Run them from the project's folder (see Makefile). Only the tests of the whole repo are in the top-level `tests/modular/`. The 7 Roblox games each have the same `pretend_roblox.luau`, `pretend_roblox.py` and `test_scripts.py`: change one, and copy it to the other six.
 
 ## CI & Deployment
 
@@ -194,4 +195,6 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - No linter, formatter, or type checker is configured. Don't add one unless asked.
 - Respect the experimental, creative tone. Don't impose enterprise patterns.
 - Projects are organized by creative theme — keep it that way.
+- **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
+- **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.

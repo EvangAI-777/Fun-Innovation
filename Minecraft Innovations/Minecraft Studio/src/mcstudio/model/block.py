@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .data import DataField
+from .look import check_sides
 
 _BLOCK_ID_RE = re.compile(r"^[a-z][a-z0-9_./-]{0,63}$")
 
@@ -96,6 +97,8 @@ class Block:
     has_block_item: bool = True
     tags: list[str] = field(default_factory=list)  # e.g. ["mineable/pickaxe", "needs_iron_tool"]
     block_entity: BlockEntity | None = None
+    # Sides with a texture of their own: {"up": "ruby_log_top"}, or somebody else's, "minecraft:block/oak_log_top"
+    sides: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not _BLOCK_ID_RE.match(self.block_id):
@@ -109,6 +112,7 @@ class Block:
             raise ValueError(f"Resistance must be >= 0, got {self.resistance}")
         if not (0 <= self.luminance <= 15):
             raise ValueError(f"Luminance must be 0-15, got {self.luminance}")
+        check_sides(self.sides, "A block")
 
     @property
     def java_class_name(self) -> str:
@@ -143,6 +147,7 @@ class Block:
             "has_block_item": self.has_block_item,
             "tags": self.tags,
             "block_entity": self.block_entity.to_dict() if self.block_entity else None,
+            "sides": self.sides,
         }
 
     @classmethod
@@ -162,6 +167,7 @@ class Block:
             has_block_item=data.get("has_block_item", True),
             tags=data.get("tags", []),
             block_entity=BlockEntity.from_dict(data["block_entity"]) if data.get("block_entity") else None,
+            sides=data.get("sides", {}),
         )
 
     def __repr__(self) -> str:

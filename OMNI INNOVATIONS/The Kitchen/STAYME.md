@@ -16,7 +16,7 @@ The horror is not a monster. It is what everyone in the building sees and nobody
 
 ## Quick Start
 
-Open `lights-on.html` in any modern browser with WebGL and press **STAY**. Sound helps. No install, no build, no server, no network. Keep the `vendor/` folder beside the HTML files, because both levels load it.
+Open `lights-on.html` in any modern browser with WebGL and press **STAY**. Sound helps. No install, no build, no server, no network. Both levels load three.js from the `vendor/` folder beside them. Take one HTML file out alone, and it gets the same three.js from the web instead.
 
 ## The Levels
 
@@ -95,7 +95,7 @@ Each level is one HTML file. Both expose `window.__dbg` in the browser console. 
 
 `vendor/three.min.js` is the unmodified three.js r160 build, under the MIT license in `vendor/three-LICENSE.txt`. It is the last release line with a plain-script build, which is what lets the levels open straight from disk. It logs a deprecation warning in the console; that is expected.
 
-**To run the tests,** use `make test-omniversal` from the repo root. They check structure, self-containment and the shift's logic as text. They don't run the 3D scene, so play a level after changing it.
+**To run the tests,** run `pytest tests` in this folder. They check structure, self-containment and the shift's logic as text. They don't run the 3D scene, so play a level after changing it.
 
 ## Changelog
 
@@ -127,7 +127,7 @@ First version in this repo, ported from Charlie's Claude artifacts. The untouche
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The 3D library comes along in `vendor/`, so it doesn't even need the internet. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The 3D library comes along in `vendor/`, so it doesn't even need the internet. Each level also works alone, as one file, and then it does. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. three.js has its own MIT license in `vendor/`. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

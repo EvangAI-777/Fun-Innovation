@@ -2,7 +2,7 @@
 
 **Charlie picked Compose Desktop: "Compose 100,000%".** Layer 4 continues with that one.
 
-This is how we found out. Layer 4 of the [roadmap](../STUDYME.md#roadmap) said "JavaFX or Compose Desktop", so we built the same small window twice. The JavaFX one has done its job and is gone. It's still in the repo's history, in [pull request #124](https://github.com/EvangAI-777/Fun-Innovation/pull/124).
+This is how we found out. Layer 4 of the [roadmap](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/Minecraft%20Studio/STUDYME.md#roadmap) said "JavaFX or Compose Desktop", so we built the same small window twice. The JavaFX one has done its job and is gone. It's still in the repo's history, in [pull request #124](https://github.com/EvangAI-777/Fun-Innovation/pull/124).
 
 ## Try it
 
@@ -53,7 +53,7 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
-*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included. So does this `desktop/` folder alone. Only `tools/save_pictures.py` asks for the Studio itself (`pip install` its folder).*
 
 ---
 

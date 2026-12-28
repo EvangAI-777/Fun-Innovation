@@ -40,7 +40,8 @@
         "mineable/pickaxe",
         "needs_iron_tool"
       ],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "stone_block",
@@ -55,7 +56,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "wood_block",
@@ -70,7 +72,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "dirt_block",
@@ -85,7 +88,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "metal_block",
@@ -100,7 +104,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "sand_block",
@@ -115,7 +120,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "wool_block",
@@ -130,7 +136,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "glass_block",
@@ -145,7 +152,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "ice_block",
@@ -160,7 +168,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "leaves_block",
@@ -175,7 +184,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "plant_block",
@@ -190,7 +200,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "coral_block",
@@ -205,7 +216,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "amethyst_block",
@@ -220,7 +232,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "nether_block",
@@ -235,7 +248,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "sculk_block",
@@ -250,7 +264,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "slick/ice-block.2",
@@ -265,7 +280,8 @@
       "drops": [],
       "has_block_item": true,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "odd_tagged",
@@ -282,7 +298,8 @@
       "tags": [
         "fullmod:mineable/special"
       ],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "ghost",
@@ -297,7 +314,8 @@
       "drops": [],
       "has_block_item": false,
       "tags": [],
-      "block_entity": null
+      "block_entity": null,
+      "sides": {}
     },
     {
       "block_id": "machines/ticker",
@@ -355,7 +373,8 @@
           "entity.setSomeInteger(entity.getSomeInteger() + 1);"
         ],
         "synced": true
-      }
+      },
+      "sides": {}
     },
     {
       "block_id": "crate",
@@ -381,7 +400,8 @@
         "inventory_size": 27,
         "tick_lines": [],
         "synced": false
-      }
+      },
+      "sides": {}
     },
     {
       "block_id": "tiny_crate",
@@ -403,7 +423,8 @@
           "entity.isEmpty();"
         ],
         "synced": false
-      }
+      },
+      "sides": {}
     },
     {
       "block_id": "odd_crate",
@@ -423,7 +444,8 @@
         "inventory_size": 7,
         "tick_lines": [],
         "synced": false
-      }
+      },
+      "sides": {}
     },
     {
       "block_id": "gem-press",
@@ -471,6 +493,52 @@
           "entity.setProgress((entity.getProgress() + 1) % (entity.getGoal() + 1));"
         ],
         "synced": false
+      },
+      "sides": {}
+    },
+    {
+      "block_id": "dice",
+      "material": "stone",
+      "hardness": 1.5,
+      "resistance": 6.0,
+      "requires_tool": true,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [],
+      "block_entity": null,
+      "sides": {
+        "up": "dice/up",
+        "down": "dice/down",
+        "north": "dice/north",
+        "south": "dice/south",
+        "west": "dice/west",
+        "east": "dice/east"
+      }
+    },
+    {
+      "block_id": "ruby_log",
+      "material": "wood",
+      "hardness": 2.0,
+      "resistance": 2.0,
+      "requires_tool": false,
+      "luminance": 0,
+      "slipperiness": 0.6,
+      "no_collision": false,
+      "transparent": false,
+      "drops": [],
+      "has_block_item": true,
+      "tags": [
+        "mineable/axe"
+      ],
+      "block_entity": null,
+      "sides": {
+        "up": "ruby_log_top",
+        "down": "ruby_log_top",
+        "north": "minecraft:block/oak_log"
       }
     }
   ],
@@ -3719,8 +3787,156 @@
       "width": 16,
       "height": 16,
       "pixels": "eNpjYKAdiBBQ/Q/CA6EfpO+/XjYYk2oGsl4QniZtT7QZ2PTCMCEz0PWeUg1F0U/IDGT9IL3k6ofpJUc/sl5S9WMzgxS92MwgVS+6GeToHQzpn1gAAOVjpgk="
+    },
+    {
+      "texture_id": "block/dice/up",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNr7z8Dw//8oHsWjeERiAD7T/hA="
+    },
+    {
+      "texture_id": "block/dice/down",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNpj+M8wCkfhKByhEAA/xP4Q"
+    },
+    {
+      "texture_id": "block/dice/north",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNpjYPj/n2EUj+JRPCIxAEC1/hA="
+    },
+    {
+      "texture_id": "block/dice/south",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNr7/5/h//9RPIpH8YjEAFvE/R8="
+    },
+    {
+      "texture_id": "block/dice/west",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNr7z/D///9RPIpH8YjEAFy1/R8="
+    },
+    {
+      "texture_id": "block/dice/east",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNpj+P//P8MoHsWjeERiAF2m/R8="
     }
   ],
+  "block_looks": [
+    {
+      "block_id": "minecraft:gold_block",
+      "variants": [
+        {
+          "state": "",
+          "model": "dice",
+          "sides": {},
+          "turn_x": 0,
+          "turn_y": 0,
+          "uvlock": false,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "block_id": "minecraft:quartz_pillar",
+      "variants": [
+        {
+          "state": "axis=x",
+          "model": "ruby_log",
+          "sides": {},
+          "turn_x": 90,
+          "turn_y": 90,
+          "uvlock": false,
+          "weight": 1
+        },
+        {
+          "state": "axis=y",
+          "model": "ruby_log",
+          "sides": {},
+          "turn_x": 0,
+          "turn_y": 0,
+          "uvlock": false,
+          "weight": 1
+        },
+        {
+          "state": "axis=z",
+          "model": "ruby_log",
+          "sides": {},
+          "turn_x": 90,
+          "turn_y": 0,
+          "uvlock": false,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "block_id": "minecraft:bricks",
+      "variants": [
+        {
+          "state": "",
+          "model": "",
+          "sides": {
+            "all": "minecraft:block/bricks"
+          },
+          "turn_x": 0,
+          "turn_y": 0,
+          "uvlock": false,
+          "weight": 3
+        },
+        {
+          "state": "",
+          "model": "",
+          "sides": {
+            "all": "minecraft:block/bricks",
+            "up": "brick_top"
+          },
+          "turn_x": 0,
+          "turn_y": 180,
+          "uvlock": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "block_id": "ruby_log",
+      "variants": [
+        {
+          "state": "",
+          "model": "",
+          "sides": {},
+          "turn_x": 0,
+          "turn_y": 90,
+          "uvlock": false,
+          "weight": 1
+        },
+        {
+          "state": "",
+          "model": "",
+          "sides": {},
+          "turn_x": 0,
+          "turn_y": 270,
+          "uvlock": false,
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "shaders": [
+    {
+      "shader_id": "fullmod:include/unused.glsl",
+      "code": "#version 150\n\nfloat half_of(float x) { return x / 2.0; }\n"
+    }
+  ],
+  "color_filter": {
+    "saturation": 0.9,
+    "contrast": 1.05,
+    "brightness": 1.0,
+    "tint": "#fff4e8",
+    "steps": 0
+  },
   "config": {
     "sections": [
       {

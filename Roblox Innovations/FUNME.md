@@ -200,6 +200,13 @@ Found on the way:
 | Script types match SETUP.md | Verified | All 7 projects: 2 ModuleScript + 1 Script + 1 LocalScript, placed as documented |
 | No deprecated APIs | Verified (1.0.3) | `task.*` used throughout, no legacy `spawn`/`wait`/`delay`, no `FindPartOnRay`, no `Instance.new` with parent arg. `Velocity` replaced with `AssemblyLinearVelocity` in v1.0.2. All `tick()` calls replaced with `os.clock()` in v1.0.3. |
 
+### Code changes (what the pretend Roblox found)
+
+The pretend Roblox used to be something we ran by hand. Now every game has it in its own `tests/` folder, and all seven games play through it on every pull request. Moving in, it found two more:
+
+- **Blanks in the sky** -- in Verse Engine, a poem that needed two adjectives only got one. The other one stayed a blank, brackets and all, in letters of light in the sky. Now every blank gets its own word.
+- **The shy herbivores** -- in Ecosystem Survival, new animals only come when there's enough to eat, and "enough" was 40 plants. The meadow often had fewer, so sometimes nobody came for six minutes. Now 8 plants are enough, and in 25 tries out of 25 it's never empty for longer than a minute.
+
 ## For Later: What Needs a Person and Roblox Studio
 
 Roblox Studio needs Windows or a Mac and a Roblox account, so none of the seven games has been opened in it by the tests. This is what the tests can't tell, saved here for whoever wants to play.
@@ -207,7 +214,7 @@ Roblox Studio needs Windows or a Mac and a Roblox account, so none of the seven 
 | Not checked yet | What was checked instead | How to check it |
 |---|---|---|
 | **Playing it** -- nobody has seen or played these games in Roblox | All 28 scripts compile. Every class, property, method and enum the checker could follow exists in Roblox's docs. It doesn't notice a script writing to something that is only for reading | Follow the game's SETUP.md, press Play, and keep the Output window open: red lines are errors |
-| **More players** -- no two real players have met | The three servers that save ran with pretend players, one and two at a time, and Ecosystem Survival with four | In Studio's testing menu, pick **Server & Clients** with 2 players |
+| **More players** -- no two real players have met | All seven games run with pretend players on every pull request, Ecosystem Survival with four | In Studio's testing menu, pick **Server & Clients** with 2 players |
 | **Saving** -- no save has gone to Roblox's real storage | A pretend storage that can fail, for the three games that save | Publish the game (private is fine), turn on API access, play, leave, and come back |
 | **The text filter** -- it has never seen a real text | A pretend filter that can fail | Try it in a published game, because as far as we know Studio doesn't really filter. Join with two accounts and write to each other |
 | **Phones and controllers** -- nobody has tried | Nothing | Studio can pretend to be a phone. A real one is better |

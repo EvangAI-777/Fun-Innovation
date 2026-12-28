@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "automuse"
 version = "0.3.0"
 description = "Conversational music composition engine -- melody, drums, bass, counterpoint, multi-track score, MIDI + MusicXML export"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
 
@@ -14,3 +15,7 @@ automuse = "automuse.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

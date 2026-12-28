@@ -235,7 +235,7 @@ Config.Wanderers = {
     predatorThreshold = 2,
     predatorArrivals = 2,
     herbivoresPredatorsNeed = 15,
-    minPlants = 40,              -- herbivores need something to eat, too
+    minPlants = 8,               -- herbivores need something to eat, too. With 40 they stayed away for five minutes
 }
 
 ------------------------------------------------------------------------

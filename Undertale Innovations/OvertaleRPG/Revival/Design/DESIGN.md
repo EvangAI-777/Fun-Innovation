@@ -2,7 +2,7 @@
 
 Status: **Phase 0 complete. Awaiting archive import before all three sections below can be finalized.**
 
-See [OVERME.md](../../OVERME.md) for the full project context and five-phase revival plan.
+See [OVERME.md](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Undertale%20Innovations/OvertaleRPG/OVERME.md) for the full project context and five-phase revival plan.
 
 ---
 

@@ -106,7 +106,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI, particle and texture editors, a seed scrubber and settings for server owners -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
+| **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI, particle and texture editors, looks for blocks and colors for the world, a seed scrubber and settings for server owners -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- released**, with the first window. Built and tried out on Windows for every change |
 | **4** | **IDE Shell + Explorer** | Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window was built in JavaFX and Compose, and [Charlie picked Compose](./desktop/PICKME.md) |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
@@ -169,7 +169,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 |--------|-------------|
 | `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Where Quilt has its own library (QSL) for the Minecraft version, the mod is built on that and on Quilted Fabric API: that's 1.20.4 today. QSL's newest version is for 1.21.1, so for 1.21.3 and 1.21.4 it's Fabric API, which runs on Quilt Loader. As soon as QSL has them, they get it with one line |
 | `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have what Architectury has no working way to share: data attachments, brewing, what draws the particles, and the features and mobs that go into biomes. (It does have APIs for biomes and particles, but our checks in the real game showed that the first does nothing on NeoForge, and the second does nothing on 1.21.4.) Architectury has no event priorities, so handlers run in priority order within your own mod |
-| `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
+| `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, other looks for your blocks and Minecraft's, color filters and shaders, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
 
 **Export engine additions** (all exporters):
 - Advancement JSON export under `data/<mod_id>/advancement/`
@@ -177,15 +177,15 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1558 passing tests across 32 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1633 passing tests across 33 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
-python tests/mcstudio/build_exports.py --run                 # everything
-python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
-python tests/mcstudio/build_exports.py --look                 # play it
-python tests/mcstudio/build_exports.py --data                 # generate its data from Java
+python tests/build_exports.py --run                 # everything
+python tests/build_exports.py fabric-1.21.4 --run   # one target
+python tests/build_exports.py --look                 # play it
+python tests/build_exports.py --data                 # generate its data from Java
 ```
 
 ### Layer 3: Validation engine -- v0.5.0 (complete)
@@ -205,7 +205,7 @@ My Mod: 1 error and 1 warning
 
 It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
 
-The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/mcstudio/update_vanilla_ids.py`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/tests/mcstudio/update_vanilla_ids.py) rebuilds that list.
+The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/update_vanilla_ids.py`](tests/update_vanilla_ids.py) rebuilds that list.
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
@@ -246,6 +246,14 @@ session.undo()
 
 - **The texture editor** (`TextureEditor`) paints with a pencil, lines, boxes and a bucket, takes a color out of the picture, shifts, flips and turns it, and roughens a flat color up. Start from stone, ore, bricks, planks or a gem. While you draw, it shows the picture on the block in 3D, next to copies of itself to find the seams, or in the hand. What you draw goes into every export, and what you don't draw keeps its placeholder.
 
+- **Each side of a block** can have a picture of its own: `BlockEditor(session, "ruby_log").set_sides(ends="ruby_log_top")`. It can also be one of Minecraft's, such as `minecraft:block/oak_log`. In the window it's the "Side" menu above the picture, and a new side starts as a copy of the usual one.
+
+- **Looks for blocks** (`LookEditor`) say what a block looks like in each of its states: which model, turned how, or a picture for each side. That works for your own blocks and for Minecraft's. Several looks for the same state take turns by chance, so one stone in ten can have a face. The Studio knows the states of every block in the game, and says which ones you forgot before they show up in purple and black.
+
+- **The colors of the world** (`ColorEditor`) change the whole game: black and white, an old photo, a comic, night goggles, or your own saturation, contrast, brightness, tint and number of shades. It's a real shader that comes with the mod or the resource pack, for every version, and the village in the window shows it right away. Menus, items in the inventory and the chat keep their colors. Two things in the world don't change: the inside of an End portal, and in the Nether and under water, whatever is behind the last chunk that the game loads. The moving picture behind the title screen does change, because it's a world too. Mods that bring their own renderer, such as Sodium or Iris, may leave the filter out.
+
+- **Shaders** that you wrote yourself go into the export too, in place of Minecraft's or next to them. The Studio tells you when the game has no shader with that name.
+
 - **The seed scrubber** (`SeedScrubber`) is a slider through worlds. For each seed it draws the map of your dimension's biomes with the game's own noise, says how much of the land each one gets, finds the nearest one of a kind, and jumps to the next border between two biomes, with a `/tp` command for the real world. It can also search for a seed that starts in the biome you want.
 
 - **Server settings** (`ServerFolder`) are for people who run a server and don't write code. Choose the server's folder, and every mod made with the Studio shows its settings, with the explanation, the default and the limits. Saving changes only the values, and leaves your comments and a copy of the old file. Fabric, Quilt and Architectury mods read the file again after `/reload`, and Forge and NeoForge notice by themselves. In a terminal: `mcstudio server my_server my_mod --set general.max_range=64`.
@@ -256,7 +264,7 @@ Every export has the JSON files, so nobody has to run anything first. For people
 
 Some things can't be said in that kind of Java, such as brewing, recipe types of your own, or results with extra data on 1.20. Those stay JSON, and `generateData` leaves them alone. That needed some care: Minecraft's data generator deletes every file in its folder that it didn't write itself. So it gets a folder of its own, and only what it makes is copied over.
 
-To check it, all 16 exports generated their data for real, and each file was compared with the one the Studio had written: `python tests/mcstudio/build_exports.py --data`.
+To check it, all 16 exports generated their data for real, and each file was compared with the one the Studio had written: `python tests/build_exports.py --data`.
 
 ### The planks that couldn't count
 
@@ -396,6 +404,12 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | The Quilt server starts and tests nothing | Our server check | Ours: Quilt's own library has its own switch | Presses the right one |
 | 131 "Couldn't load tag" errors when you leave a world on Quilt 1.20.4 | The log of a real game window | Quilt's library: it rebuilds spare tags after the world is gone, so even Minecraft's own fall damage is "missing". Nothing breaks | Our check skips those lines on Quilt, and only after everything has passed |
 | A crafter in a village is air on 1.20.4 | Our server check, on Forge | Ours: the crafter is still an experiment there, and a world without the experiment leaves it out | The test village only has one from 1.21 on |
+| The whole world is black and white, and the horizon stays blue | A real game window | Half and half: Minecraft's sky is a flat plate that ends too early, and behind it is only a color, without any shader | The plate is now a tent that goes down to the ground |
+| A filter for the world also paints the diamonds in your inventory gray, and the chat | A real game window | Ours: "menus never use that shader" was written down, and not true | The shader notices when it's on a flat screen |
+| There's a faint square around the sun, but only on 1.21.4 | A real game window | Ours: the sun's picture has black corners that nobody sees, until a filter makes black a little lighter. Newer versions draw the sun with another shader, and we only knew about the old one | Black stays black for everything that shines |
+| The night goggles would have been black and white | A real game window, with a red filter that wasn't red | Ours: the green came first, and then all color got taken out | The tint comes last |
+| The menu for the six sides of a block is so squeezed that only its arrow is left | A picture of the window | Ours. The check had passed, because a check can press a button that nobody can see | It moved to the row above |
+| A test passes on Claude's computer and fails on GitHub's | "Every project on its own" | Ours: the project was pulled out, but the Studio was still installed, and one test quietly used that one | The check now hides everything that's installed |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
@@ -406,7 +420,7 @@ The data model and export engine are the foundation that validates the core abst
 
 Every piece of this puzzle has been built in isolation by the Minecraft modding community -- Blockbench for visual tooling, Architectury for cross-loader abstraction, IntelliJ's Minecraft Development plugin for IDE integration. Nobody has assembled them into one coherent application. The testing phase proves the abstraction works. Visual editors, the embedded viewport, and the full IDE shell build on top.
 
-### The desktop app -- v0.5.2
+### The desktop app -- v0.5.3
 
 ![Minecraft Studio with the test mod open: a village on a hill, a hound next to a chicken, and particles](./Design/images/window.png)
 
@@ -414,11 +428,11 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 
 - **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken. The chicken is also the icon. It hasn't noticed that either.
 - **On the left** is everything in the mod, by kind. Click a structure, a piece, a mob or a particle to see it. The village is the one that a world with that seed really gets, on its real land. "Another world" picks the next seed, and the slider under a biome map goes through all of them. Mobs are stand-ins, because the Studio has no models yet. "Draw its texture" opens the paint tools, with the thing itself next to them.
-- **On the right** are the properties. Double-click one to change it. Lists and IDs can't be changed there yet.
-- **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, Check, Export for all 7 targets, and the settings of a server's mods. What happened is written at the bottom.
+- **On the right** are the properties. Double-click one to change it. Lists and IDs can't be changed there yet. "Colors..." above the village changes the colors of the whole world, or takes a shader file of yours.
+- **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, adding looks for blocks, Check, Export for all 7 targets, and the settings of a server's mods. What happened is written at the bottom.
 - **In a terminal** the same file is the whole command line tool: `mcstudio.exe export my_mod.json fabric`.
 
-GitHub builds it on Windows for every change to the Studio, with [`mcstudio-exe.yml`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/.github/workflows/mcstudio-exe.yml). It runs all the tests there, uses the finished file in a terminal, clicks through everything in the window (`mcstudio window --check folder`), then starts it like a double-click would and takes a picture. A tag such as `mcstudio-v0.5.2` also makes a release with the file in it. The file isn't signed, so Windows may ask whether you trust it.
+GitHub builds it on Windows for every change to the Studio, with [`mcstudio-exe.yml`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/.github/workflows/mcstudio-exe.yml). It runs all the tests there, uses the finished file in a terminal, clicks through everything in the window (`mcstudio window --check folder`), then starts it like a double-click would and takes a picture. A tag such as `mcstudio-v0.5.3` also makes a release with the file in it. The file isn't signed, so Windows may ask whether you trust it.
 
 To build it yourself: `pip install -e . pyinstaller`, then `pyinstaller packaging/mcstudio.spec`.
 
@@ -438,7 +452,7 @@ The Python CLI remains available as the modular development/testing harness for 
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs, and the mods it exports are complete projects of their own too. Its tests are in the big repo, in [`tests/mcstudio`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/mcstudio). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs, and the mods it exports are complete projects of their own too. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

@@ -519,9 +519,9 @@ dependencies {{
     def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
         raise NotImplementedError("Architectury has a registry for this instead")
 
-    def _block_model(self, block: Block, mod_id: str) -> dict:
+    def _cube_model(self, project: ModProject, block: Block | None, sides: dict[str, str]) -> dict:
         # The client class says which blocks are see-through, for all loaders
-        return JavaModExporter._block_model(self, block, mod_id)
+        return JavaModExporter._cube_model(self, project, block, sides)
 
     def _tab_builder(self, w: JavaWriter) -> tuple[str, str]:
         w.add_import("dev.architectury.registry.CreativeTabRegistry")

@@ -56,9 +56,9 @@ class DeferredExporter(JavaModExporter):
     def _constructor(self, w: JavaWriter) -> str:
         """Open the mod constructor so that ``modEventBus`` is in scope. Returns the config registration line."""
 
-    def _block_model(self, block: Block, mod_id: str) -> dict:
-        model = super()._block_model(block, mod_id)
-        if block.transparent:
+    def _cube_model(self, project: ModProject, block: Block | None, sides: dict[str, str]) -> dict:
+        model = super()._cube_model(project, block, sides)
+        if block and block.transparent:
             model["render_type"] = "minecraft:cutout"
         return model
 

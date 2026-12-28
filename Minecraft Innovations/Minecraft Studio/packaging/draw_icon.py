@@ -70,4 +70,6 @@ def icon(sizes=(16, 24, 32, 48, 64, 256)) -> bytes:
 
 if __name__ == "__main__":
     (HERE / "chicken.ico").write_bytes(icon())
-    (HERE.parent / "src/mcstudio/app/chicken.png").write_bytes(picture(64))
+    app = HERE.parent / "src/mcstudio/app"  # the window's own picture. Not there when this folder was pulled out alone
+    if app.is_dir():
+        (app / "chicken.png").write_bytes(picture(64))

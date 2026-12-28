@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from mcstudio.model.look import SIDES
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
 from mcstudio.png import write_png
@@ -35,6 +36,16 @@ _ITEM_COLOR: tuple[int, int, int] = (200, 180, 120)
 _ENTITY_COLOR: tuple[int, int, int] = (110, 110, 130)
 
 
+_SIDE_LIGHT = {"up": 1.12, "all": 1.0, "down": 0.72}
+
+
+def own_texture(project: ModProject, name: str) -> str | None:
+    """The texture ID behind the name of a side's texture. None when it's Minecraft's or another mod's."""
+    if ":" not in name:
+        return f"block/{name}"
+    return name.partition(":")[2] if name.startswith(f"{project.mod_id}:") else None
+
+
 def placeholders(project: ModProject) -> dict[str, tuple[int, int, bytes]]:
     """Every texture the mod uses, by its ID such as ``block/ruby_ore``: width, height and pixels of a plain one."""
     found: dict[str, tuple[int, int, bytes]] = {}
@@ -42,8 +53,23 @@ def placeholders(project: ModProject) -> dict[str, tuple[int, int, bytes]]:
     def add(texture_id: str, color: tuple[int, int, int], width: int = 16, height: int = 16) -> None:
         found[texture_id] = width, height, bytes((*color, 255)) * (width * height)
 
+    def side(name: str, color: tuple[int, int, int], place: str) -> None:
+        """A side's own picture. Lighter on top and darker below, so that the sides can be told apart before anybody draws them."""
+        texture_id = own_texture(project, name)
+        if texture_id and texture_id not in found:
+            add(texture_id, tuple(min(255, round(c * _SIDE_LIGHT.get(place, 0.88))) for c in color))
+
     for block in project.blocks:
-        add(f"block/{block.block_id}", _MATERIAL_COLORS.get(block.material.value, (128, 128, 128)))
+        color = _MATERIAL_COLORS.get(block.material.value, (128, 128, 128))
+        if len(block.sides) < len(SIDES):
+            add(f"block/{block.block_id}", color)
+    for block in project.blocks:
+        for place, name in block.sides.items():
+            side(name, _MATERIAL_COLORS.get(block.material.value, (128, 128, 128)), place)
+    for look in project.block_looks:
+        for variant in look.variants:
+            for place, name in variant.sides.items():
+                side(name, (128, 128, 128), place)
     for item in project.items:
         add(f"item/{item.item_id}", (200, 120, 80) if item.is_food else (160, 160, 170) if item.is_tool else _ITEM_COLOR)
     for entity in project.entities:

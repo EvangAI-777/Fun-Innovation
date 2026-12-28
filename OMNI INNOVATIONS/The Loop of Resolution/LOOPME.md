@@ -97,7 +97,7 @@ npx tailwindcss -i in.css -o out.css
 
 Then paste `out.css` over the contents of `<style id="tailwind-utilities">`. Only this step needs npm; the page itself never does.
 
-**To run the tests,** use `make test-omniversal` from the repo root. They cover structure, self-containment, and scenario scoring. They don't run the JavaScript, so check simulation changes in a browser.
+**To run the tests,** run `pytest tests` in this folder. They cover structure, self-containment, and scenario scoring. They don't run the JavaScript, so check simulation changes in a browser.
 
 ## Changelog
 
@@ -119,7 +119,7 @@ First version in this repo, repaired from the original Google Antigravity draft,
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

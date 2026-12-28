@@ -7,22 +7,22 @@ MCSTUDIO_DIR = Minecraft Innovations/Minecraft Studio
 test: test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular
 
 test-geovox:
-	cd "$(GEOVOX_DIR)" && pytest ../../tests/geovox/ -v
+	cd "$(GEOVOX_DIR)" && pytest -v
 
 test-roblox:
-	pytest tests/roblox/ -v
+	set -e; for p in "Roblox Innovations"/*/; do (cd "$$p" && python -m pytest tests -v); done
 
 test-originals:
-	pytest tests/invalid_request/ -v
+	cd INVALID_REQUEST && python -m pytest tests -v
 
 test-automuse:
-	cd "$(AUTOMUSE_DIR)" && python -m pytest ../../tests/automuse/ -v
+	cd "$(AUTOMUSE_DIR)" && python -m pytest -v
 
 test-mcstudio:
-	cd "$(MCSTUDIO_DIR)" && python -m pytest ../../tests/mcstudio/ -v
+	cd "$(MCSTUDIO_DIR)" && python -m pytest -v
 
 test-omniversal:
-	pytest tests/omniversal/ -v
+	set -e; for p in "OMNI INNOVATIONS"/*/; do (cd "$$p" && python -m pytest tests -v); done
 
 test-modular:
 	pytest tests/modular/ -v

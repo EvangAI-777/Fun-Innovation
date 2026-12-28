@@ -14,8 +14,10 @@ from mcstudio.codegen.structure import structure_files
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
 from mcstudio.codegen.potions import potion_name
+from mcstudio.codegen.shaders import filter_shaders
 from mcstudio.model.recipe import BrewingRecipe, CustomRecipe
 from mcstudio.model.block import Block, BlockMaterial
+from mcstudio.model.look import SIDES, BlockLook, LookVariant, parse_look_state
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
@@ -58,6 +60,27 @@ def full_block_id(project: ModProject, block_id: str) -> str:
         own_tag = f"{project.mod_id}:{block_id[1:]}"
         return f"#{own_tag}" if any(own_tag in b.tags for b in project.blocks) else block_id
     return f"{project.mod_id}:{block_id}" if any(b.block_id == block_id for b in project.blocks) else block_id
+
+
+def side_texture(project: ModProject, name: str) -> str:
+    """The full name of a side's texture. A short one is a picture of this mod, in its block folder."""
+    return name if ":" in name else f"{project.mod_id}:block/{name}"
+
+
+def cube_model(project: ModProject, sides: dict[str, str], main: str | None) -> dict:
+    """A full block. ``main`` is for the sides that name nothing."""
+    main = sides.get("all", main)
+    named = {side: side_texture(project, sides.get(side) or main) for side in SIDES if sides.get(side) or main}
+    if len(set(named.values())) == 1 and len(named) == len(SIDES):
+        return {"parent": "minecraft:block/cube_all", "textures": {"all": named["up"]}}
+    # The particle is what flies around when the block breaks
+    particle = side_texture(project, main) if main and any(side not in sides for side in SIDES) else named.get("north", "minecraft:missingno")
+    return {"parent": "minecraft:block/cube", "textures": {"particle": particle, **named}}
+
+
+def model_id(project: ModProject, model: str) -> str:
+    """The full name of a model. ``ruby_ore`` is this mod's block/ruby_ore."""
+    return model if ":" in model else f"{project.mod_id}:{model if model.startswith('block/') else f'block/{model}'}"
 
 
 def full_entity_id(project: ModProject, entity_id: str) -> str:
@@ -105,6 +128,8 @@ def _check_paths(project: ModProject) -> None:
         *(p.list_id for p in project.processor_lists), *(s.structure_id for s in project.structures),
         *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(p.potion_id for p in project.potions), *(s.screen_id for s in project.screens),
         *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
+        *(name for b in project.blocks for name in b.sides.values()), *(x.block_id for x in project.block_looks), *(s.shader_id for s in project.shaders),
+        *(name for x in project.block_looks for v in x.variants for name in v.sides.values()),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
     ]
@@ -297,7 +322,7 @@ class Exporter(ABC):
         for block in project.blocks:
             bid = block.block_id
             self._write_json(assets_dir / "blockstates" / f"{bid}.json", {"variants": {"": {"model": f"{mid}:block/{bid}"}}})
-            self._write_json(assets_dir / "models" / "block" / f"{bid}.json", self._block_model(block, mid))
+            self._write_json(assets_dir / "models" / "block" / f"{bid}.json", self._cube_model(project, block, block.sides))
             if block.has_block_item:
                 self._write_json(assets_dir / "models" / "item" / f"{bid}.json", {"parent": f"{mid}:block/{bid}"})
                 item_definition(bid, {"model": f"{mid}:block/{bid}"})
@@ -316,6 +341,14 @@ class Exporter(ABC):
                 "tints": [{"type": "minecraft:constant", "value": color} for color in SPAWN_EGG_COLORS],
             })
 
+        for look in project.block_looks:
+            self._write_look(assets_dir, project, look)
+        if project.color_filter:
+            for path, code in filter_shaders(project.color_filter, version).items():
+                self._write_file(assets_dir.parent / "minecraft" / "shaders" / path, code)
+        for shader in project.shaders:
+            namespace, path = shader.place
+            self._write_file(assets_dir.parent / namespace / "shaders" / path, shader.code)
         generate_project_textures(project, assets_dir)
         self._write_sounds(assets_dir, project)
         for particle in project.particles:
@@ -352,11 +385,36 @@ class Exporter(ABC):
                 events[sound.sound_id]["subtitle"] = subtitle_key(project, sound)
         self._write_json(assets_dir / "sounds.json", events)
 
-    def _block_model(self, block: Block, mod_id: str) -> dict:
-        return {
-            "parent": "minecraft:block/cube_all",
-            "textures": {"all": f"{mod_id}:block/{block.block_id}"},
-        }
+    def _cube_model(self, project: ModProject, block: Block | None, sides: dict[str, str]) -> dict:
+        """The model of a full block. ``block`` is the mod's own, if it is one."""
+        return cube_model(project, sides, block and block.block_id)
+
+    def _write_look(self, assets_dir: Path, project: ModProject, look: BlockLook) -> None:
+        """The block state file in place of the block's usual one, and a model for every variant that brings none."""
+        namespace, _, path = look.block_id.rpartition(":")
+        namespace = namespace or project.mod_id
+        block = project.get_block(path) if namespace == project.mod_id else None
+        states: dict[str, list[dict]] = {}
+
+        def model_of(variant: LookVariant, number: int) -> str:
+            if variant.model:
+                return model_id(project, variant.model)
+            if block and not variant.sides:
+                return f"{project.mod_id}:block/{path}"
+            name = f"block/looks/{'' if block else f'{namespace}/'}{path}_{number}"
+            sides = {**block.sides, **variant.sides} if block and "all" not in variant.sides else variant.sides
+            self._write_json(assets_dir / "models" / f"{name}.json", self._cube_model(project, block, sides))
+            return f"{project.mod_id}:{name}"
+
+        for number, variant in enumerate(look.variants, 1):
+            entry: dict = {"model": model_of(variant, number)}
+            entry |= {key: value for key, value in (("x", variant.turn_x), ("y", variant.turn_y), ("uvlock", variant.uvlock)) if value}
+            if variant.weight != 1:
+                entry["weight"] = variant.weight
+            states.setdefault(",".join(f"{k}={v}" for k, v in sorted(parse_look_state(variant.state).items())), []).append(entry)
+        if states:
+            self._write_json(assets_dir.parent / namespace / "blockstates" / f"{path}.json", {
+                "variants": {state: entries[0] if len(entries) == 1 else entries for state, entries in states.items()}})
 
     def _recipe_to_json(self, recipe, project: ModProject, version: McVersion) -> dict:
         """Convert a recipe model to vanilla Minecraft recipe JSON."""

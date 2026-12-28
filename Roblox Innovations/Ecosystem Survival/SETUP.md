@@ -131,7 +131,7 @@ Nobody has played this in Roblox Studio yet. [How the seven games were checked i
 - [ ] Play a herbivore and a predator for 10 minutes each. Is it too easy, or too hard?
 - [ ] Play a plant for 10 minutes. Is standing still fun? Do you look out from the top as you grow?
 - [ ] Two plants next to each other: does growing taller really feel like a race?
-- [ ] Does the ecosystem feel alive after half an hour? (In a pretend Roblox it did, 6 times out of 6. Before 1.1.0 every animal was gone after ten minutes.)
+- [ ] Does the ecosystem feel alive after half an hour? (In a pretend Roblox it does, every time the tests run. Before 1.1.0 every animal was gone after ten minutes.)
 - [ ] What happens when you run out of energy: red screen, then back after 5 seconds?
 - [ ] Can you play it on a phone? The buttons are there, but nobody has pressed them.
 
@@ -141,7 +141,7 @@ Everything is self-contained. No Terrain service, no DataStore, no plugins, no H
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

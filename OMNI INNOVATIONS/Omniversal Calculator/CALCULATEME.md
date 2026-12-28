@@ -60,7 +60,7 @@ Both modes share the state grid (dimension level, angle, polarity, wave state, b
 
 ## Testing
 
-171 tests in `tests/omniversal/test_omniversal_calculator.py`:
+171 tests in `tests/test_omniversal_calculator.py`:
 
 - **24 structural tests** -- validate the HTML file has all 9 universes, UI elements, responsive tags, omni operator buttons (including metaCW/metaCCW), notation file, no external dependencies, and dark theme
 - **14 real arithmetic tests** -- trig, powers, roots, logarithms
@@ -75,7 +75,7 @@ Both modes share the state grid (dimension level, angle, polarity, wave state, b
 - **11 receive & graph structural tests** -- tab bar, textarea, parse button, autocomplete, parser function, token definitions
 - **17 expression parser tests** -- Unicode parsing, ASCII parsing, mixed notation, operations-only, void sequences, all parameterless ops, metadegrees (Unicode and ASCII), error handling, case insensitivity, default parameters
 
-Run with: `make test-omniversal`
+Run with: `pytest tests`, in this folder
 
 ## Colors
 
@@ -162,7 +162,7 @@ All notable changes to the Omniversal Calculator are documented here.
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

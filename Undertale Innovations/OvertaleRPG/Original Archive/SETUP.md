@@ -6,7 +6,7 @@
 
 The folders of the public OvertaleRPG Google Drive, last modified November 13, 2017, ready for the files. The original team opened their production folder so that people could see what they were aiming for. Their [goodbye post](https://gamejolt.com/p/project-cancellation-i7tme6in) also says that the music and artwork belong to the people who made them, and that you have to ask first.
 
-See [`OVERME.md`](../OVERME.md) for the full backstory and revival plan.
+See [`OVERME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Undertale%20Innovations/OvertaleRPG/OVERME.md) for the full backstory and revival plan.
 
 ## Contents
 
@@ -40,7 +40,7 @@ Until then, read the Drive where it is, or keep a copy on your own computer. The
 
 ## License
 
-There is no free license. Everything belongs to the person who made it, also after the project was abandoned. See "Whose Work Is It?" in [`OVERME.md`](../OVERME.md).
+There is no free license. Everything belongs to the person who made it, also after the project was abandoned. See "Whose Work Is It?" in [`OVERME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Undertale%20Innovations/OvertaleRPG/OVERME.md).
 
 *Modular: this belongs to OvertaleRPG, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 

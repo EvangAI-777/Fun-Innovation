@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, fields, is_dataclass
 from difflib import get_close_matches
 from functools import lru_cache
+from itertools import product
 from pathlib import Path
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
@@ -25,15 +26,17 @@ from mcstudio.codegen.nbt import check_snbt, write_nbt
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
+from mcstudio.codegen.shaders import filter_shaders
 from mcstudio.export.base import EXPORTERS, full_potion_id, leaves_folder
 from mcstudio.model.attachment import AttachmentTarget
-from mcstudio.model.block import BlockEntity
+from mcstudio.model.block import Block, BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
 from mcstudio.model.structure import OPPOSITE, ProcessorKind, Structure, StructurePiece, parse_state
 from mcstudio.model.terrain import DensityNode, NodeKind
 from mcstudio.model.worldgen import FeatureType
 from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
+from mcstudio.model.look import SIDES, BlockLook, LookVariant, parse_look_state
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.recipe import (
@@ -89,6 +92,11 @@ _LOOT_WITH_TOOL = {"block", "fishing", "archaeology", "vault", "shearing", "adva
 _LOOT_WITH_KILLER = {"entity", "generic"}
 _TOOL_CONDITIONS = {LootCondition.MATCH_TOOL, LootCondition.SILK_TOUCH, LootCondition.WITHOUT_SILK_TOUCH}
 
+# Blocks that show something other than their model: chests, beds, signs, heads, water and so on
+_DRAWN_BY_CODE = re.compile(
+    r"(.*_)?chest|.*_bed|(.*_)?sign|(.*_)?skull|(?!piston).*_head|(.*_)?banner|(.*_)?shulker_box|(.*_)?air|conduit|decorated_pot|water|lava|light|barrier"
+    r"|structure_void|moving_piston|end_portal|end_gateway"
+)
 _CLIMATE = ("temperature", "humidity", "continentalness", "erosion", "depth", "weirdness")
 
 
@@ -155,6 +163,19 @@ def vanilla_names(kind: str, mc_version: str) -> frozenset[str]:
     if not older or not newer:
         return frozenset()
     return frozenset(n for versions, names in groups.items() if {*older, *newer} & {*versions} for n in names)
+
+
+def block_states(project: ModProject, block_id: str) -> dict[str, list[str]] | None:
+    """Everything the states of a block can be. None when nobody knows, such as for another mod's block."""
+    namespace, _, name = block_id.rpartition(":")
+    if namespace in ("", project.mod_id):
+        return {}
+    names = vanilla_names("block_state", project.mc_version)
+    known = [s for s in names if s.partition("[")[0] == name]
+    if namespace != "minecraft" or not names or len(known) > 1:  # two, when the versions around this one don't agree
+        return None
+    pairs = (part.partition("=") for part in known[0].partition("[")[2][:-1].split(";")) if known else ()
+    return {key: values.split(",") for key, _, values in pairs}
 
 
 _FILE_NAME = re.compile(r"[a-z0-9_.-]+(/[a-z0-9_.-]+)*")
@@ -307,7 +328,7 @@ class _Validator:
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._terrain, self._structures, self._recipes, self._recipe_types, self._loot_tables,
             self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
-            self._textures, self._config,
+            self._textures, self._looks, self._shaders, self._config,
         ):
             check()
         return self.problems
@@ -507,6 +528,7 @@ class _Validator:
                 self._amount(where, f"the count of drop {drop.item_id!r}", drop.count_min, drop.count_max)
             if block.drops and f"blocks/{block.block_id}" in tables:
                 self.warn(where, f"its drops are ignored, because loot table 'blocks/{block.block_id}' decides instead")
+            self._sides(where, block.sides)
             if block.block_entity:
                 self._block_entity(where, block.block_entity, screens.screen_of(self.project, block))
 
@@ -1358,6 +1380,110 @@ class _Validator:
                 self.warn(where, f"is {texture.width}x{texture.height}. The game squeezes it into a square")
             elif kind in ("entity", "gui") and texture.width * high != texture.height * wide:
                 self.warn(where, f"is {texture.width}x{texture.height}, but it covers {wide}x{high}, so it will look stretched")
+
+    def _sides(self, where: str, sides: dict[str, str]) -> None:
+        """Whether every side names a texture that can exist."""
+        for side, name in sides.items():
+            namespace, _, path = name.rpartition(":")
+            what = f"the texture {name!r} of side {side!r}"
+            if not _FULL_ID.fullmatch(name) or leaves_folder(name):
+                self.error(where, f"{what} isn't a valid name. Use one like ruby_log_top, or minecraft:block/oak_log_top")
+            elif _WINDOWS_NAME.search(name):
+                self.error(where, f"Windows can't make a file for {what}")
+            elif namespace and not path.startswith("block/"):
+                self.error(where, f"{what} has to be in a block folder, such as {namespace}:block/{path.rpartition('/')[2]}")
+            elif namespace == "minecraft":
+                self._game_file(where, what, path.removeprefix("block/"), "block_texture", "block/")
+
+    def _game_file(self, where: str, what: str, name: str, kind: str, folder: str = "") -> None:
+        """Whether a file is one of the game's own."""
+        known = vanilla_names(kind, self.project.mc_version)
+        if known and name not in known:
+            close = get_close_matches(name, sorted(known), n=1, cutoff=0.7)
+            hint = f" Did you mean 'minecraft:{folder}{close[0]}'?" if close else ""
+            self.error(where, f"{what} isn't in Minecraft {self.project.mc_version}.{hint}")
+
+    def _looks(self) -> None:
+        project = self.project
+        for repeat in _repeated(x.block_id if ":" in x.block_id else f"{project.mod_id}:{x.block_id}" for x in project.block_looks):
+            self.error(f"block look {repeat!r}", "defined more than once")
+        for look in project.block_looks:
+            where = f"block look {look.block_id!r}"
+            self._reference(where, look.block_id, "block", own_only=True)
+            if not _FULL_ID.fullmatch(look.block_id):
+                continue
+            namespace, _, path = look.block_id.rpartition(":")
+            own = project.get_block(path) if namespace in ("", project.mod_id) else None
+            if not look.variants:
+                self.warn(where, "has no variants, so the block keeps its look")
+                continue
+            if namespace == "minecraft" and _DRAWN_BY_CODE.fullmatch(path):
+                self.warn(where, "Minecraft draws this block with code and not with a model, so the look does nothing")
+            for number, variant in enumerate(look.variants, 1):
+                self._look_variant(f"{where}, variant {number}", variant, own)
+            self._look_states(where, look)
+
+    def _look_variant(self, where: str, variant: LookVariant, own: Block | None) -> None:
+        self._sides(where, variant.sides)
+        if variant.model:
+            if variant.sides:
+                self.warn(where, "its sides do nothing, because it uses the model instead")
+            namespace, _, path = variant.model.rpartition(":")
+            if not _FULL_ID.fullmatch(variant.model) or leaves_folder(variant.model):
+                self.error(where, f"model {variant.model!r} isn't a valid name. Use one like minecraft:block/gold_block")
+            elif namespace == "minecraft" and path.startswith("block/"):
+                self._game_file(where, f"model {variant.model!r}", path.removeprefix("block/"), "block_model", "block/")
+            elif namespace in ("", self.project.mod_id) and not self.project.get_block(path.removeprefix("block/")):
+                self.error(where, f"model {variant.model!r} isn't one of this mod's blocks.{self._suggest(path.removeprefix('block/'), self.own['block'], frozenset())}")
+        elif own is None and "all" not in variant.sides and (bare := [s for s in SIDES if s not in variant.sides]):
+            self.error(where, f"has no texture for {', '.join(bare)}. Name them, name one for 'all', or use a model")
+
+    def _look_states(self, where: str, look: BlockLook) -> None:
+        """Every state of the block needs exactly one look. The game shows the purple and black block for all others."""
+        states = block_states(self.project, look.block_id)
+        if states is None:
+            return
+        wanted = [parse_look_state(state) for state in dict.fromkeys(v.state for v in look.variants)]
+        fine = True
+        for state in wanted:
+            for key, value in state.items():
+                if value not in states.get(key, ()):
+                    has = "; ".join(f"{k}={','.join(v)}" for k, v in states.items()) or "none"
+                    self.error(where, f"the block has no state {key}={value}. Its states: {has}")
+                    fine = False
+        if not fine:
+            return
+        used = [key for key in states if any(key in state for state in wanted)]
+        for combination in product(*(states[key] for key in used)):
+            this = dict(zip(used, combination))
+            fits = sum(state.items() <= this.items() for state in wanted)
+            if fits != 1:
+                named = ",".join(f"{k}={v}" for k, v in this.items())
+                self.error(where, f"{'no variant fits' if not fits else 'more than one state fits'} {named or 'the block'}. Every state needs exactly one")
+                return
+
+    def _shaders(self) -> None:
+        for repeat in _repeated(s.place for s in self.project.shaders):
+            self.error(f"shader {':'.join(repeat)!r}", "defined more than once")
+        for shader in self.project.shaders:
+            where = f"shader {shader.shader_id!r}"
+            namespace, path = shader.place
+            if not shader.code.strip():
+                self.error(where, "is empty")
+            if _WINDOWS_NAME.search(path):
+                self.error(where, "Windows can't make a file with this name")
+            known = vanilla_names("shader", self.project.mc_version)
+            if namespace == "minecraft" and known and path not in known:
+                close = get_close_matches(path, sorted(known), n=1, cutoff=0.7)
+                self.warn(where, f"Minecraft {self.project.mc_version} has no shader with this name, so only your own files can use it."
+                          + (f" Did you mean {close[0]!r}?" if close else ""))
+            if namespace == "minecraft" and self.project.color_filter and path in filter_shaders(self.project.color_filter, self.mc):
+                self.error(where, "the mod's color filter needs this file. Use one of the two")
+            if path.endswith(".json"):
+                try:
+                    json.loads(shader.code)
+                except ValueError as error:
+                    self.error(where, f"isn't valid JSON ({error})")
 
     def _config(self) -> None:
         if not self.project.config:
