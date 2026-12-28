@@ -24,7 +24,7 @@ Every universe has a genuine math engine behind it. These aren't toy implementat
 
 ### Universe Guide
 
-**Real Numbers (R)** -- A full expression-based scientific calculator with pill-shaped buttons in the unified site-wide palette. Five button categories: deep purple scientific functions, purple-glow AC button, void-dark number pad, surface-dark operators, and a bright purple equals button. The display is fully modular -- every button press inserts into the expression at the cursor position rather than replacing it, and a blinking cursor shows where input goes. Click anywhere in the expression to reposition the cursor. Arrow keys (Left/Right/Home/End) navigate the cursor; Delete removes the character after it. Live result preview appears above the expression as you type. A recursive-descent parser evaluates expressions with proper operator precedence (parentheses > functions > exponents > multiply/divide > add/subtract), implicit multiplication (e.g., 2pi = 2*pi), and postfix operators (! for factorial, % for percentage). Features: trig functions (with Deg/Rad toggle and Inv mode for asin/acos/atan), factorial, powers, roots, logarithms, constants (pi, e), percentage, and smart parentheses. Keys: 0-9, +, -, *, /, ^, !, %, (, ), Arrow keys, Enter, Backspace, Delete, Escape.
+**Real Numbers (R)** -- A full expression-based scientific calculator with pill-shaped buttons in the unified site-wide palette. Five button categories: deep purple scientific functions, purple-glow AC button, void-dark number pad, surface-dark operators, and a bright purple equals button. The display is fully modular -- every button press inserts into the expression at the cursor position rather than replacing it, and a blinking cursor shows where input goes. Click anywhere in the expression to reposition the cursor. Arrow keys (Left/Right/Home/End) navigate the cursor; Delete removes the character after it. Live result preview appears above the expression as you type. A recursive-descent parser evaluates expressions with proper operator precedence (parentheses > functions > exponents > multiply/divide > add/subtract), implicit multiplication (e.g., 2pi = 2*pi), and postfix operators (! for factorial, % for percentage). Features: trig functions (with Deg/Rad toggle and Inv mode for asin/acos/atan), factorial, powers, roots, logarithms, constants (pi, e), percentage, and smart parentheses, plus x², |x| and ± in a row of their own. Keys: 0-9, +, -, *, /, ^, !, %, (, ), Arrow keys, Enter, Backspace, Delete, Escape.
 
 **Complex Numbers (C)** -- Enter two complex numbers z1 and z2 as real + imaginary parts. Supports addition, subtraction, multiplication, division, modulus, argument, conjugate, and squaring. Includes a live Argand diagram that plots z1 and the result on the complex plane with a dashed line from the origin.
 
@@ -60,7 +60,7 @@ Both modes share the state grid (dimension level, angle, polarity, wave state, b
 
 ## Testing
 
-171 tests in `tests/test_omniversal_calculator.py`:
+172 tests in `tests/test_omniversal_calculator.py`:
 
 - **24 structural tests** -- validate the HTML file has all 9 universes, UI elements, responsive tags, omni operator buttons (including metaCW/metaCCW), notation file, no external dependencies, and dark theme
 - **14 real arithmetic tests** -- trig, powers, roots, logarithms
@@ -96,6 +96,11 @@ Run with: `pytest tests`, in this folder
 # Changelog
 
 All notable changes to the Omniversal Calculator are documented here.
+
+## [v1.5.0] - 2026-12-28
+
+### Added
+- **x², |x| and ± are back** -- The Real universe had these three in its first version, and the restyle of February 2026 left them out. They have a row of their own above the others, and work with the expression: x² puts a ² at the cursor, |x| puts `abs(`, and ± changes the sign of the number at the cursor. Right after =, they work on the result.
 
 ## [v1.4.1] - 2026-03-30
 

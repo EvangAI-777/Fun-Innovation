@@ -60,6 +60,12 @@ class TestStructure:
             assert f'data-uni="{uni}"' in html, f"missing universe orb: {uni}"
             assert f'id="panel-{uni}"' in html, f"missing panel: {uni}"
 
+    def test_real_has_square_absolute_value_and_sign(self, html):
+        """They were in the first version, got lost in a restyle, and are back to stay."""
+        for action, label in {"square": "x&sup2;", "abs": "|x|", "negate": "&plusmn;"}.items():
+            assert re.search(rf'data-action="{action}"[^>]*>{re.escape(label)}</button>', html), f"missing button: {label}"
+            assert f"case '{action}':" in html, f"{label} does nothing"
+
     def test_universe_descriptions_present(self, html):
         descriptions = [
             "Real Numbers", "Complex Numbers", "Modular Arithmetic",
