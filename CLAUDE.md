@@ -18,7 +18,7 @@ Audio Innovations/
 OMNI INNOVATIONS/
   Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.5.0)
   Omni Writer/            — Creative writing tool (HTML/JS, v2.2.0)
-  Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.0)
+  Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.1)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
@@ -32,13 +32,13 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3001 tests)
+make test             # Run all 7 test suites (3002 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1689 tests)
-make test-omniversal  # Omniversal suite (468 tests)
+make test-omniversal  # Omniversal suite (469 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
@@ -81,7 +81,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric is done for 1.21.11 and 26.4.1. Then come NeoForge, Forge, Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
 - **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing.
 - **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
-- **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
+- **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
 - **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
 - **Check audit, right before every merge** — Charlie had to go back and tick boxes by hand, PR after PR. So the very last step before merging, on the newest commit: read the PR's description from GitHub, really do or check every box, tick the ones that are true, and save it. A box that can't be ticked gets fixed first, or gets a word about why next to it and is told to Charlie. Then `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -F -- '- [ ]'` has to come back empty. If it doesn't, don't merge.
