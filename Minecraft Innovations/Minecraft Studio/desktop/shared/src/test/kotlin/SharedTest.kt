@@ -113,7 +113,7 @@ class SharedTest {
     fun `a new mod starts empty`() {
         val mod = OpenMod.new(OpenMod.idFor(" Shiny Things! "), " Shiny Things! ")
         assertEquals(listOf("shiny_things", "Shiny Things!"), listOf(mod.mod["mod_id"], mod.name))
-        assertFalse(mod.modified)
+        assertTrue(mod.modified, "it isn't in any file yet")
         mod.add("blocks", "ruby_ore", "ore")
         mod.undo()
         for (target in TARGETS.keys) export(ModProject.read(mod.mod), target)

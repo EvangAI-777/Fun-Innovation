@@ -794,6 +794,9 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
     studio.new("4 eggs", "4 eggs")
     check(studio.ask == Ask.NEW) { "a wrong mod ID was taken" }
     studio.new("shiny_things", "Shiny Things")
+    type('N'.code, ctrl)
+    check(studio.ask == Ask.LEAVE) { "a new mod that isn't saved" }
+    studio.escape()
     studio.addThing("blocks", "ruby_ore", "ore")
     delay(200)
     snap("started")
