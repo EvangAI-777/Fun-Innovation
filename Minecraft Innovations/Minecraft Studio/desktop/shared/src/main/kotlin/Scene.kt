@@ -1,5 +1,6 @@
 package mcstudio.desktop
 
+import mcstudio.model.Thing
 import java.util.zip.CRC32
 import kotlin.math.max
 import kotlin.math.min
@@ -107,8 +108,8 @@ fun fit(shapes: List<Shape>, wide: Double, high: Double): View {
 val village: Map<Place, String> by lazy {
     val saved = Json.read(resource("village.json")) as Thing
     val names = saved["names"] as List<String>
-    val numbers = saved["blocks"] as List<Long>
-    numbers.chunked(4).associate { (x, y, z, name) -> Place(x.toInt(), y.toInt(), z.toInt()) to names[name.toInt()] }
+    val numbers = saved["blocks"] as List<Int>
+    numbers.chunked(4).associate { (x, y, z, name) -> Place(x, y, z) to names[name] }
 }
 
 class Dot(val x: Double, val y: Double, val z: Double, val color: Int, val alpha: Double)

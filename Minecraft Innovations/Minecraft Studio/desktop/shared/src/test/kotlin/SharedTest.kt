@@ -11,8 +11,16 @@ class SharedTest {
     fun `json comes back the same`() {
         val text = """{"a":[1,-2.5,true,null,"é \"\\\n\u0041"],"b":{},"c":[]}"""
         val read = Json.read(text)
-        assertEquals(mapOf("a" to listOf(1L, -2.5, true, null, "é \"\\\nA"), "b" to emptyMap<String, Any>(), "c" to emptyList<Any>()), read)
+        assertEquals(mapOf("a" to listOf(1, -2.5, true, null, "é \"\\\nA"), "b" to emptyMap<String, Any>(), "c" to emptyList<Any>()), read)
         assertEquals(read, Json.read(Json.write(read)))
+    }
+
+    @Test
+    fun `json looks like the one Python writes`() {
+        for (number in listOf("0", "-7", "1.5", "250.0", "0.0001", "1e-05", "1.5e-07", "9999999999999998.0", "1e+16", "3.25e+300", "-0.0", "99999999999999999999"))
+            assertEquals(number, Json.write(Json.read(number)))
+        assertEquals("\"\\u00e9\\ud83d\\udc14\\t\\n\\u007f\\u0001\\\"\\\\/\"", Json.write("é🐔\t\n\u007f\u0001\"\\/"))
+        assertEquals("""{"a": [1, "é", null]}""", Json.show(mapOf("a" to listOf(1, "é", null))))
     }
 
     @Test
@@ -61,7 +69,7 @@ class SharedTest {
     @Test
     fun `wrong values are refused`() {
         val mod = OpenMod.example()
-        for ((name, text) in listOf("height" to "tall", "height" to "NaN", "goals" to "none"))
+        for ((name, text) in listOf("height" to "tall", "height" to "NaN", "height" to "-1", "goals" to "none"))
             assertFailsWith<IllegalArgumentException> { mod.set(hound, name, text) }
         assertFalse(mod.modified)
         assertFalse(mod.properties(hound).first { it.name == "entity_id" }.editable)

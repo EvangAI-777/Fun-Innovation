@@ -1,11 +1,9 @@
 package mcstudio.desktop
 
+import mcstudio.model.ModProject
+import mcstudio.model.Thing
 import java.nio.file.Path
-import kotlin.io.path.name
-import kotlin.io.path.readText
 import kotlin.io.path.writeText
-
-typealias Thing = Map<String, Any?>
 
 /** Everything the explorer lists, in its order: the title, and where the mod file keeps it. */
 val GROUPS = linkedMapOf(
@@ -55,10 +53,17 @@ class OpenMod(mod: Thing, var file: Path? = null) {
         val thing = thing(pick)
         val value = parse(thing[property], text)
         if (value == thing[property]) return
-        val changed = thing + (property to value)
+        val changed = checked(pick.group.takeIf { thing !== mod }, thing + (property to value))
         change("Set $property of ${nameOf(thing)}", if (thing === mod) changed else {
             mod + (pick.group!! to things(pick.group).toMutableList().also { it[pick.index] = changed })
         })
+    }
+
+    /** The thing with its new value, if a mod can have it like that. */
+    private fun checked(group: String?, thing: Thing): Thing {
+        if (group == null) return thing
+        val alone = mapOf("mod_id" to mod["mod_id"], "name" to name, group to listOf(thing))
+        return OpenMod(ModProject.read(alone).data()).things(group).single()
     }
 
     private fun change(label: String, to: Thing) {
@@ -79,18 +84,13 @@ class OpenMod(mod: Thing, var file: Path? = null) {
     }
 
     fun save(to: Path) {
-        to.writeText(Json.write(mod) + "\n")
+        to.writeText(Json.write(mod))
         file = to
         saved = mod
     }
 
     companion object {
-        @Suppress("UNCHECKED_CAST")
-        fun open(file: Path): OpenMod = OpenMod(
-            (Json.read(file.readText()) as? Map<String, Any?>)?.takeIf { "mod_id" in it && "name" in it }
-                ?: throw IllegalArgumentException("${file.name} isn't a mod project"),
-            file,
-        )
+        fun open(file: Path) = OpenMod(ModProject.load(file).data(), file)
 
         @Suppress("UNCHECKED_CAST")
         fun example() = OpenMod(Json.read(resource("example_mod.json")) as Thing)
@@ -110,8 +110,8 @@ class OpenMod(mod: Thing, var file: Path? = null) {
             value is Boolean -> if (value) "yes" else "no"
             value is List<*> && value.isEmpty() -> "none"
             value is List<*> && value.all(::simple) -> value.joinToString()
-            value is List<*> || value is Map<*, *> -> Json.write(value, "").replace("\n", " ")
-            else -> value.toString()
+            value is List<*> || value is Map<*, *> -> Json.show(value)
+            else -> Json.show(value)
         }
 
         /** Read what somebody typed as the kind of value that was there. */
@@ -121,7 +121,7 @@ class OpenMod(mod: Thing, var file: Path? = null) {
                 "no", "false", "off" -> false
                 else -> throw IllegalArgumentException("Type yes or no, not '$text'")
             }
-            is Long -> text.trim().toLongOrNull() ?: throw IllegalArgumentException("'$text' isn't a whole number")
+            is Int -> text.trim().toIntOrNull() ?: throw IllegalArgumentException("'$text' isn't a whole number")
             is Double -> text.trim().toDoubleOrNull()?.takeIf(Double::isFinite) ?: throw IllegalArgumentException("'$text' isn't a number")
             is String -> text.replace(LINE, '\n')
             else -> throw IllegalArgumentException("This can't be changed here yet")

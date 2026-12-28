@@ -1,5 +1,7 @@
 package mcstudio.desktop
 
+import mcstudio.model.Thing
+
 /** What the middle of the window shows. */
 sealed interface Picture {
     val caption: String
