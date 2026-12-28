@@ -12,7 +12,7 @@ object Json {
 
     /** All in one line, for people. A line break in a text is a \n. */
     fun show(value: Any?): String = when (value) {
-        is Map<*, *> -> value.entries.joinToString(prefix = "{", postfix = "}") { (key, inside) -> "\"$key\": ${show(inside)}" }
+        is Map<*, *> -> value.entries.joinToString(prefix = "{", postfix = "}") { (key, inside) -> "${show(key.toString())}: ${show(inside)}" }
         is List<*> -> value.joinToString(prefix = "[", postfix = "]", transform = ::show)
         is String -> value.asIterable().joinToString("", "\"", "\"") { escaped(it) ?: it.toString() }
         is Number -> number(value)
