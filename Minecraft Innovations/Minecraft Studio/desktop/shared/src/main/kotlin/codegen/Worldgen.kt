@@ -30,13 +30,14 @@ private val LEAFY_WOODS = setOf("oak", "spruce", "birch", "jungle", "acacia", "d
 
 /** Generate a Minecraft biome JSON. Each loader adds the mod's mobs to it, as it does for vanilla biomes. */
 fun generateBiomeJson(biome: Biome, modId: String, version: McVersion = DEFAULT_VERSION): Thing {
-    fun hexToInt(hexStr: String): Int = hexStr.trimStart('#').toInt(16)
+    fun hexToInt(color: String): Int = color.trimStart('#').toIntOrNull(16)
+        ?: throw IllegalArgumentException("${quoted(color)} isn't a color. Colors look like #78A7FF")
     val effects: MutableMap<String, Any?> = mutableMapOf(
         "sky_color" to hexToInt(biome.skyColor), "fog_color" to hexToInt(biome.fogColor), "water_color" to hexToInt(biome.waterColor),
         "water_fog_color" to hexToInt(biome.waterFogColor),
     )
-    if (biome.grassColor != null) effects["grass_color"] = hexToInt(biome.grassColor)
-    if (biome.foliageColor != null) effects["foliage_color"] = hexToInt(biome.foliageColor)
+    if (!biome.grassColor.isNullOrEmpty()) effects["grass_color"] = hexToInt(biome.grassColor)
+    if (!biome.foliageColor.isNullOrEmpty()) effects["foliage_color"] = hexToInt(biome.foliageColor)
     return mapOf(
         "has_precipitation" to (biome.humidity.d > 0), "temperature" to biome.temperature, "downfall" to biome.humidity,
         "effects" to effects, "spawners" to emptyMap<String, Any>(), "spawn_costs" to biome.spawnCosts,

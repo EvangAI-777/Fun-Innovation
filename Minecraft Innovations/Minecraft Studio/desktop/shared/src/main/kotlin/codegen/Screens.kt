@@ -101,7 +101,7 @@ fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: Strin
                 }
             }
             if (screen.showPlayerInventory) {
-                val left = (screen.width - 162) / 2 + 1
+                val left = (screen.width - 162).floorDiv(2) + 1
                 val top = screen.height - 82
                 w.block("for (int slot = 0; slot < 36; slot++)") {
                     w.comment("The first nine are the hotbar, which goes at the bottom")
@@ -214,7 +214,7 @@ fun generateScreenClass(
             w.line("imageWidth = ${screen.width};")
             w.line("imageHeight = ${screen.height};")
             if (screen.showPlayerInventory) {
-                w.line("inventoryLabelX = ${(screen.width - 162) / 2 + 1};")
+                w.line("inventoryLabelX = ${(screen.width - 162).floorDiv(2) + 1};")
                 w.line("inventoryLabelY = ${screen.height - 94};")
             }
         }

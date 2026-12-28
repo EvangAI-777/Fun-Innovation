@@ -176,7 +176,7 @@ fun generateRecipeProvider(project: ModProject, recipes: List<Recipe>, pkg: Stri
                     is CookingRecipe -> {
                         w.addImport("net.minecraft.data.recipes.SimpleCookingRecipeBuilder")
                         first = recipe.ingredient
-                        start = "SimpleCookingRecipeBuilder.${toCamelCase(recipe.stove.id)}(${ingredient(first)}, RecipeCategory.MISC, ${data.item(recipe.result)}, ${float(recipe.experience)}, ${recipe.cookingTime})"
+                        start = "SimpleCookingRecipeBuilder.${toCamelCase(recipe.stove.id)}(${ingredient(first)}, RecipeCategory.MISC, ${data.item(recipe.result)}, ${decimal(recipe.experience)}, ${recipe.cookingTime})"
                     }
                     is BrewingRecipe, is CustomRecipe -> error("Minecraft has no builder for ${recipe.type}")
                 }
@@ -233,12 +233,12 @@ private class Loot(pkg: String, mc: McVersion, fullItem: (String) -> String) : D
     }
 
     fun number(low: Number, high: Number): String {
-        if (low.d == high.d) return "${use("providers.number", "ConstantValue")}.exactly(${float(low)})"
+        if (low.d == high.d) return "${use("providers.number", "ConstantValue")}.exactly(${decimal(low)})"
         return between(low, high)
     }
 
     fun between(low: Number, high: Number): String =
-        "${use("providers.number", "UniformGenerator")}.between(${float(low)}, ${float(high)})"
+        "${use("providers.number", "UniformGenerator")}.between(${decimal(low)}, ${decimal(high)})"
 
     fun tool(items: List<String>): String {
         w.addImport("net.minecraft.advancements.critereon.ItemPredicate")
@@ -285,7 +285,7 @@ private class Loot(pkg: String, mc: McVersion, fullItem: (String) -> String) : D
 
     fun condition(condition: LootCondition, params: Thing): String {
         fun predicates(name: String) = use("predicates", name)
-        fun chance(name: String, usual: Double) = float(params[name] ?: usual)
+        fun chance(name: String, usual: Double) = decimal(params[name] ?: usual)
         return when (condition) {
             LootCondition.SURVIVES_EXPLOSION -> "${predicates("ExplosionCondition")}.survivesExplosion()"
             LootCondition.KILLED_BY_PLAYER -> "${predicates("LootItemKilledByPlayerCondition")}.killedByPlayer()"

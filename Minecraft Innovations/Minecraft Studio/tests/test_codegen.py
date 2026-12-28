@@ -251,6 +251,10 @@ class TestWorldgenCodegen:
         result = generate_biome_json(biome, "testmod")
         assert result["effects"]["grass_color"] == 0x00FF00
 
+    def test_a_biome_color_that_is_none(self):
+        with pytest.raises(ValueError, match="'blue' isn't a color. Colors look like #78A7FF"):
+            generate_biome_json(Biome(biome_id="green_biome", fog_color="blue"), "testmod")
+
     def test_configured_feature_ore(self):
         feature = PlacedFeature(
             feature_id="test_ore",

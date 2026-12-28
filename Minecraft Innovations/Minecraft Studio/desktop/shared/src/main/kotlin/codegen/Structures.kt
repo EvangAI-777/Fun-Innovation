@@ -68,7 +68,7 @@ class Names(project: ModProject) {
 
 private fun processor(processor: Processor, names: Names): Thing {
     if (processor.kind == ProcessorKind.DECAY) {
-        return mapOf("processor_type" to "minecraft:block_rot", "integrity" to (1 - processor.chance.d))
+        return mapOf("processor_type" to "minecraft:block_rot", "integrity" to processor.chance.let { if (it is Int) 1 - it else 1 - it.d })
     }
     return mapOf(
         "processor_type" to "minecraft:rule",

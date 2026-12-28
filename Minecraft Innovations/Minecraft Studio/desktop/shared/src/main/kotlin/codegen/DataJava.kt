@@ -15,7 +15,11 @@ fun importsOf(fields: List<DataField>): List<String> =
     if (fields.any { it.dataType == DataType.BLOCK_POS }) listOf("net.minecraft.core.BlockPos") else emptyList()
 
 /** A number as Java's float: 2 is 2.0f. */
-internal fun float(number: Any?): String = "${(number as Number).d.shown}f"
+/** The number as the file has it, for Java. */
+internal fun float(number: Any?): String = "${(number as Number).shown}f"
+
+/** The same, but always with a dot: 1.0f. */
+internal fun decimal(number: Any?): String = "${(number as Number).d.shown}f"
 
 /** A value as text, with numbers the way Python shows them. */
 internal fun plain(value: Any?): String = if (value is Number) value.shown else value.toString()
@@ -27,7 +31,7 @@ val DataField.defaultJava: String
             DataType.BOOLEAN -> (value != null).toString()
             DataType.INTEGER -> plain(value ?: 0)
             DataType.LONG -> "${plain(value ?: 0)}L"
-            DataType.DECIMAL -> float(value ?: 0)
+            DataType.DECIMAL -> decimal(value ?: 0)
             DataType.TEXT -> toJavaString(plain(value ?: ""))
             DataType.BLOCK_POS -> "BlockPos.ZERO"
         }

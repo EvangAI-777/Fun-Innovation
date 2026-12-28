@@ -141,7 +141,7 @@ data class ConfigEntry(
         private val TYPES = listOf("bool", "int", "float", "string")
 
         fun read(data: Thing) = Fields(data, "a setting").run {
-            require("default" in data) { "There is no default for a setting" }
+            require(data["default"] != null) { "There is no default for a setting" }
             ConfigEntry(text("key"), text("value_type"), any("default"), text("comment", ""), numberOrNull("min_value"), numberOrNull("max_value"))
         }
     }
