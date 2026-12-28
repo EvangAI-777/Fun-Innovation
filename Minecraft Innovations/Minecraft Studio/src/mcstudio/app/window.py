@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 import traceback
+import zipfile
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -12,12 +13,17 @@ from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.model.entity import EntityType
 from mcstudio.model.particle import Particle
 from mcstudio.model.project import ModProject
+from mcstudio.model.screen import Screen
 from mcstudio.model.structure import Structure, StructurePiece
+from mcstudio.model.worldgen import Biome
 from mcstudio.validate import ERROR, Problem, left_out
 from mcstudio.visual import EditSession, ParticleEditor
 from mcstudio.visual.properties import BLOCK_TEMPLATES, FOOD_TEMPLATES, TOOL_TEMPLATES
 
 from . import explorer, scene
+from .paint import Painter, texture_of
+from .server_window import ServerWindow
+from .worlds import Worlds
 
 EXAMPLE = Path(__file__).with_name("example_mod.json")
 ICON = Path(__file__).with_name("chicken.png")  # packaging/draw_icon.py draws it
@@ -45,6 +51,7 @@ class StudioWindow:
         self._frames: list = []
         self._frame, self._spark = 0, 0
         self._resizing: str | None = None
+        self._drawing: tuple | None = None  # the mob, particle or screen whose texture is on the canvas instead of itself
         self._style()
         self._build()
         self._fit()
@@ -82,7 +89,7 @@ class StudioWindow:
         self.buttons: dict[str, ttk.Button] = {}
         for name, action in (
             ("New", self.new), ("Open", self.open), ("Save", self.save), (None, None), ("Undo", self.undo), ("Redo", self.redo), (None, None),
-            ("Add block", self.add_block), ("Add item", self.add_item), (None, None), ("Check", self.check),
+            ("Add block", self.add_block), ("Add item", self.add_item), (None, None), ("Check", self.check), ("Server...", self.open_server),
         ):
             if name is None:
                 ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=2)
@@ -117,10 +124,11 @@ class StudioWindow:
         self.caption = ttk.Label(tools)
         self.caption.pack(side="left")
         ttk.Button(tools, text="Turn", command=self.turn).pack(side="right", padx=2)
-        ttk.Button(tools, text="Another world", command=self.another_world).pack(side="right", padx=2)
+        self.texture_button = ttk.Button(tools, text="Draw its texture", command=self.draw_texture)
         self.canvas = tk.Canvas(middle, bg=_SKY, highlightthickness=0, width=640, height=480)
-        self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self._resized)
+        self.painter, self.worlds = Painter(self, middle, tools), Worlds(self, middle)
+        self.canvas.pack(side="bottom", fill="both", expand=True)
         columns.add(middle, weight=4)
 
         right = ttk.Frame(columns)
@@ -273,6 +281,11 @@ class StudioWindow:
         self.say(f"Exported for {loader}: {path}")
         return path
 
+    def open_server(self) -> None:
+        """For whoever runs a server: change what the mods on it do."""
+        if folder := filedialog.askdirectory(title="Your server's folder, the one with mods and config in it", parent=self.root):
+            self._try(lambda: ServerWindow(self.root, folder))
+
     def close(self) -> None:
         if self._may_leave():
             self.root.destroy()
@@ -348,9 +361,36 @@ class StudioWindow:
         self.turns += 1
         self.draw()
 
-    def another_world(self) -> None:
-        self.seed += 1
+    def go_to_seed(self, seed: int) -> None:
+        self.seed = seed
         self.draw()
+
+    def draw_texture(self) -> None:
+        """Between a mob, a particle or a screen and its texture."""
+        self._drawing = None if self._drawing == self.shown else self.shown
+        self.draw()
+
+    def repaint(self) -> None:
+        """Only the picture, for while somebody draws on it."""
+        self._picture = None
+        self.draw()
+
+    def _tools_for(self, thing) -> str | None:
+        """Show the row of tools that belongs to a thing. Gives back the texture to draw on, if that is what the canvas shows."""
+        texture = texture_of(thing)
+        looks = isinstance(thing, (EntityType, Particle, Screen)) and texture is not None  # has a picture of its own, too
+        self.texture_button["text"] = "Back" if self._drawing == self.shown else "Draw its texture"
+        self.texture_button.pack(side="right", padx=2) if looks else self.texture_button.pack_forget()
+        if looks and self._drawing != self.shown:
+            texture = None
+        scrubs = isinstance(thing, Biome) or texture is None and bool(self.project.structures) and not isinstance(thing, (EntityType, Particle, StructurePiece))
+        for tools, wanted in ((self.painter, texture), (self.worlds, scrubs)):
+            if bool(tools.row.winfo_manager()) != bool(wanted):
+                tools.row.pack(side="bottom", fill="x", before=self.canvas) if wanted else tools.row.pack_forget()
+        if scrubs:
+            self.worlds.show_seed(isinstance(thing, Biome))
+        self.painter.open(texture) if texture else self.painter.close()
+        return texture
 
     def _resized(self, _event) -> None:
         if self._resizing:
@@ -363,15 +403,22 @@ class StudioWindow:
         if wide < 50 or high < 50:
             return
         p, thing = self.project, self.thing
-        alone = isinstance(thing, (EntityType, Particle, StructurePiece))
-        picture = wide, high, self.seed, self.turns, repr(thing if alone else (p.name, p.entities, p.particles)), not alone and (
-            self._changes(), isinstance(thing, Structure) and thing.structure_id)
+        texture = self._tools_for(thing)
+        alone = texture is not None or isinstance(thing, (EntityType, Particle, StructurePiece))
+        picture = wide, high, self.seed, self.turns, texture and self.painter.editor.texture, repr(thing if alone else (p.name, p.entities, p.particles)), not alone and (
+            self._changes(), isinstance(thing, Structure) and thing.structure_id, isinstance(thing, Biome) and (thing.biome_id, self.worlds.center, repr(p.biomes)))
         if picture == self._picture:
             return
         self._picture = picture
         self.canvas.delete("all")
         self._frames = []
-        if isinstance(thing, EntityType):
+        if texture:
+            size = self.painter.editor.texture
+            self.caption["text"] = f"{texture}, {size.width}x{size.height}" + ("" if self.painter.editor.drawn else ". Draw on it!")
+            self.painter.draw(wide, high)
+        elif isinstance(thing, Biome):
+            self.worlds.draw(thing, wide, high)
+        elif isinstance(thing, EntityType):
             self.caption["text"] = f"{thing.entity_id}: a stand-in, {thing.height:g} blocks high"
             self._paint(scene.meadow(thing), (0, 0, wide, high))
         elif isinstance(thing, Particle):
@@ -512,8 +559,9 @@ def check_window(folder: str | Path) -> list[str]:
         for group in explorer.GROUPS.values():
             for i in range(len(getattr(window.project, group))):
                 check(show(group, i) > 0, f"the picture of {group}/{i}")
-        window.another_world()
+        window.go_to_seed(EXAMPLE_SEED + 1)
         window.turn()
+        _check_tools(window, folder, check, show)
         check(any("warning" in window.output.tag_names(f"{n}.0") for n in range(1, 40)) or bool(window.check()), "checking the test mod")
         for loader in sorted(EXPORTERS):
             path = window.export_to(loader, folder)
@@ -539,6 +587,63 @@ def check_window(folder: str | Path) -> list[str]:
     finally:
         window.root.destroy()
     return wrong
+
+
+def _check_tools(window: StudioWindow, folder: Path, check, show) -> None:
+    """Draw a texture, scrub through seeds, and change a server's settings."""
+    paint, canvas = window.painter, window.canvas
+    show("blocks", 0)
+    check(len(canvas.find_withtag("cube")) > 500 and bool(paint.row.winfo_ismapped()), "the texture editor")
+
+    def mouse(kind: str, x: int, y: int) -> None:
+        left, top, size = paint._place
+        canvas.event_generate(kind, x=int(left + (x + 0.5) * size), y=int(top + (y + 0.5) * size))
+        window.root.update()
+
+    before = paint.editor.texture
+    paint.set_color("#ff0000")
+    mouse("<Button-1>", 2, 3)
+    mouse("<B1-Motion>", 6, 3)
+    mouse("<ButtonRelease-1>", 6, 3)
+    check([paint.editor.pick(x, 3) for x in range(2, 7)] == ["#ff0000"] * 5, "a stroke with the mouse")
+    window.undo()
+    check(paint.editor.texture == before, "undoing a stroke")
+    for tool, x in (("Fill", 0), ("Line", 9), ("Erase", 4), ("Pick", 0)):
+        paint.tool.set(tool)
+        mouse("<Button-1>", x, 0)
+        mouse("<ButtonRelease-1>", x, 9)
+    check(paint.editor.pick(4, 0) == "#00000000", "the eraser")
+    paint.tool.set("Pencil")
+    paint.change(lambda e: e.start("ore", "#b0204a"))
+    window.root.update()
+    show("entities", 0)
+    window.draw_texture()
+    window.root.update()
+    check(paint.editor is not None and paint.editor.texture.width == 64, "a mob's texture")
+    window.draw_texture()
+
+    show("biomes", 0)
+    check(bool(canvas.find_withtag("map")) and bool(window.worlds.row.winfo_ismapped()), "the map of the biomes")
+    window.worlds.slider.set(77)
+    window.root.after(200, window.root.quit)
+    window.root.mainloop()
+    check(window.seed == 77 and "seed 77" in window.caption["text"], "scrubbing through seeds")
+    window.worlds.next_border()
+    border = window.worlds.border
+    check(border is not None and window.root.clipboard_get() == border.command, "the next border")
+
+    server = folder / "server"
+    (server / "mods").mkdir(parents=True, exist_ok=True)
+    exported = export_project(window.project, "fabric", folder / "for a server")
+    with zipfile.ZipFile(server / "mods" / "mod.jar", "w") as jar:
+        for path in (exported / "src/main/resources").rglob("*.settings.json"):
+            jar.write(path, path.relative_to(exported / "src/main/resources").as_posix())
+    settings = ServerWindow(window.root, server)
+    change = next(s for s in settings.settings.all() if s.kind == "bool")
+    settings.set(change.section, change.key, "no" if change.value else "yes")
+    window.root.update()
+    check(settings.save() and not settings.settings.modified and settings.settings.path.exists(), "saving a server's settings")
+    settings.close()
 
 
 class _Ask(simpledialog.Dialog):

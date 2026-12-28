@@ -11,6 +11,7 @@ from pathlib import Path
 
 from mcstudio.codegen.attachments import generate_attachments_class
 from mcstudio.codegen.entity import default_attributes, spawn_placement
+from mcstudio.codegen.datagen import generate_data_entry
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import split
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
@@ -134,7 +135,7 @@ class _FabricModule(_LoaderModule, FabricExporter):
         return self._module_gradle([
             f"modImplementation 'net.fabricmc:fabric-loader:{self.pins['loader']}'",
             f"modImplementation 'net.fabricmc.fabric-api:fabric-api:{self.pins['fabric_api']}'",
-        ], widener if self.shared.needs_widener else "")
+        ], widener if self.shared.needs_widener else "") + self._data_run("../common/src/main/resources")
 
     def _metadata(self) -> dict:
         data = super()._metadata()
@@ -153,6 +154,8 @@ class _FabricModule(_LoaderModule, FabricExporter):
         points = {"main": [f"{self.pkg}.fabric.{self.cls}Fabric"]}
         if self.shared._has_client_class():
             points["client"] = [f"{self.pkg}.fabric.{self.cls}FabricClient"]
+        if self._generates_data:
+            points["fabric-datagen"] = [f"{self.pkg}.fabric.{self.cls}DataGenerator"]
         return points
 
     def _write_mod_class(self) -> None:
@@ -163,6 +166,9 @@ class _FabricModule(_LoaderModule, FabricExporter):
             lines.append(f"{self.cls}FabricBiomes.register();")
         if self._brews():
             lines.append(f"{self.cls}Brewing.register();")
+        if self._generates_data:
+            self._write_java(f"{self.cls}DataGenerator", generate_data_entry(
+                self.pkg, self.cls, "fabric", self.mc, bool(self.data_recipes), bool(self.data_tables), "fabric"), "fabric")
         parts = [("", "ModInitializer", "onInitialize", f"{self.pkg}.{self.cls}", lines)]
         if self.shared._has_client_class():
             client = f"{self.cls}Client"
@@ -285,6 +291,9 @@ class ArchitecturyExporter(DeferredExporter):
 
     def loader_name(self) -> str:
         return "architectury"
+
+    def _write_data_entry(self) -> None:
+        """The Fabric module does it for all of them."""
 
     def _prepare(self, project, root: Path) -> None:
         super()._prepare(project, root)
@@ -416,7 +425,16 @@ dependencies {{
         w.comment("Every loader's own mod class calls this")
         w.open_block("public static void init()")
         if project.config:
+            w.add_import(
+                "dev.architectury.registry.ReloadListenerRegistry", "net.minecraft.server.packs.PackType",
+                "net.minecraft.server.packs.resources.ResourceManagerReloadListener", "net.minecraft.resources.ResourceLocation",
+            )
             w.line(f"{self.cls}Config.load();")
+            w.comment("/reload reads the settings again, so nobody has to restart a server for them")
+            w.line(
+                f"ReloadListenerRegistry.register(PackType.SERVER_DATA, (ResourceManagerReloadListener) manager -> {self.cls}Config.load(), "
+                f"{self.mc.location('MOD_ID', 'config')});"
+            )
         for present, part in (
             (project.blocks, "Blocks"),
             (self._entity_blocks(), "BlockEntities"),

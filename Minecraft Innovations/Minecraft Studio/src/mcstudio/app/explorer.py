@@ -17,7 +17,7 @@ GROUPS = {
     "Structure pieces": "structure_pieces", "Structure pools": "structure_pools", "Processor lists": "processor_lists", "Recipes": "recipes",
     "Recipe types": "recipe_types", "Loot tables": "loot_tables", "Advancements": "advancements", "Particles": "particles", "Potions": "potions",
     "Sounds": "sounds", "Screens": "screens", "Commands": "commands", "Events": "event_handlers", "Packets": "packets",
-    "Attachments": "attachments",
+    "Attachments": "attachments", "Textures": "textures",
 }
 _PROJECT = ("name", "version", "description", "mc_version", "license", "creative_tab_label")
 
@@ -48,6 +48,8 @@ def _simple(kind) -> bool:
 def _text(value) -> str:
     if value is None:
         return ""
+    if isinstance(value, bytes):
+        return f"{len(value) // 4} pixels"
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, Enum):

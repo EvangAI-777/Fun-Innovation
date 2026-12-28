@@ -108,11 +108,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          notes="Download \`mcstudio.exe\` and double-click it. It needs no Python and no installation. It opens with the Studio's own test mod, so there is something to look at right away. Windows may warn you that it doesn't know the publisher, because the file isn't signed.
+
+          You don't need the two \"Source code\" files. GitHub adds the whole repo to every release by itself."
           # Somebody may have made the release on GitHub's website, which makes the tag too. Then it only needs the file
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" mcstudio.exe --clobber
+            # Notes that are there already stay, with the instructions below them
+            body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
+            case "$body" in
+              *'Download `mcstudio.exe`'*) ;;
+              *) gh release edit "$GITHUB_REF_NAME" --notes "${body:+$body
+
+          }$notes" ;;
+            esac
             exit
           fi
           gh release create "$GITHUB_REF_NAME" mcstudio.exe --verify-tag \
             --title "Minecraft Studio ${GITHUB_REF_NAME#mcstudio-v}" \
-            --notes "Download \`mcstudio.exe\` and double-click it. It needs no Python and no installation. It opens with the Studio's own test mod, so there is something to look at right away. Windows may warn you that it doesn't know the publisher, because the file isn't signed."
+            --notes "$notes"

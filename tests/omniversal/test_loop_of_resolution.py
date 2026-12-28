@@ -111,7 +111,7 @@ class TestAccessibility:
         assert '<main id="content"' in html
 
     def test_home_link(self, html):
-        assert 'href="../../index.html"' in html
+        assert 'href="https://evangai-777.github.io/Fun-Innovation/"' in html
         assert os.path.isfile(os.path.join(PROJECT_DIR, "..", "..", "index.html"))
 
     def test_respects_reduced_motion(self, html):

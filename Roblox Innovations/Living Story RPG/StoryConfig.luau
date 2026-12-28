@@ -69,6 +69,18 @@ StoryConfig.WorldMoods = {
 		fogEnd     = 400,
 		brightness = 2.0,
 		npcGreeting = "The town feels warm today.",
+		-- The economy is thriving: stalls and lanterns fill the square, and people come together there
+		town = {
+			stalls = 5, lanterns = 8, flowers = 12,
+			npcs = {
+				keeper   = Vector3.new(8, 0, -62),
+				guide    = Vector3.new(-14, 0, -16),
+				stranger = Vector3.new(14, 0, -16),
+				merchant = Vector3.new(22, 0, 12),
+				scholar  = Vector3.new(-22, 0, 12),
+			},
+		},
+		music = {notes = {0, 2, 4, 7, 9, 12, 14, 16}, bpm = 96, pitch = 0.5, busy = 0.6},
 	},
 	{
 		name = "Tense",
@@ -79,6 +91,18 @@ StoryConfig.WorldMoods = {
 		fogEnd     = 250,
 		brightness = 1.5,
 		npcGreeting = "There is an edge in the air.",
+		-- Fortified: a palisade with watchtowers and torches, and a narrow way in on both sides of the gate
+		town = {
+			palisade = true, torches = 8,
+			npcs = {
+				keeper   = Vector3.new(0, 0, -78),
+				guide    = Vector3.new(-28, 0, -78),
+				stranger = Vector3.new(40, 0, -26),
+				guardian = Vector3.new(0, 0, 52),
+				scholar  = Vector3.new(-37, 0, 38),
+			},
+		},
+		music = {notes = {0, 1, 3, 5, 7, 8, 10, 12}, bpm = 132, pitch = 0.35, busy = 0.7},
 	},
 	{
 		name = "Quiet",
@@ -89,6 +113,14 @@ StoryConfig.WorldMoods = {
 		fogEnd     = 200,
 		brightness = 1.2,
 		npcGreeting = "The town holds its breath.",
+		-- Everybody stays close to home, with a candle in front of the door
+		town = {
+			candles = true,
+			npcs = {
+				guide    = Vector3.new(-46, 0, -26),
+			},
+		},
+		music = {notes = {0, 3, 7, 10, 12}, bpm = 54, pitch = 0.4, busy = 0.35},
 	},
 	{
 		name = "Suspicious",
@@ -99,6 +131,18 @@ StoryConfig.WorldMoods = {
 		fogEnd     = 150,
 		brightness = 0.8,
 		npcGreeting = "Trust is scarce here.",
+		-- Boarded up, and everybody keeps away from everybody
+		town = {
+			boards = true, crates = 8,
+			npcs = {
+				keeper   = Vector3.new(20, 0, -84),
+				guide    = Vector3.new(-62, 0, -40),
+				stranger = Vector3.new(60, 0, -44),
+				merchant = Vector3.new(62, 0, 32),
+				scholar  = Vector3.new(-64, 0, 44),
+			},
+		},
+		music = {notes = {0, 1, 4, 5, 7, 8, 11, 12}, bpm = 66, pitch = 0.3, busy = 0.4},
 	},
 	{
 		name = "Curious",
@@ -109,6 +153,16 @@ StoryConfig.WorldMoods = {
 		fogEnd     = 350,
 		brightness = 1.8,
 		npcGreeting = "Questions fill the air.",
+		-- Everybody wants to know: telescopes, and books outside
+		town = {
+			telescopes = 4, books = 8, lanterns = 4,
+			npcs = {
+				guide    = Vector3.new(-34, 0, 14),
+				scholar  = Vector3.new(-29, 0, 22),
+				merchant = Vector3.new(29, 0, 22),
+			},
+		},
+		music = {notes = {0, 2, 4, 6, 7, 9, 11, 12}, bpm = 84, pitch = 0.6, busy = 0.5},
 	},
 }
 
@@ -120,7 +174,23 @@ StoryConfig.DefaultMood = {
 	fogEnd     = 300,
 	brightness = 1.5,
 	npcGreeting = "The town is as it always is.",
+	town = {},
+	music = {notes = {0, 2, 5, 7, 9, 12}, bpm = 72, pitch = 0.5, busy = 0.4},
 }
+
+StoryConfig.TownChangeTime = 6  -- seconds a wall needs to rise, or a person to walk
+
+-- The palisade: how far it reaches, and the gaps beside the gate where people get in
+StoryConfig.Palisade = {
+	halfWidth = 75, front = -90, back = 95, height = 16,
+	gateHalf  = 15,  -- half of the town gate
+	gap       = 7,
+}
+
+-- The music. Every mood plays its own notes, made from one short sound that comes with Roblox.
+-- Would you rather have a real track? Give the mood's music a trackId = "rbxassetid://..."
+StoryConfig.NoteSound   = "rbxasset://sounds/electronicpingshort.wav"
+StoryConfig.MusicVolume = 0.12
 
 ------------------------------------------------------------------------
 -- NPC definitions
@@ -162,17 +232,17 @@ StoryConfig.NPCs = {
 		id          = "merchant",
 		name        = "The Merchant",
 		role        = "Market trader",
-		position    = Vector3.new(50, 0, 20),
+		position    = Vector3.new(50, 0, 12),  -- in front of the stall, which is solid
 		bodyColor   = Color3.fromRGB(150, 130, 90),
 		shirtColor  = Color3.fromRGB(130, 110, 70),
 		dialogueKey = "merchant_dialogue",
-		description = "A sharp-eyed trader behind a market stall, weighing you with their gaze.",
+		description = "A sharp-eyed trader in front of a market stall, weighing you with their gaze.",
 	},
 	{
 		id          = "scholar",
 		name        = "The Scholar",
 		role        = "Library keeper",
-		position    = Vector3.new(-50, 0, 30),
+		position    = Vector3.new(-50, 0, 18),  -- in front of the library, which is solid
 		bodyColor   = Color3.fromRGB(100, 100, 120),
 		shirtColor  = Color3.fromRGB(70, 70, 100),
 		dialogueKey = "scholar_dialogue",

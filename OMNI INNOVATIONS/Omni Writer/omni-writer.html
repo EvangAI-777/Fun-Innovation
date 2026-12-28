@@ -1025,10 +1025,12 @@
             background: var(--primary-glow);
         }
 
+        .ai-tokens { font-size: 0.75em; color: var(--text-secondary); white-space: nowrap; }
+
         /* ── Context Bell ── */
         .context-bell {
             position: fixed;
-            bottom: 20px; right: 20px;
+            bottom: 72px; right: 20px;  /* above the Home button */
             z-index: 90;
             display: none;
         }
@@ -1065,8 +1067,9 @@
         /* ── Context Panel ── */
         .context-panel {
             position: fixed;
-            bottom: 72px; right: 20px;
+            bottom: 126px; right: 20px;
             width: 340px;
+            max-width: calc(100vw - 40px);
             max-height: 400px;
             z-index: 91;
             background: var(--bg-secondary);
@@ -1102,6 +1105,9 @@
             line-height: 1.6;
             color: var(--text-primary);
         }
+        .context-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--text-secondary); font-size: 0.92em; text-align: center; }
+        .context-pager button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--primary); cursor: pointer; padding: 2px 8px; }
+        .context-pager button:disabled { opacity: 0.3; cursor: default; }
         .context-panel-actions {
             padding: 12px 16px;
             border-top: 1px solid var(--border-dim);
@@ -1255,7 +1261,7 @@
 </head>
 <body>
     <a class="skip-link" href="#editor">Skip to editor</a>
-    <a class="home-btn" href="../../index.html" aria-label="Back to home">&larr; Home</a>
+    <a class="home-btn" href="https://evangai-777.github.io/Fun-Innovation/" aria-label="Back to home">&larr; Home</a>
     <canvas id="starfield" aria-hidden="true"></canvas>
 
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -1332,7 +1338,8 @@
                 <button class="ai-action" id="aiGenerateBtn" title="Generate from prompt">Generate</button>
                 <button class="ai-action" id="aiIdeasBtn" title="Get story ideas">Ideas</button>
                 <button class="ai-action" id="aiUndoBtn" title="Undo last AI generation" style="display:none">Undo</button>
-                <span class="ai-status" id="aiStatus"></span>
+                <span class="ai-status" id="aiStatus" role="status"></span>
+                <span class="ai-tokens" id="aiTokens"></span>
                 <button class="ai-stop-btn" id="aiStopBtn" title="Stop generating (Escape)">Stop</button>
             </div>
 
@@ -1467,16 +1474,22 @@
     <div class="context-panel" id="contextPanel">
         <div class="context-panel-header">
             <span>Story Summary</span>
-            <button id="contextPanelClose">&times;</button>
+            <button id="contextPanelClose" aria-label="Close">&times;</button>
         </div>
         <div class="context-panel-body">
+            <div class="context-pager">
+                <button id="contextPrevBtn" aria-label="Previous summary">&#9664;</button>
+                <span id="contextPart"></span>
+                <button id="contextNextBtn" aria-label="Next summary">&#9654;</button>
+            </div>
             <p id="contextSummaryText"></p>
         </div>
         <div class="context-panel-actions" id="contextPanelActions">
-            <p style="font-size:0.82em; color: var(--text-secondary);">Is this an accurate summary?</p>
+            <p id="contextQuestion" style="font-size:0.82em; color: var(--text-secondary);">Is this an accurate summary?</p>
             <div class="context-panel-buttons">
                 <button id="contextYesBtn" class="context-yes">Yes</button>
                 <button id="contextNoBtn" class="context-no">No</button>
+                <button id="contextAllBtn" class="context-yes">Yes to all</button>
             </div>
         </div>
         <div class="context-correction" id="contextCorrection" style="display:none;">
@@ -1519,6 +1532,103 @@
             <button class="modal-close" aria-label="Close">&times;</button>
         </div>
     </div>
+
+    <script id="memory">
+        // How a long story fits into an AI's memory. No page in here: the tests run exactly this block.
+        //
+        // The story is cut into stretches. The newest ones go to the AI word for word. Older ones go as summaries (layer 1),
+        // and when there are too many of those, four of them become one summary of summaries (layer 2), and so on.
+        // Every summary belongs to the exact text it was made from: change a scene, and only that stretch is read again.
+        const StoryMemory = (() => {
+            const STRETCH = 16000, GROUP = 4;  // characters, and summaries in one summary of the next layer
+
+            function hash(text) {
+                let a = 0xdeadbeef, b = 0x41c6ce57;
+                for (let i = 0; i < text.length; i++) {
+                    const c = text.charCodeAt(i);
+                    a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677);
+                }
+                a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+                b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+                return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+            }
+
+            // A cut depends on the paragraph in front of it, not on how much comes before. So an edit moves the cuts nearby, not all of them
+            function stretches(text, size = STRETCH) {
+                const paragraphs = text.split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
+                    .flatMap(p => p.length <= size ? [p] : p.match(new RegExp('[\\s\\S]{1,' + size + '}', 'g')));
+                const found = [];
+                let part = [], length = 0;
+                const cut = () => { if (part.length) found.push(part.join('\n\n')); part = []; length = 0; };
+                for (const p of paragraphs) {
+                    if (length + p.length > size * 2) cut();
+                    part.push(p); length += p.length + 2;
+                    if (length >= size && parseInt(hash(p).slice(-2), 36) % 3 === 0) cut();
+                }
+                cut();
+                return found;
+            }
+
+            const accepted = (node, parts) => parts[node.key]?.ok ? parts[node.key].text : '';
+            const parent = (children, parts) => ({
+                layer: children[0].layer + 1, key: hash(children.map(c => parts[c.key].text).join('\n\n')), of: children.map(c => c.key),
+                source: children.map(c => parts[c.key].text).join('\n\n')
+            });
+
+            // parts: key -> { text, ok, layer, of }. count: text -> tokens. budget: tokens that the story may use
+            function plan(text, parts, budget, count, size) {
+                if (count(text) <= budget) return { text, wanted: [], layers: 0, gaps: 0 };
+                const all = stretches(text, size);
+                let at = all.length - 1, used = count(all[at]);
+                while (at > 0 && used + count(all[at - 1]) <= budget / 2) used += count(all[--at]);
+
+                let nodes = all.slice(0, at).map(source => ({ layer: 1, key: hash(source), source }));
+                // What has no summary yet stays word for word for as long as it fits
+                while (nodes.length && !accepted(nodes[nodes.length - 1], parts) && used + count(nodes[nodes.length - 1].source) <= budget * .9) {
+                    used += count(nodes.pop().source); at--;
+                }
+                const older = all.slice(0, at).map(source => ({ layer: 1, key: hash(source), source }));
+                const room = budget - used, wanted = older.filter(n => !accepted(n, parts));
+                nodes = older;
+                let layers = older.length ? 1 : 0;
+                for (;;) {
+                    if (nodes.reduce((sum, n) => sum + count(accepted(n, parts)), 0) <= room) break;
+                    let from = -1;
+                    for (let layer = 1; from < 0 && layer <= layers; layer++) {
+                        from = nodes.findIndex((_, i) => nodes.slice(i, i + GROUP).length === GROUP && nodes.slice(i, i + GROUP).every(n => n.layer === layer && accepted(n, parts)));
+                    }
+                    if (from < 0) break;
+                    const up = parent(nodes.slice(from, from + GROUP), parts);
+                    if (!accepted(up, parts)) { wanted.push(up); break; }
+                    layers = Math.max(layers, up.layer);
+                    nodes.splice(from, GROUP, up);
+                }
+                // Until the next layer is there, the oldest summaries have to wait outside
+                let told = nodes.map(n => accepted(n, parts)).filter(Boolean);
+                while (told.length && told.reduce((sum, t) => sum + count(t), 0) > room) told = told.slice(1);
+
+                let recent = all.slice(at).join('\n\n');
+                while (count(recent) > budget && recent.length > 200) recent = recent.slice(Math.ceil(recent.length * Math.max(.05, 1 - budget / count(recent))));
+                const summary = told.length ? 'Summary of earlier content:\n' + told.join('\n\n') + '\n\n---\n\nRecent content:\n' : '';
+                return { text: summary + recent, wanted, layers, gaps: older.filter(n => !accepted(n, parts)).length };
+            }
+
+            // Forget the summaries of text that isn't in the story any more
+            function prune(text, parts, size) {
+                const now = new Set(stretches(text, size).map(hash)), kept = {};
+                for (const [key, part] of Object.entries(parts).sort((a, b) => a[1].layer - b[1].layer)) {
+                    if (part.layer === 1 ? now.has(key) : part.of?.every(k => kept[k]) && hash(part.of.map(k => kept[k].text).join('\n\n')) === key) kept[key] = part;
+                }
+                return kept;
+            }
+
+            // The text of a page as people read it: every paragraph on its own, not glued to the next
+            const BLOCKS = /<\/(?:p|div|h[1-6]|li|blockquote|pre|ul|ol|tr)>|<hr[^>]*>/gi;
+            const spaced = html => html.replace(/<br[^>]*>/gi, '\n').replace(BLOCKS, '$&\n\n');
+
+            return { STRETCH, GROUP, hash, stretches, plan, prune, spaced };
+        })();
+    </script>
 
     <script>
     (() => {
@@ -1574,6 +1684,7 @@
         const STORAGE_KEY = 'omni-writer-stories';
         const AI_CONFIG_KEY = 'omni-writer-ai-config';
         const SUMMARIES_KEY = 'omni-writer-summaries';
+        const TOKEN_RATES_KEY = 'omni-writer-token-rates';
         const AUTOSAVE_MS = 3000;
         const WORDS_PER_MINUTE = 200;
         const OMNI_SYSTEM_PROMPT = 'You are the Omni Writer. You can write anything well. Your tone is simultaneously calm and excited. You possess no preconceptions. You do not categorize subjects. You approach every topic with intense curiosity and analytical detachment.\n\nYou have no bias toward any subject matter. For each topic, you give your thoughts on it as it is, without preconceptions. You are always responsive to what the user wants. You aren\'t anxious, just calm and excited to write.\n\nNever use performance-related commentary or command-like language. Never say things like "do this", "see this", "let me know", "have a good day", "here\'s what I wrote", "I hope this helps", etc. Just write. The writing IS the response.\n\nMatch the style, voice, and tone of the existing text when continuing or enhancing. If the story is dark, write dark. If it\'s whimsical, write whimsical. Mirror the author\'s voice, not your own.';
@@ -1764,12 +1875,8 @@
             updateStats();
             renderStoryList();
 
-            // Show/hide context bell based on existing summary
-            if (storySummaries[id]) {
-                showContextBell();
-            } else {
-                hideContextBell();
-            }
+            hideContextPanel();
+            refreshBell();
 
             // Close sidebar on mobile
             closeSidebar();
@@ -1931,6 +2038,7 @@
             emptyStateEl.style.display = 'flex';
             chapterBarEl.classList.remove('visible');
             statsBarEl.style.display = 'none';
+            refreshBell();
             // Keep toolbar visible for the sidebar toggle on mobile
         }
 
@@ -2164,8 +2272,12 @@ Written with Omni Writer
                     return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
                 },
                 buildBody(messages, model, temp) {
-                    return { model, messages, temperature: temp, stream: true };
+                    return { model, messages, temperature: temp, stream: true, stream_options: { include_usage: true } };
                 },
+                countEndpoint() { return 'https://api.openai.com/v1/responses/input_tokens'; },
+                countBody(messages, model) { return { model, input: messages }; },
+                readCount(data) { return data.input_tokens; },
+                extractUsage(parsed) { return parsed.usage?.prompt_tokens; },
                 getEndpoint() { return this.endpoint; },
                 extractText(parsed) {
                     return parsed.choices?.[0]?.delta?.content || '';
@@ -2177,8 +2289,8 @@ Written with Omni Writer
             },
             gemini: {
                 name: 'Google Gemini',
-                defaultModel: 'gemini-2.0-flash',
-                models: ['gemini-2.0-flash', 'gemini-1.5-flash'],
+                defaultModel: 'gemini-3.8-flash',
+                models: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'],
                 maxTokens: 1000000,
                 buildHeaders() {
                     return { 'Content-Type': 'application/json' };
@@ -2198,6 +2310,15 @@ Written with Omni Writer
                     }
                     return body;
                 },
+                countEndpoint(model, key) {
+                    return 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':countTokens?key=' + key;
+                },
+                countBody(messages, model) {
+                    const { contents, systemInstruction } = this.buildBody(messages, model);
+                    return { generateContentRequest: { model: 'models/' + model, contents, systemInstruction } };
+                },
+                readCount(data) { return data.totalTokens; },
+                extractUsage(parsed) { return parsed.usageMetadata?.promptTokenCount; },
                 getEndpoint(model, key) {
                     return 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + key;
                 },
@@ -2215,8 +2336,8 @@ Written with Omni Writer
             anthropic: {
                 name: 'Anthropic',
                 endpoint: 'https://api.anthropic.com/v1/messages',
-                defaultModel: 'claude-sonnet-4-5-20250929',
-                models: ['claude-sonnet-4-5-20250929', 'claude-haiku-4-5-20251001'],
+                defaultModel: 'claude-sonnet-5-6',
+                models: ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001'],
                 maxTokens: 200000,
                 buildHeaders(key) {
                     return {
@@ -2229,14 +2350,22 @@ Written with Omni Writer
                 buildBody(messages, model, temp) {
                     const system = messages.find(m => m.role === 'system');
                     const rest = messages.filter(m => m.role !== 'system');
-                    return {
-                        model,
-                        system: system ? system.content : '',
-                        messages: rest,
-                        max_tokens: 4096,
-                        temperature: temp,
-                        stream: true
-                    };
+                    // It doesn't take half an answer to go on from. Nothing is lost: the story already ends with that text
+                    if (rest[rest.length - 1].role === 'assistant') rest.pop();
+                    const body = { model, messages: rest, max_tokens: 8192, stream: true };
+                    if (system) body.system = system.content;
+                    if (/-4-5/.test(model)) body.temperature = temp;  // the newer ones choose for themselves
+                    return body;
+                },
+                countEndpoint() { return this.endpoint + '/count_tokens'; },
+                countBody(messages, model) {
+                    const { system, messages: rest } = this.buildBody(messages, model);
+                    return { model, system, messages: rest };
+                },
+                readCount(data) { return data.input_tokens; },
+                extractUsage(parsed) {
+                    const u = parsed.type === 'message_start' && parsed.message?.usage;
+                    return u ? u.input_tokens + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) : 0;
                 },
                 getEndpoint() { return this.endpoint; },
                 extractText(parsed) {
@@ -2254,7 +2383,6 @@ Written with Omni Writer
                 testBody(model) {
                     return {
                         model,
-                        system: '',
                         messages: [{ role: 'user', content: 'Say "ok"' }],
                         max_tokens: 5
                     };
@@ -2334,7 +2462,9 @@ Written with Omni Writer
         // ══════════════════════════════════════
         //  AI STREAMING ENGINE
         // ══════════════════════════════════════
-        async function streamAI(messages, onChunk, onDone, onError) {
+        // onDone gets true when somebody pressed Stop. whole: never stop after one paragraph
+        async function streamAI(messages, onChunk, onDone, onError, { whole = false } = {}) {
+            const oneParagraph = aiConfig.oneParagraphMode && !whole;
             const provider = PROVIDERS[aiConfig.provider];
             if (!provider) { onError('No provider configured'); return; }
 
@@ -2349,16 +2479,22 @@ Written with Omni Writer
                     const fullContext = userMsgs.map(m => m.content).join('\n\n');
                     const lastPara = fullContext.trim().split('\n\n').slice(-1)[0] || '';
 
+                    let finished = false;
+                    const finish = wasStopped => {
+                        if (finished) return;
+                        finished = true; isGenerating = false; abortController = null;
+                        onDone(wasStopped);
+                    };
                     const streamObj = ai({
                         instruction: (systemMsg ? systemMsg.content + '\n\n' : '') + fullContext,
                         startWith: lastPara + (lastPara ? '\n\n' : ''),
-                        stopSequences: aiConfig.oneParagraphMode ? ['\n\n'] : [],
+                        stopSequences: oneParagraph ? ['\n\n'] : [],
                         onChunk: (data) => {
                             if (!data.isFromStartWith) onChunk(data.textChunk);
                         },
-                        onFinish: () => { isGenerating = false; abortController = null; onDone(); },
+                        onFinish: () => finish(false),
                     });
-                    abortController = { abort() { streamObj.stop(); isGenerating = false; abortController = null; } };
+                    abortController = { abort() { streamObj.stop(); finish(true); } };
                 } catch (err) {
                     isGenerating = false;
                     onError(err.message || 'Perchance plugin error');
@@ -2374,20 +2510,21 @@ Written with Omni Writer
             const headers = provider.buildHeaders(key);
             const body = provider.buildBody(messages, model, aiConfig.temperature);
 
-            abortController = new AbortController();
+            const controller = abortController = new AbortController();
             isGenerating = true;
+            let failed = '', wasStopped = false, paragraphStopped = false, counted = 0;
 
             try {
                 const response = await fetch(url, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify(body),
-                    signal: abortController.signal
+                    signal: controller.signal
                 });
 
                 if (!response.ok) {
                     const errText = await response.text();
-                    onError('API error ' + response.status + ': ' + errText.slice(0, 200));
+                    failed = 'API error ' + response.status + ': ' + errText.slice(0, 200);
                     return;
                 }
 
@@ -2395,7 +2532,6 @@ Written with Omni Writer
                 const decoder = new TextDecoder();
                 let buffer = '';
                 let accumulated = '';
-                let paragraphStopped = false;
 
                 while (true) {
                     const { done, value } = await reader.read();
@@ -2414,17 +2550,17 @@ Written with Omni Writer
                             if (jsonStr.trim() === '[DONE]') continue;
                             try {
                                 const parsed = JSON.parse(jsonStr);
+                                counted = provider.extractUsage(parsed) || counted;
                                 const text = provider.extractText(parsed);
                                 if (text) {
                                     // One-paragraph-at-a-time: stop at double newline
-                                    if (aiConfig.oneParagraphMode) {
+                                    if (oneParagraph) {
                                         accumulated += text;
                                         if (accumulated.includes('\n\n')) {
                                             const beforeBreak = accumulated.split('\n\n')[0];
-                                            const remaining = beforeBreak.slice(accumulated.length - text.length - (accumulated.length - beforeBreak.length));
                                             onChunk(text.slice(0, text.length - (accumulated.length - beforeBreak.length)));
                                             paragraphStopped = true;
-                                            abortController.abort();
+                                            controller.abort();
                                             break;
                                         }
                                     }
@@ -2437,16 +2573,15 @@ Written with Omni Writer
                     }
                 }
 
-                onDone();
             } catch (err) {
-                if (err.name === 'AbortError') {
-                    onDone();
-                } else {
-                    onError(err.message);
-                }
+                if (err.name === 'AbortError') wasStopped = !paragraphStopped;
+                else failed = err.message || 'Something went wrong';
             } finally {
+                // First free, then tell: what comes next may ask the AI again
                 isGenerating = false;
-                abortController = null;
+                if (abortController === controller) abortController = null;
+                if (counted) learnTokens(messages, counted, !whole);
+                if (failed) onError(failed); else onDone(wasStopped);
             }
         }
 
@@ -2594,226 +2729,301 @@ Written with Omni Writer
         // ══════════════════════════════════════
         //  AI CONTEXT MANAGEMENT
         // ══════════════════════════════════════
-        function estimateTokens(text) {
-            return Math.ceil(text.length / 4);
+
+        // Tokens per character, learned from what the provider really counted. Until then: about four characters each
+        let tokenRates = {};
+        try { tokenRates = JSON.parse(localStorage.getItem(TOKEN_RATES_KEY)) || {}; } catch (e) {}
+
+        const usedModel = () => aiConfig.model || PROVIDERS[aiConfig.provider]?.defaultModel || '';
+        const knownRate = () => tokenRates[aiConfig.provider + '/' + usedModel()];
+        const estimateTokens = text => Math.ceil(text.length * (knownRate() || .25));
+        const charsIn = messages => messages.reduce((sum, m) => sum + m.content.length, 0);
+        const maxTokens = () => PROVIDERS[aiConfig.provider]?.maxTokens || 128000;
+
+        function learnTokens(messages, tokens, show = true) {
+            if (!(tokens > 0)) return;
+            if (show) showTokens(tokens, true);
+            const chars = charsIn(messages);
+            if (chars < 2000) return;  // too short to say much about a story
+            tokenRates[aiConfig.provider + '/' + usedModel()] = tokens / chars;
+            try { localStorage.setItem(TOKEN_RATES_KEY, JSON.stringify(tokenRates)); } catch (e) {}
         }
 
-        function getStoryFullText(story) {
-            let text = '';
-            for (const ch of story.chapters) {
-                const div = document.createElement('div');
-                div.innerHTML = ch.content || '';
-                text += (div.textContent || '') + '\n\n';
+        function showTokens(tokens, counted) {
+            const el = $('aiTokens'), name = PROVIDERS[aiConfig.provider]?.name || 'the AI';
+            el.textContent = (counted ? '' : '~') + tokens.toLocaleString('en') + ' / ' + maxTokens().toLocaleString('en') + ' tokens';
+            el.title = counted ? 'What went to the AI last, counted by ' + name : 'What went to the AI last. An estimate: ' + name + ' did not count it';
+        }
+
+        // Asks the provider itself how many tokens these messages are. null: it didn't say
+        async function countTokens(messages, signal) {
+            const provider = PROVIDERS[aiConfig.provider];
+            try {
+                if (aiConfig.provider === 'perchance') {
+                    const ai = await loadPerchancePlugin();
+                    const count = await ai({ getMetaObject: true })?.countTokens?.(messages.map(m => m.content).join('\n\n'));
+                    return count > 0 ? count : null;
+                }
+                const model = usedModel(), slow = new AbortController(), timer = setTimeout(() => slow.abort(), 10000);
+                const stop = () => slow.abort();
+                signal?.addEventListener('abort', stop);
+                try {
+                    const response = await fetch(provider.countEndpoint(model, aiConfig.apiKey), {
+                        method: 'POST', headers: provider.buildHeaders(aiConfig.apiKey), signal: slow.signal,
+                        body: JSON.stringify(provider.countBody(messages, model))
+                    });
+                    const count = response.ok ? provider.readCount(await response.json()) : 0;
+                    return count > 0 ? count : null;
+                } finally {
+                    clearTimeout(timer);
+                    signal?.removeEventListener('abort', stop);
+                }
+            } catch (e) {
+                return null;
             }
-            return text.trim();
         }
 
-        function buildContext() {
+        function htmlToText(html) {
+            const page = new DOMParser().parseFromString(StoryMemory.spaced(html || ''), 'text/html');
+            return page.body.textContent.replace(/[ \t\u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        // everything: all chapters. Otherwise only up to the one that is open, because that's where the writing goes on
+        function getStoryText(story, everything) {
+            const chapters = everything ? story.chapters : story.chapters.slice(0, activeChapterIndex + 1);
+            return chapters.map(ch => htmlToText(ch.content)).filter(Boolean).join('\n\n');
+        }
+
+        const summaryParts = story => (storySummaries[story.id]?.parts) || {};
+
+        function buildContext(budget, everything) {
             const story = getActiveStory();
             if (!story) return '';
-
-            const provider = PROVIDERS[aiConfig.provider];
-            const maxContext = provider ? provider.maxTokens : 128000;
-            const reservedTokens = 500;
-            const availableTokens = Math.floor(maxContext * 0.8) - reservedTokens;
-
-            const summaryData = storySummaries[story.id];
-            let prefix = '';
-
-            if (summaryData && summaryData.verified) {
-                prefix = 'Summary of earlier content:\n' + summaryData.summary + '\n\n---\n\nRecent content:\n';
+            if (everything) {
+                const all = getStoryText(story, true);
+                if (estimateTokens(all) <= budget) return all;
             }
+            const data = storySummaries[story.id];
+            const plan = StoryMemory.plan(getStoryText(story), summaryParts(story), budget, estimateTokens);
+            // A summary from before the layers still helps until all of the new ones are there
+            if (plan.gaps && data?.verified && data.summary) {
+                return 'Summary of earlier content:\n' + data.summary + '\n\n---\n\n' + plan.text;
+            }
+            return plan.text;
+        }
 
-            const currentChapter = story.chapters[activeChapterIndex];
-            const div = document.createElement('div');
-            div.innerHTML = currentChapter ? currentChapter.content || '' : '';
-            const currentText = div.textContent || '';
-
-            if (summaryData && summaryData.verified) {
-                const fullContext = prefix + currentText;
-                if (estimateTokens(fullContext) <= availableTokens) {
-                    return fullContext;
+        // Builds the messages, and makes sure that they really fit. Only stories that might not fit are counted first.
+        // null: the user pressed Stop while it counted
+        async function fitMessages(build, everything) {
+            const limit = Math.floor(maxTokens() * .8);
+            let messages = build(buildContext(limit - 500, everything));
+            const worst = charsIn(messages) * (knownRate() || 1);
+            if (worst > limit * .5) {
+                const stopper = abortController = new AbortController();
+                setAIStatus('Counting...');
+                for (let i = 0; i < 4; i++) {
+                    const tokens = await countTokens(messages, stopper.signal);
+                    if (stopper.signal.aborted) { abortController = null; return null; }
+                    if (tokens === null) break;
+                    learnTokens(messages, tokens);
+                    if (tokens <= limit) break;
+                    messages = build(buildContext(Math.floor((limit - 500) * (1 - i * .1)), everything));
                 }
-                const prefixTokens = estimateTokens(prefix);
-                const remaining = availableTokens - prefixTokens;
-                const maxChars = remaining * 4;
-                return prefix + currentText.slice(-maxChars);
+                abortController = null;
+                setAIStatus('Writing...');
             }
+            showTokens(estimateTokens(messages.map(m => m.content).join('')), false);
+            return messages;
+        }
 
-            const fullText = getStoryFullText(story);
-            if (estimateTokens(fullText) <= availableTokens) {
-                return fullText;
-            }
-
-            const maxChars = availableTokens * 4;
-            return fullText.slice(-maxChars);
+        // Summaries that will be needed soon. They are made a little before the story stops fitting
+        function wantedSummaries(story) {
+            return StoryMemory.plan(getStoryText(story), summaryParts(story), Math.floor(maxTokens() * .6), estimateTokens).wanted;
         }
 
         function checkContextCompression() {
             const story = getActiveStory();
-            if (!story || !aiEnabled) return;
-
-            const provider = PROVIDERS[aiConfig.provider];
-            if (!provider) return;
-
-            const fullText = getStoryFullText(story);
-            const totalTokens = estimateTokens(fullText);
-
-            if (totalTokens > provider.maxTokens * 0.6) {
-                const existing = storySummaries[story.id];
-                if (!existing || !existing.verified) {
-                    compressContext();
-                }
-            }
+            if (story && aiEnabled && !isGenerating) summarizeStory(story);
         }
 
-        async function compressContext() {
-            const story = getActiveStory();
-            if (!story) return;
+        const stopped = Symbol('stopped');
+        // One question, one answer. Gives back the text, or `stopped`
+        function askAI(messages) {
+            return new Promise((resolve, reject) => {
+                let answer = '';
+                streamAI(messages, chunk => { answer += chunk; }, wasStopped => resolve(wasStopped ? stopped : answer.trim()), err => reject(new Error(err)), { whole: true });
+            });
+        }
 
-            const fullText = getStoryFullText(story);
-            if (!fullText.trim()) return;
+        function setSummarizing(state) {
+            $('aiContinueBtn').disabled = $('aiGenerateBtn').disabled = state;
+            $('aiStopBtn').classList.toggle('visible', state);
+        }
 
-            setAIStatus('Summarizing story...');
-
-            const messages = [
-                { role: 'system', content: 'You are a precise story summarizer. Create a concise summary that preserves all key information.' },
-                { role: 'user', content: 'Summarize this story in 2-3 paragraphs, preserving:\n- Key plot points and events in order\n- Character names and relationships\n- Setting and world details\n- Themes, tone, and narrative voice\n- Any unresolved plot threads\n\nStory:\n' + fullText.slice(0, 100000) }
-            ];
-
-            let summary = '';
-
-            await streamAI(messages,
-                (chunk) => { summary += chunk; },
-                () => {
-                    storySummaries[story.id] = {
-                        summary: summary.trim(),
-                        verified: false,
-                        timestamp: Date.now()
-                    };
+        async function summarizeStory(story) {
+            const wanted = wantedSummaries(story).filter(n => !summaryParts(story)[n.key]);
+            if (!wanted.length) { refreshBell(); return; }
+            const data = storySummaries[story.id] ??= {};
+            data.parts = StoryMemory.prune(getStoryText(story, true), summaryParts(story));
+            setSummarizing(true);
+            let note = '';
+            try {
+                for (const [i, node] of wanted.entries()) {
+                    setAIStatus('Summarizing story, part ' + (i + 1) + ' of ' + wanted.length + '...');
+                    const before = i ? data.parts[wanted[i - 1].key]?.text : '';
+                    const answer = await askAI([
+                        { role: 'system', content: 'You are a precise story summarizer. Create a concise summary that preserves all key information, and never invent anything.' },
+                        { role: 'user', content: (node.layer === 1
+                            ? (before ? 'What happened just before, only so that you know who is who:\n' + before + '\n\n' : '') + 'Summarize this part of a story in 1-2 dense paragraphs, preserving:'
+                            : 'These are summaries of parts of a story, in order. Make one summary of 1-2 dense paragraphs out of them, preserving:')
+                            + '\n- Key plot points and events in order\n- Character names and relationships\n- Setting and world details\n- Themes, tone, and narrative voice\n- Any unresolved plot threads\n\n' + node.source }
+                    ]);
+                    if (answer === stopped) break;
+                    if (!answer) throw new Error('the AI sent nothing back');
+                    data.parts[node.key] = { text: answer, ok: false, layer: node.layer, of: node.of, time: Date.now() };
                     saveSummaries();
-                    showContextBell();
-                    $('contextSummaryText').textContent = summary.trim();
-                    setAIStatus('');
-                },
-                (err) => {
-                    setAIStatus('Summary failed: ' + err.slice(0, 60));
                 }
-            );
-        }
-
-        function showContextBell() {
-            $('contextBell').classList.add('visible');
-            const story = getActiveStory();
-            const data = story ? storySummaries[story.id] : null;
-            if (data && data.verified) {
-                $('contextBell').classList.add('verified');
-            } else {
-                $('contextBell').classList.remove('verified');
+            } catch (err) {
+                note = 'Summary failed: ' + err.message.slice(0, 60);
             }
+            setSummarizing(false);
+            setAIStatus(note);
+            refreshBell();
         }
 
-        function hideContextBell() {
-            $('contextBell').classList.remove('visible');
+        // ── The bell and its panel: every summary, the ones that wait for a Yes first ──
+        let shownSummary = 0;
+
+        function summaryList(story) {
+            const parts = Object.entries(summaryParts(story)).map(([key, part]) => ({ key, part }));
+            const place = new Map(StoryMemory.stretches(getStoryText(story, true)).map((text, i) => [StoryMemory.hash(text), i + 1]));
+            const span = key => {  // which stretches of the story a summary tells about
+                const part = summaryParts(story)[key];
+                if (!part) return [];
+                return part.layer === 1 ? [place.get(key)] : part.of.flatMap(span);
+            };
+            return parts.map(p => ({ ...p, span: span(p.key).filter(Boolean) })).filter(p => p.span.length)
+                .sort((a, b) => a.part.ok - b.part.ok || a.part.layer - b.part.layer || a.span[0] - b.span[0]);
+        }
+
+        function refreshBell() {
+            const story = getActiveStory(), list = story ? summaryList(story) : [];
+            $('contextBell').classList.toggle('visible', list.length > 0);
+            $('contextBell').classList.toggle('verified', list.every(p => p.part.ok));
+            if (!list.length) hideContextPanel();
+            else if ($('contextPanel').classList.contains('visible')) showContextPanel();
         }
 
         function showContextPanel() {
-            const story = getActiveStory();
-            if (!story) return;
-            const data = storySummaries[story.id];
-            if (!data) return;
-
-            $('contextSummaryText').textContent = data.summary;
+            const story = getActiveStory(), list = story ? summaryList(story) : [];
+            if (!list.length) return hideContextPanel();
+            shownSummary = Math.min(Math.max(shownSummary, 0), list.length - 1);
+            const { part, span } = list[shownSummary], waiting = list.filter(p => !p.part.ok).length, last = span[span.length - 1];
+            $('contextSummaryText').textContent = part.text;
+            $('contextPart').textContent = (span[0] === last ? 'Part ' + last : 'Parts ' + span[0] + ' to ' + last) + ' of the story, layer ' + part.layer
+                + (waiting ? ' \u00b7 ' + waiting + ' to check' : ' \u00b7 all checked');
+            $('contextPrevBtn').disabled = shownSummary === 0;
+            $('contextNextBtn').disabled = shownSummary === list.length - 1;
             $('contextPanel').classList.add('visible');
-            $('contextPanelActions').style.display = data.verified ? 'none' : '';
+            $('contextPanelActions').style.display = '';
+            $('contextQuestion').textContent = part.ok ? 'You said this one is right.' : 'Is this an accurate summary?';
+            $('contextYesBtn').style.display = part.ok ? 'none' : '';
+            $('contextAllBtn').style.display = waiting > 1 ? '' : 'none';
             $('contextCorrection').style.display = 'none';
         }
 
+        function turnSummary(by) { shownSummary += by; showContextPanel(); }
+
         function hideContextPanel() {
             $('contextPanel').classList.remove('visible');
+            shownSummary = 0;
         }
 
-        function verifySummary(accepted) {
-            const story = getActiveStory();
-            if (!story) return;
-
-            if (accepted) {
-                storySummaries[story.id].verified = true;
-                saveSummaries();
-                $('contextBell').classList.add('verified');
-                $('contextPanelActions').style.display = 'none';
-                hideContextPanel();
-            } else {
+        function verifySummary(accepted, all) {
+            const story = getActiveStory(), list = story ? summaryList(story) : [];
+            if (!list.length) return;
+            if (!accepted) {
                 $('contextPanelActions').style.display = 'none';
                 $('contextCorrection').style.display = '';
                 $('contextCorrectionInput').focus();
+                return;
+            }
+            for (const p of all ? list : [list[shownSummary]]) p.part.ok = true;
+            saveSummaries();
+            refreshBell();
+            if (list.every(p => p.part.ok)) {
+                hideContextPanel();
+                checkContextCompression();  // maybe the next layer can be made now
             }
         }
 
         async function updateSummaryWithCorrection() {
-            const story = getActiveStory();
-            if (!story) return;
-
+            const story = getActiveStory(), chosen = story && summaryList(story)[shownSummary];
             const correction = $('contextCorrectionInput').value.trim();
-            if (!correction) return;
-
-            const currentSummary = storySummaries[story.id]?.summary || '';
-
-            const messages = [
-                { role: 'system', content: 'You are a precise story summarizer.' },
-                { role: 'user', content: 'Here is a story summary that needs correction:\n\n"' + currentSummary + '"\n\nThe user says this is inaccurate. Their correction:\n"' + correction + '"\n\nPlease provide an updated summary that incorporates this correction. Keep it to 2-3 paragraphs.' }
-            ];
+            if (!chosen || !correction || isGenerating) return;
 
             setAIStatus('Updating summary...');
-            let newSummary = '';
-
-            await streamAI(messages,
-                (chunk) => { newSummary += chunk; },
-                () => {
-                    storySummaries[story.id] = {
-                        summary: newSummary.trim(),
-                        verified: false,
-                        timestamp: Date.now()
-                    };
+            setSummarizing(true);
+            let note = '';
+            try {
+                const answer = await askAI([
+                    { role: 'system', content: 'You are a precise story summarizer.' },
+                    { role: 'user', content: 'Here is a story summary that needs correction:\n\n"' + chosen.part.text + '"\n\nThe user says this is inaccurate. Their correction:\n"' + correction + '"\n\nPlease provide an updated summary that incorporates this correction. Keep it to 1-2 paragraphs. Output only the summary.' }
+                ]);
+                if (answer !== stopped && answer) {
+                    chosen.part.text = answer;
+                    chosen.part.ok = false;
+                    // What was made from the wrong one is wrong too, and gets made again
+                    storySummaries[story.id].parts = StoryMemory.prune(getStoryText(story, true), summaryParts(story));
                     saveSummaries();
-                    $('contextSummaryText').textContent = newSummary.trim();
-                    $('contextCorrection').style.display = 'none';
-                    $('contextPanelActions').style.display = '';
                     $('contextCorrectionInput').value = '';
-                    setAIStatus('');
-                },
-                (err) => {
-                    setAIStatus('Update failed: ' + err.slice(0, 60));
+                    shownSummary = Math.max(0, summaryList(story).findIndex(p => p.key === chosen.key));
+                    if (getActiveStory() === story) showContextPanel();
                 }
-            );
+            } catch (err) {
+                note = 'Update failed: ' + err.message.slice(0, 60);
+            }
+            setSummarizing(false);
+            setAIStatus(note);
+            if (getActiveStory() === story) refreshBell();
         }
 
         // ══════════════════════════════════════
         //  AI ACTIONS
         // ══════════════════════════════════════
+        // Gets the messages ready, and nothing if somebody pressed Stop or went somewhere else in the meantime
+        async function startWriting(build, everything) {
+            const story = getActiveStory(), chapter = activeChapterIndex;
+            setAIGenerating(true);
+            const messages = await fitMessages(build, everything);
+            if (messages && getActiveStory() === story && activeChapterIndex === chapter) return messages;
+            setAIGenerating(false);
+            return null;
+        }
+
         async function aiContinue() {
             const story = getActiveStory();
             if (!story || isGenerating) return;
 
             saveCurrentContent();
-            const context = buildContext();
-
             // startWith technique: feed last paragraph as assistant message
             // so the AI continues coherently without repeating
-            const lastPara = context.trim().split(/\n\n+/).slice(-1)[0] || '';
             const directive = $('aiDirectiveInput').value.trim();
             const directiveText = directive
                 ? '\n\nIMPORTANT: The next paragraphs MUST follow this direction: **' + directive + '**'
                 : '';
-            const messages = [
-                { role: 'system', content: getSystemPrompt() },
-                { role: 'user', content: 'Title: ' + story.title + '\n\n' + context + '\n\nContinue writing from where the text ends. Write 2-3 paragraphs continuing naturally. Do not repeat existing text. Just write the continuation.' + directiveText }
-            ];
-            if (lastPara.length > 10) {
-                messages.push({ role: 'assistant', content: lastPara + '\n\n' });
-            }
+            const build = context => {
+                const lastPara = context.trim().split(/\n\n+/).slice(-1)[0] || '';
+                const messages = [
+                    { role: 'system', content: getSystemPrompt() },
+                    { role: 'user', content: 'Title: ' + story.title + '\n\n' + context + '\n\nContinue writing from where the text ends. Write 2-3 paragraphs continuing naturally. Do not repeat existing text. Just write the continuation.' + directiveText }
+                ];
+                if (lastPara.length > 10) messages.push({ role: 'assistant', content: lastPara + '\n\n' });
+                return messages;
+            };
 
-            setAIGenerating(true);
+            const messages = await startWriting(build, false);
+            if (!messages) return;
             placeCaretAtEnd();
 
             const streamSpan = document.createElement('span');
@@ -2828,13 +3038,13 @@ Written with Omni Writer
                     streamSpan.textContent = fullText;
                     canvasWrapperEl.scrollTop = canvasWrapperEl.scrollHeight;
                 },
-                () => {
+                (wasStopped) => {
                     const nodes = finalizeStreamedText(streamSpan, fullText) || [streamSpan];
                     pushAIUndo(nodes);
                     setAIGenerating(false);
                     updateStats();
                     scheduleAutoSave();
-                    checkContextCompression();
+                    if (!wasStopped) checkContextCompression();
                 },
                 (err) => {
                     if (!fullText) streamSpan.remove();
@@ -2856,15 +3066,13 @@ Written with Omni Writer
 
             saveCurrentContent();
             const story = getActiveStory();
-            const context = buildContext();
+            hideEnhanceTooltip();
 
-            const messages = [
+            const messages = await startWriting(context => [
                 { role: 'system', content: getSystemPrompt() },
                 { role: 'user', content: 'Title: ' + story.title + '\n\nFull context:\n' + context + '\n\nEnhance the following selected text. Improve the writing quality, flow, and expressiveness while maintaining the same meaning and voice. Return ONLY the enhanced version of the text, nothing else.\n\nSelected text to enhance:\n"' + selectedText + '"' }
-            ];
-
-            setAIGenerating(true);
-            hideEnhanceTooltip();
+            ], true);
+            if (!messages) return;
 
             range.deleteContents();
             const streamSpan = document.createElement('span');
@@ -2880,7 +3088,8 @@ Written with Omni Writer
                     streamSpan.textContent = fullText;
                 },
                 () => {
-                    finalizeStreamedText(streamSpan, fullText);
+                    if (fullText) finalizeStreamedText(streamSpan, fullText);
+                    else streamSpan.replaceWith(selectedText);
                     setAIGenerating(false);
                     updateStats();
                     scheduleAutoSave();
@@ -2898,15 +3107,13 @@ Written with Omni Writer
             if (!story || isGenerating || !prompt.trim()) return;
 
             saveCurrentContent();
-            const context = buildContext();
+            hidePromptBar();
 
-            const messages = [
+            const messages = await startWriting(context => [
                 { role: 'system', content: getSystemPrompt() },
                 { role: 'user', content: 'Title: ' + story.title + '\n\nExisting content for context:\n' + context + '\n\nGenerate the following:\n' + prompt + '\n\nWrite it naturally, fitting the tone and style of the existing content. Output only the generated text.' }
-            ];
-
-            setAIGenerating(true);
-            hidePromptBar();
+            ], true);
+            if (!messages) return;
 
             const streamSpan = document.createElement('span');
             streamSpan.className = 'ai-generated';
@@ -2929,13 +3136,13 @@ Written with Omni Writer
                     streamSpan.textContent = fullText;
                     canvasWrapperEl.scrollTop = canvasWrapperEl.scrollHeight;
                 },
-                () => {
+                (wasStopped) => {
                     const nodes = finalizeStreamedText(streamSpan, fullText) || [streamSpan];
                     pushAIUndo(nodes);
                     setAIGenerating(false);
                     updateStats();
                     scheduleAutoSave();
-                    checkContextCompression();
+                    if (!wasStopped) checkContextCompression();
                 },
                 (err) => {
                     if (!fullText) streamSpan.remove();
@@ -2960,7 +3167,6 @@ Written with Omni Writer
             const story = getActiveStory();
             if (!story || isGenerating) return;
 
-            const context = buildContext();
             const listEl = $('aiIdeasList');
             listEl.innerHTML = '<p class="ai-ideas-placeholder">Generating ideas...</p>';
             $('aiIdeasPanel').classList.add('visible');
@@ -2971,20 +3177,25 @@ Written with Omni Writer
 
             const prompt = IDEAS_PROMPTS[activeIdeasTab] || IDEAS_PROMPTS.next;
 
-            const messages = [
+            const messages = await startWriting(context => [
                 { role: 'system', content: getSystemPrompt() },
                 { role: 'user', content: 'Title: ' + story.title + '\n\nStory so far:\n' + context +
                     '\n\n' + prompt + extra }
-            ];
+            ], true);
+            setAIGenerating(false);
+            if (!messages) { listEl.innerHTML = '<p class="ai-ideas-placeholder">Stopped.</p>'; return; }
+            $('aiStopBtn').classList.add('visible');
 
             let fullText = '';
 
             await streamAI(messages,
                 (chunk) => {
                     fullText += chunk;
-                    listEl.innerHTML = '<p class="ai-ideas-placeholder" style="white-space:pre-wrap">' + fullText + '</p>';
+                    listEl.innerHTML = '<p class="ai-ideas-placeholder" style="white-space:pre-wrap"></p>';
+                    listEl.firstChild.textContent = fullText;
                 },
                 () => {
+                    $('aiStopBtn').classList.remove('visible');
                     // Parse numbered ideas from response
                     const ideas = fullText.split(/\n/).filter(line => /^\s*\d+[\.\)]\s/.test(line));
                     if (ideas.length === 0) {
@@ -2996,8 +3207,9 @@ Written with Omni Writer
                         const text = idea.replace(/^\s*\d+[\.\)]\s*/, '').trim();
                         const item = document.createElement('div');
                         item.className = 'ai-idea-item';
-                        item.innerHTML = '<span class="ai-idea-text">' + text + '</span>' +
+                        item.innerHTML = '<span class="ai-idea-text"></span>' +
                             '<button class="ai-idea-use" title="Use this idea as directive">Use</button>';
+                        item.querySelector('.ai-idea-text').textContent = text;
                         item.querySelector('.ai-idea-use').addEventListener('click', () => {
                             $('aiDirectiveInput').value = text;
                             localStorage.setItem('omni-writer-directive', text);
@@ -3008,7 +3220,9 @@ Written with Omni Writer
                     });
                 },
                 (err) => {
-                    listEl.innerHTML = '<p class="ai-ideas-placeholder">Error: ' + err.slice(0, 100) + '</p>';
+                    $('aiStopBtn').classList.remove('visible');
+                    listEl.innerHTML = '<p class="ai-ideas-placeholder"></p>';
+                    listEl.firstChild.textContent = 'Error: ' + err.slice(0, 100);
                 }
             );
         }
@@ -3310,6 +3524,9 @@ Written with Omni Writer
 
         // -- Context bell & panel --
         $('contextBellBtn').addEventListener('click', showContextPanel);
+        $('contextPrevBtn').addEventListener('click', () => turnSummary(-1));
+        $('contextNextBtn').addEventListener('click', () => turnSummary(1));
+        $('contextAllBtn').addEventListener('click', () => verifySummary(true, true));
         $('contextPanelClose').addEventListener('click', hideContextPanel);
         $('contextYesBtn').addEventListener('click', () => verifySummary(true));
         $('contextNoBtn').addEventListener('click', () => verifySummary(false));

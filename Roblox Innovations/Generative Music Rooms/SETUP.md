@@ -1,6 +1,6 @@
 # Generative Music Rooms -- Studio Setup
 
-**Version 1.0.3** -- Per-room BPM (beat events now fire at each room's configured tempo), `sound.Playing` fixed to `sound.IsPlaying`, `tick()` replaced with `os.clock()`
+**Version 1.1.0** -- Every room has its own reverb and chorus, worked out from its shape
 
 Six mood-themed rooms arranged in a hexagonal ring around a central lobby. Each room is built from waveform-shaped walls (sine, sawtooth, square, triangle, noise) and a grid of floor tiles that pulse on the beat. Walk between rooms and the music cross-fades. The composition reacts to player count and activity — more players means more layers, running adds percussion, jumping triggers melodic hits, standing still lets the ambient bed breathe.
 
@@ -10,7 +10,7 @@ The visual rhythm system is fully self-contained and works without any audio ass
 
 ```
 MusicConfig.luau        (ModuleScript → ReplicatedStorage)
-  Room definitions, scales, layer thresholds, visual parameters
+  Room definitions, scales, layer thresholds, room acoustics, visual parameters
 
 SoundscapeEngine.luau   (ModuleScript → ServerStorage)
   Waveform math, room geometry builder, beat clock, scale helpers
@@ -19,7 +19,7 @@ MusicServer.luau        (Script → ServerScriptService)
   Beat clock, player room tracking, activity detection, layer activation
 
 MusicClient.luau        (LocalScript → StarterPlayerScripts)
-  Sound crossfade, visual beat pulses, activity reporting, HUD
+  Sound crossfade, reverb and chorus per room, visual beat pulses, activity reporting, HUD
 ```
 
 ## Setup Steps
@@ -72,6 +72,20 @@ Each room has five sound layers: **bass**, **pad**, **melody**, **arp**, and **p
 
 The layer panel (bottom-left HUD) shows green dots for active layers in real time.
 
+## How Rooms Sound
+
+Every sound in a room goes through a chorus and a reverb, and both come from the room itself:
+
+| The room | What you hear |
+|---|---|
+| Bigger | The echo lasts longer |
+| Open sky | A short, quiet echo: most of the sound flies away |
+| Soft walls (sine, noise) | The echo is a cloud |
+| Blocky walls (square) | You can hear single echoes |
+| More waves in the wall | The chorus wobbles faster |
+
+So Dark rings for three seconds, and Dreamy, with no ceiling, for about one. You'll hear it once a room has sounds:
+
 ## Adding Audio
 
 The experience is designed to work as a visual installation by default. To add actual music:
@@ -107,8 +121,19 @@ All tuning is in `MusicConfig.luau`:
 - **Room layout**: `LobbyRadius`, `RoomSize`, `HallwayWidth`
 - **Scales**: 10 musical scales (pentatonic, major, minor, dorian, phrygian, lydian, mixolydian, blues, japanese, arabic)
 - **Per-room**: wall style, BPM, root note, layer thresholds, colors, particle rates
+- **Acoustics**: `WallAcoustics`, `OpenSkyDecay`, `ChorusMix`
 - **Activity**: speed thresholds for running/still detection, jump cooldown
 - **Visual**: wave resolution, amplitude, floor tile size, pulse duration, crossfade time
+
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Do the walls look like their waves, and do the floors pulse on the beat?
+- [ ] Pick real sounds from the Creator Store (the game comes without any). Do they fade when you walk from room to room?
+- [ ] With the same sound in two rooms: does Dark echo longer than Dreamy, and is the chorus nice or seasick?
+- [ ] Do more players, running, jumping and standing still really change the music?
+- [ ] Does everybody see the beat at the same moment?
 
 ## Notes
 
@@ -119,6 +144,14 @@ All tuning is in `MusicConfig.luau`:
 - Rooms are spaced 80 studs from center in a hexagonal ring — plenty of room to walk between them
 - The Chaos room has all layer thresholds at 1, so even a solo player gets the full experience there
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Reimagined from `generative-music.html` — from solo Web Audio synthesis to shared spatial soundscape.*
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

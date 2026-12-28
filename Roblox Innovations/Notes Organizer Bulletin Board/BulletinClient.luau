@@ -45,7 +45,8 @@ Lighting.OutdoorAmbient = Color3.fromRGB(50, 55, 65)
 
 local placementMode = false
 local placementPreview: Part? = nil
-local myFolders: { { id: string, name: string } } = {}
+local myFolders: { { id: string, name: string, request: number? } } = {}
+local folderRequests = 0
 
 ------------------------------------------------------------------------
 -- GUI Setup
@@ -119,7 +120,7 @@ bodyInput.Size = UDim2.new(1, -20, 0, 130)
 bodyInput.Position = UDim2.new(0, 10, 0, 82)
 bodyInput.BackgroundColor3 = Color3.fromRGB(35, 38, 48)
 bodyInput.BorderSizePixel = 0
-bodyInput.PlaceholderText = "Write your note..."
+bodyInput.PlaceholderText = "Write your note...\n\nMarkdown works:\n# Heading   **bold**   *italic*\n- list   - [ ] to do   > quote"
 bodyInput.PlaceholderColor3 = Color3.fromRGB(100, 100, 110)
 bodyInput.Text = ""
 bodyInput.TextColor3 = Color3.fromRGB(220, 220, 230)
@@ -261,6 +262,7 @@ readBody.Font = Enum.Font.BuilderSans
 readBody.TextXAlignment = Enum.TextXAlignment.Left
 readBody.TextYAlignment = Enum.TextYAlignment.Top
 readBody.TextWrapped = true
+readBody.RichText = true
 readBody.Parent = readOverlay
 
 local readAuthor = Instance.new("TextLabel")
@@ -287,6 +289,37 @@ closeReadBtn.Parent = readOverlay
 
 closeReadBtn.MouseButton1Click:Connect(function()
     readOverlay.Visible = false
+end)
+
+-- Only the writer of a note gets this button
+local readNoteId: string? = nil
+local readIsPublic = true
+
+local visibilityBtn = Instance.new("TextButton")
+visibilityBtn.Name = "VisibilityButton"
+visibilityBtn.Size = UDim2.new(0, 120, 0, 26)
+visibilityBtn.Position = UDim2.new(0, 10, 1, -43)
+visibilityBtn.BackgroundColor3 = Color3.fromRGB(70, 60, 100)
+visibilityBtn.BorderSizePixel = 0
+visibilityBtn.TextColor3 = Color3.fromRGB(230, 225, 240)
+visibilityBtn.TextSize = 13
+visibilityBtn.Font = Enum.Font.BuilderSansBold
+visibilityBtn.Visible = false
+visibilityBtn.Parent = readOverlay
+
+local vbCorner = Instance.new("UICorner")
+vbCorner.CornerRadius = UDim.new(0, 6)
+vbCorner.Parent = visibilityBtn
+
+local function showVisibility(isPublic: boolean)
+    readIsPublic = isPublic
+    visibilityBtn.Text = if isPublic then "Make private" else "Make public"
+end
+
+visibilityBtn.MouseButton1Click:Connect(function()
+    if not readNoteId then return end
+    toggleVisibilityEvent:FireServer(readNoteId)
+    showVisibility(not readIsPublic)
 end)
 
 -- ===== TOOLBAR (bottom center) =====
@@ -398,7 +431,7 @@ local function addFeedEntry(text: string)
     end)
 end
 
-noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, noteTitle)
+noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, noteTitle, request)
     if action == "created" then
         addFeedEntry(authorName .. " pinned: " .. noteTitle)
     elseif action == "updated" then
@@ -410,8 +443,9 @@ noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, note
         -- Resolve pending folder ID for the local player
         if authorName == player.Name then
             for _, f in myFolders do
-                if f.id == "pending" and f.name == noteTitle then
+                if f.id == "pending" and f.request == request then
                     f.id = noteId
+                    f.name = noteTitle  -- the filtered name, like on the door
                     break
                 end
             end
@@ -571,8 +605,10 @@ end)
 newFolderBtn.MouseButton1Click:Connect(function()
     -- Simple text input via a popup approach: use the title input temporarily
     local folderName = "Room " .. tostring(#myFolders + 1)
-    createFolderEvent:FireServer(folderName)
-    table.insert(myFolders, { id = "pending", name = folderName })
+    -- The answers can come back in another order, so each room gets a number
+    folderRequests += 1
+    createFolderEvent:FireServer(folderName, folderRequests)
+    table.insert(myFolders, { id = "pending", name = folderName, request = folderRequests })
     addFeedEntry("Created room: " .. folderName)
 end)
 
@@ -591,27 +627,42 @@ local function onPromptTriggered(prompt: ProximityPrompt)
     if not noteData then return end
 
     readTitle.Text = noteData.title
-    readBody.Text = noteData.body
+    readBody.Text = Config.markdown(noteData.body, readBody.TextSize)
     readAuthor.Text = "- " .. noteData.authorName
+    readNoteId = noteId
+    showVisibility(noteData.isPublic)
+    visibilityBtn.Visible = noteData.isOwner
     readOverlay.Visible = true
 end
 
--- Connect to all proximity prompts (existing and future)
-workspace.DescendantAdded:Connect(function(desc)
-    if desc:IsA("ProximityPrompt") and desc.Name == "ReadPrompt" then
-        desc.Triggered:Connect(function()
-            onPromptTriggered(desc)
-        end)
-    end
-end)
+-- The server leaves private texts off the signs. Writers get theirs back, on their own screen only
+local function fillOwnPrivateNote(prompt: ProximityPrompt)
+    local frame = prompt.Parent
+    if not frame or frame:GetAttribute("AuthorId") ~= player.UserId or frame:GetAttribute("IsPublic") then return end
 
--- Also connect existing ones
-for _, desc in workspace:GetDescendants() do
+    local noteData = readNoteEvent:InvokeServer(frame:GetAttribute("NoteId"))
+    local surface = frame.Parent and frame.Parent:WaitForChild("Surface", 5)
+    local gui = surface and surface:WaitForChild("NoteGui", 5)
+    if not noteData or not gui then return end
+
+    gui:WaitForChild("Title").Text = noteData.title
+    gui:WaitForChild("Body").Text = Config.signText(noteData.body)
+    prompt.ObjectText = noteData.title
+end
+
+local function connectPrompt(desc: Instance)
     if desc:IsA("ProximityPrompt") and desc.Name == "ReadPrompt" then
         desc.Triggered:Connect(function()
             onPromptTriggered(desc)
         end)
+        task.spawn(fillOwnPrivateNote, desc)
     end
+end
+
+-- Connect to all proximity prompts (existing and future)
+workspace.DescendantAdded:Connect(connectPrompt)
+for _, desc in workspace:GetDescendants() do
+    connectPrompt(desc)
 end
 
 ------------------------------------------------------------------------

@@ -114,19 +114,38 @@ After any AI generation (Continue or Generate), an Undo button appears in the ac
 
 **Supported providers:**
 
-- Google Gemini (default: gemini-2.0-flash)
+- Google Gemini (default: gemini-3.8-flash)
 - OpenAI (default: gpt-4o-mini)
-- Anthropic (default: claude-sonnet-4-5-20250929)
+- Anthropic (default: claude-sonnet-5-6)
 - Perchance (free, no API key required -- uses the Perchance ai-text-plugin. **Only works when hosted on perchance.org** -- the plugin is domain-restricted. A successful integration experiment; see changelog note below.)
 
 Your API key stays in your browser's localStorage. It's sent directly to your chosen provider's API and nowhere else. Perchance requires no key at all but only functions on the perchance.org domain -- the ai-text-plugin enforces this restriction. When hosted elsewhere (GitHub Pages, local file, etc.), the Perchance provider will fail to load.
 
 ### Smart Context Management
 
-When your story grows beyond what the AI can hold in memory, the writer automatically generates a summary of the story so far. A small notification bell appears in the bottom-right corner. Click it to review the summary and confirm its accuracy:
+When your story grows beyond what the AI can hold in memory, the writer remembers it in layers:
 
-- **Yes** -- The summary is marked as verified and used as context for all future AI calls, keeping the AI coherent across long stories.
-- **No** -- You describe what's wrong, and the AI regenerates the summary with your corrections.
+- **The newest part goes to the AI word for word.** That's where the writing goes on.
+- **Layer 1:** every older stretch of the story (about 3,000 words) gets its own summary.
+- **Layer 2 and up:** when there are too many summaries, four of them become one summary of summaries. Then four of those, and so on. A novel fits, and so does a series.
+
+Change an old scene, and only the summary of that stretch is made again. The others stay.
+
+A small notification bell appears in the bottom-right corner. Click it to go through the summaries, one by one:
+
+- **Yes** -- The summary is marked as verified and used as context for all future AI calls, keeping the AI coherent across long stories. **Yes to all** says it for every one that waits.
+- **No** -- You describe what's wrong, and the AI regenerates that summary with your corrections. Higher layers that were built on it are made again too.
+
+Until you say yes, a summary isn't used. Next to the AI status you can press Stop at any time: finished summaries are kept.
+
+### Real Token Counting
+
+AI models don't count in letters or words, but in tokens. The action bar shows how many went to the AI last, like `12,345 / 200,000 tokens`:
+
+- **After every answer,** the number is the one that the provider itself reports.
+- **Before a long story is sent,** the writer asks the provider's own counter first (OpenAI, Gemini, Anthropic and the Perchance plugin all have one), and shortens the story until it really fits. Short stories skip this, so nothing gets slower.
+- **In between,** it estimates with what it learned from the real counts, per model. That matters: English has about four letters per token, but many languages have only one or two.
+- A `~` in front means nobody counted that one.
 
 This checkpoint happens unobtrusively in the corner, never interrupting your writing flow.
 
@@ -191,6 +210,21 @@ The HTML app implements the same creative philosophy -- write about anything, wi
 
 All notable changes to the Omni Writer are documented here.
 
+## [v2.2.0] - 2026-12-28
+
+### Added
+- **Layered summaries** -- Long stories are remembered in layers: summaries of stretches, then summaries of summaries. Each belongs to its own piece of text, so an edit only touches that piece. Go through them one by one, correct a single one, or say Yes to all. Summaries from before still help until the new ones are there.
+- **Real token counting** -- The providers' own counters and reports instead of "four letters are a token". The action bar shows the number.
+
+### Fixed
+- **The bell could never be clicked.** The Home button sat exactly on top of it since the day it moved there. So nobody could approve a summary, and long stories quietly forgot their beginning.
+- **Continue never worked with Anthropic.** The message ended with blank lines, and their API refuses that.
+- Paragraphs were glued together on their way to the AI ("the end.The next day").
+- Summaries only read the first 100,000 characters, and in one-paragraph mode they stopped after one paragraph.
+- Continue in an early chapter used to go on from the end of the last one.
+- Stopping an Enhance before it wrote anything deleted the selected text. Stopping a summary saved half of it.
+- Default models are ones that exist today.
+
 ## [v2.1.0] - 2026-03-31
 
 ### Added
@@ -239,3 +273,13 @@ All notable changes to the Omni Writer are documented here.
 - **Responsive design** -- breakpoints at 768px (sidebar overlay) and 480px (compact layout).
 - **Accessible** -- skip link, ARIA labels, semantic HTML, keyboard navigation.
 - **Zero dependencies** -- single HTML file, no CDN, no frameworks, no external imports.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*Conceived with Claude, February 2026. Built up by Claude (Opus 4.6) and Charlie, March-April 2026. Version 2.2 by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*AI Mode talks to OpenAI, Google Gemini, Anthropic or [Perchance](https://perchance.org), whichever you choose. None of them made or endorsed this.*

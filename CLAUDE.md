@@ -11,32 +11,34 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.1)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.2)
+    desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
-  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.0)
-  Omni Writer/            — Creative writing tool (HTML/JS, v2.1.0)
-  Omniversal Mathematics/ — Math framework (HTML/JS)
+  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.1)
+  Omni Writer/            — Creative writing tool (HTML/JS, v2.2.0)
+  Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.0)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
-  OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (2483 tests across 6 suites)
-.github/workflows/        — CI (ci.yml), the Windows app (mcstudio-exe.yml) and GitHub Pages (pages.yml)
+  OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
+tests/                    — All test suites (2778 tests across 7 suites)
+.github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
 ## Build & Test Commands
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2483 tests)
+make test             # Run all 7 test suites (2778 tests)
 make test-geovox      # GeoVox tests (89 tests)
-make test-roblox      # Roblox static analysis (102 tests)
-make test-originals   # Original project tests (48 tests)
-make test-automuse    # AutoMuse tests (426 tests)
-make test-mcstudio    # Minecraft Studio tests (1413 tests)
-make test-omniversal  # Omniversal suite (405 tests)
+make test-roblox      # Roblox static analysis (125 tests)
+make test-originals   # Original project tests (70 tests)
+make test-automuse    # AutoMuse tests (427 tests)
+make test-mcstudio    # Minecraft Studio tests (1558 tests)
+make test-omniversal  # Omniversal suite (464 tests)
+make test-modular     # Every project works when pulled out on its own (45 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -46,17 +48,24 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **WE DON'T DOWNGRADE FROM DOCS** — When the docs promise something the code doesn't do yet, fix the code so it does. Don't water the docs down to match the code. We upgrade everything so it goes up to that.
 - **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
 - **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
+- **Rules go in here right away** — When Charlie says how something should be done from now on, write it in this file right then. A rule that's only in the chat gets lost when the chat is shortened.
 - **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
+- **Every project is a small repo inside this one** — Anybody can pull one folder out and it still works. So nothing in a project points to a file outside of its folder: links to the rest of the repo are full `https://` addresses. `make test-modular` checks it, and that every doc of a project says so.
+- **Credit where it's due** — Every project's main doc ends with who made it: the Claude model, Charlie, and the libraries, tools and people it stands on. OvertaleRPG's creators abandoned it, and their goodbye post says to ask each artist before using or sharing anything. So we use nothing of theirs for now, and credit them. What remixing would mean is open, and Charlie decides.
 - **Documentation naming** — Each theme has a `*ME.md` file (e.g., `FUNME.md`, `HEARME.md`, `MUSEME.md`). Each Roblox project has a `SETUP.md`.
 - **Roblox project pattern** — Every Roblox project uses a 4-script modular architecture (Server, Client, Config, Shared) documented in its `SETUP.md`.
+- **Roblox rules** — Text that players write goes through Roblox's filter before anybody else sees it, and private text only goes to its writer. A save that can't be read is never overwritten. Nobody has played the games in Studio yet: what needs a person is in `FUNME.md` and in each `SETUP.md`. Tick things off there.
+- **Compose Desktop** — Charlie picked it over JavaFX for Minecraft Studio's Layer 4 and everything after it.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).
 - **Tests live in `tests/`** — All test files are in the top-level `tests/` directory, organized by project. AutoMuse and Minecraft Studio tests must run from their package directory (see Makefile).
 
 ## CI & Deployment
 
-- **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, AutoMuse, Minecraft Studio.
+- **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, Modular, AutoMuse, Minecraft Studio.
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
-- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen, OvertaleRPG) are accessible via Pages.
+- **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
+- **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe.
+- **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Mathematics, Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
 
 ## Checking Things for Real
 
@@ -64,7 +73,10 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
-- **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. A push starts Codex over, so save small extras for the next PR while it's reading.
+- **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
+- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
+  - **With findings:** put the fixes and all the waiting work on the current PR, update its title and description, and send it to Codex again.
+  - **Clean:** merge the current PR (when Charlie said to), then open a new PR with the waiting work.
 - **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
 
 ## Commit & Push Strategy

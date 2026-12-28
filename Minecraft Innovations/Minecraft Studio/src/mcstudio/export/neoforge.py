@@ -31,6 +31,11 @@ class NeoForgeExporter(DeferredExporter):
 
     def _build_gradle(self) -> str:
         mod_id = self.project.mod_id
+        data = "" if not self._generates_data else f"""        data {{
+            {'serverData' if self.mc.at_least('1.21.4') else 'data'}()
+            programArguments.addAll '--mod', '{mod_id}', '--server', '--output', file('build/datagen').absolutePath, '--existing', file('src/main/resources').absolutePath
+        }}
+"""
         return f"""plugins {{
     id 'java-library'
     id 'net.neoforged.moddev' version '{MOD_DEV_GRADLE}'
@@ -53,7 +58,7 @@ neoForge {{
             server()
             programArgument '--nogui'
         }}
-    }}
+{data}    }}
     mods {{
         {mod_id} {{
             sourceSet sourceSets.main
@@ -65,7 +70,7 @@ tasks.withType(JavaCompile).configureEach {{
     options.encoding = 'UTF-8'
     options.release = {self.mc.java}
 }}
-"""
+{self._data_task('runData')}"""
 
     def _settings_gradle(self) -> str:
         return f"""pluginManagement {{

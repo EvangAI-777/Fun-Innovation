@@ -41,6 +41,7 @@ from mcstudio.model.recipe import (
 )
 from mcstudio.model.packet import PacketDirection
 from mcstudio.model.screen import Screen, Widget, WidgetType
+from mcstudio.texgen import placeholders as used_textures
 
 ERROR, WARNING = "error", "warning"
 
@@ -306,7 +307,7 @@ class _Validator:
         for check in (
             self._blocks, self._items, self._entities, self._biomes, self._terrain, self._structures, self._recipes, self._recipe_types, self._loot_tables,
             self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
-            self._config,
+            self._textures, self._config,
         ):
             check()
         return self.problems
@@ -1343,6 +1344,20 @@ class _Validator:
             self.error(where, f"{name} needs a field_name of its block that holds text, got {widget.field_name!r}")
         if kind == WidgetType.IMAGE and not _FILE_NAME.fullmatch(widget.texture):
             self.error(where, f"{name} needs a texture, the name of a file in textures/gui without .png, got {widget.texture!r}")
+
+    def _textures(self) -> None:
+        used = used_textures(self.project)
+        for texture in self.project.textures:
+            where = f"texture {texture.texture_id!r}"
+            if texture.texture_id not in used:
+                self.warn(where, "nothing in the mod uses it")
+                continue
+            kind = texture.texture_id.partition("/")[0]
+            wide, high, _ = used[texture.texture_id]
+            if kind in ("block", "item", "particle") and texture.width != texture.height:
+                self.warn(where, f"is {texture.width}x{texture.height}. The game squeezes it into a square")
+            elif kind in ("entity", "gui") and texture.width * high != texture.height * wide:
+                self.warn(where, f"is {texture.width}x{texture.height}, but it covers {wide}x{high}, so it will look stretched")
 
     def _config(self) -> None:
         if not self.project.config:

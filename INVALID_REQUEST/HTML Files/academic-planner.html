@@ -449,7 +449,7 @@
 </head>
 <body>
     <a class="skip-link" href="#schedule-table">Skip to schedule</a>
-    <a class="home-btn" href="../../index.html">&larr; Home</a>
+    <a class="home-btn" href="https://evangai-777.github.io/Fun-Innovation/">&larr; Home</a>
     <main class="container">
         <h1>Academic Schedule Planner</h1>
 
@@ -485,7 +485,7 @@
         <p class="credit">
             Template created by Taylor University student Charles Harrell Johnson III
         </p>
-    </div>
+    </main>
 
     <!-- Import Modal -->
     <div class="modal" id="import-modal">
@@ -540,7 +540,9 @@
 
     <script>
         // Set PDF.js worker
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        // Without internet the scanning libraries are missing, and the rest of the planner still has to work
+        const canScan = typeof pdfjsLib !== 'undefined' && typeof Tesseract !== 'undefined';
+        if (canScan) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
         // Data storage
         let assignments = [];
@@ -627,7 +629,7 @@
         function escapeHtml(text) {
             const div = document.createElement('div');
             div.textContent = text || '';
-            return div.innerHTML;
+            return div.innerHTML.replace(/"/g, '&quot;');
         }
 
         // Add single row
@@ -708,14 +710,28 @@
             }
         }
 
-        // Save to localStorage
+        // Save to localStorage. Tells if it worked, so a message like "Imported!" never hides a failure
         function saveData() {
-            localStorage.setItem('academicSchedule', JSON.stringify(assignments));
+            clearTimeout(saveTimeout);
+            saveTimeout = null;
+            try {
+                localStorage.setItem('academicSchedule', JSON.stringify(assignments));
+            } catch (e) {
+                showSaveStatus("Couldn't save! Export your schedule to keep it.");
+                return false;
+            }
             showSaveStatus('Saved!');
+            return true;
         }
 
+        // Closing the page right after typing must not lose the last words
+        window.addEventListener('pagehide', () => {
+            if (document.activeElement) document.activeElement.blur();
+            if (saveTimeout) saveData();
+        });
+
         // Auto-save with debounce
-        let saveTimeout;
+        let saveTimeout = null;
         function autoSave() {
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
@@ -724,11 +740,13 @@
         }
 
         // Show save status
+        let statusTimeout = null;
         function showSaveStatus(message) {
+            clearTimeout(statusTimeout); // Or the message before would take this one away early
             const status = document.getElementById('save-status');
             status.textContent = message;
             status.classList.add('saved');
-            setTimeout(() => {
+            statusTimeout = setTimeout(() => {
                 status.textContent = '';
                 status.classList.remove('saved');
             }, 2000);
@@ -740,13 +758,16 @@
             if (saved) {
                 try {
                     assignments = JSON.parse(saved);
+                    if (!Array.isArray(assignments)) throw new Error('Not a list');
                 } catch (e) {
+                    // Unreadable, but not ours to throw away: set it aside before anything is saved over it
                     assignments = [];
+                    try { localStorage.setItem('academicSchedule-unreadable', saved); } catch (full) { /* No room for a copy */ }
                 }
             }
 
-            // Add example rows if empty
-            if (assignments.length === 0) {
+            // Add example rows the first time. An empty schedule stays empty
+            if (saved === null) {
                 assignments = [
                     {
                         id: generateId(),
@@ -816,11 +837,17 @@
             try {
                 const parsed = JSON.parse(data);
                 if (Array.isArray(parsed)) {
-                    assignments = parsed;
+                    // Every row gets all its fields and a new ID, also when the file has none
+                    const fields = ['abbreviation', 'className', 'assignment', 'dueDate', 'dueTime'];
+                    assignments = parsed.filter(row => row && typeof row === 'object').map(row => {
+                        const item = createAssignment();
+                        fields.forEach(field => { item[field] = String(row[field] ?? ''); });
+                        return item;
+                    });
                     renderTable();
-                    saveData();
+                    const saved = saveData();
                     closeImportModal();
-                    showSaveStatus('Imported!');
+                    if (saved) showSaveStatus('Imported!');
                 } else {
                     alert('Invalid data format. Expected an array.');
                 }
@@ -906,17 +933,21 @@
             progressFill.style.width = '0%';
             progressText.textContent = 'Loading file...';
 
+            let pdf = null;
             try {
-                let imageData;
+                if (!canScan) throw new Error('scanning needs the internet. Connect and reload the page. Your schedule is safe.');
+                let pages, pageCount = 1;
 
                 if (file.type === 'application/pdf') {
                     // Handle PDF
-                    progressText.textContent = 'Converting PDF to image...';
-                    imageData = await pdfToImage(file);
+                    progressText.textContent = 'Opening the PDF...';
+                    pdf = await pdfjsLib.getDocument(await file.arrayBuffer()).promise;
+                    pageCount = pdf.numPages;
+                    pages = pdfPages(pdf);
                     progressFill.style.width = '30%';
                 } else if (file.type.startsWith('image/')) {
                     // Handle image
-                    imageData = await fileToDataURL(file);
+                    pages = [await fileToDataURL(file)];
                     progressFill.style.width = '30%';
                 } else {
                     throw new Error('Unsupported file type');
@@ -925,49 +956,62 @@
                 // Run OCR
                 progressText.textContent = 'Running OCR (this may take a moment)...';
 
-                const result = await Tesseract.recognize(imageData, 'eng', {
+                let done = 0;
+                const texts = [];
+                const worker = await Tesseract.createWorker('eng', 1, {
                     logger: m => {
                         if (m.status === 'recognizing text') {
-                            const progress = 30 + (m.progress * 60);
-                            progressFill.style.width = progress + '%';
-                            progressText.textContent = `Recognizing text... ${Math.round(m.progress * 100)}%`;
+                            const progress = (done + m.progress) / pageCount;
+                            progressFill.style.width = 30 + progress * 60 + '%';
+                            progressText.textContent = `Recognizing text... ${Math.round(progress * 100)}%`;
                         }
                     }
                 });
+                try {
+                    for await (const image of pages) {
+                        texts.push((await worker.recognize(image)).data.text);
+                        done += 1;
+                    }
+                } finally {
+                    await worker.terminate();
+                }
 
                 progressFill.style.width = '100%';
                 progressText.textContent = 'Processing complete!';
 
                 // Display results
-                displayOCRResults(result.data.text);
+                displayOCRResults(texts.join('\n'));
 
             } catch (error) {
                 console.error('OCR Error:', error);
                 progressText.textContent = 'Error: ' + error.message;
                 progressFill.style.width = '0%';
+            } finally {
+                if (pdf) await pdf.destroy();
             }
         }
 
-        // Convert PDF to image
-        async function pdfToImage(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-            const page = await pdf.getPage(1); // Get first page
-
-            const scale = 2; // Higher scale = better OCR
-            const viewport = page.getViewport({ scale });
-
+        // Draw the pages of a PDF one by one, on the same canvas, so a long one doesn't fill up the memory
+        async function* pdfPages(pdf) {
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d');
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
+            for (let number = 1; number <= pdf.numPages; number++) {
+                const page = await pdf.getPage(number);
 
-            await page.render({
-                canvasContext: context,
-                viewport: viewport
-            }).promise;
+                const scale = 2; // Higher scale = better OCR
+                const viewport = page.getViewport({ scale });
 
-            return canvas.toDataURL('image/png');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                await page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                }).promise;
+
+                yield canvas;
+                page.cleanup();
+            }
         }
 
         // Convert file to data URL
@@ -1068,9 +1112,9 @@
 
             if (added.length > 0) {
                 renderTable();
-                autoSave();
+                const saved = saveData();
                 closeOCRModal();
-                showSaveStatus(`Added ${added.length} item(s)!`);
+                if (saved) showSaveStatus(`Added ${added.length} item(s)!`);
             }
         }
 

@@ -1,10 +1,10 @@
 # Notes Organizer Bulletin Board -- Studio Setup
 
-**Version 1.0.3** -- Multi-player room overlap fix, pending folder ID resolution, position input validation, DataStore error logging
+**Version 1.1.0** -- Notes show Markdown: headings, bold, italic, lists, check boxes, quotes and code
 
 ## Overview
 
-A shared creative space where notes are physical objects. Write a note, click a wall or surface to place it, and it becomes a framed sign anyone can read. Folders become rooms -- separate 3D spaces with themed accent colors and door signs. Notes persist across sessions via DataStore. Other players can read your public notes; private notes appear faded to others.
+A shared creative space where notes are physical objects. Write a note, click a wall or surface to place it, and it becomes a framed sign anyone can read. Folders become rooms -- separate 3D spaces with themed accent colors and door signs. Notes persist across sessions via DataStore. Other players can read your public notes; private notes are faded signs that only their writer can read.
 
 ## Scripts
 
@@ -52,9 +52,10 @@ A shared creative space where notes are physical objects. Write a note, click a 
 | Feature | How It Works |
 |---------|-------------|
 | Note creation | Title + body text, assign to a folder/room |
+| Markdown | `# Heading`, `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `- list`, `- [ ] to do`, `> quote`, `---` and ``` blocks, on the sign and in the reading view. A link shows its text only, because Roblox games can't link to other places |
 | Surface placement | Raycast-based; notes snap to walls, floors, any Part surface |
 | Folder rooms | Each folder is a physical room with walls, door, themed accents |
-| Public/private | Toggle visibility; private notes appear faded to non-owners |
+| Public/private | Open your own note and press "Make private". Others then see a faded sign without your text; only you can read it |
 | Persistence | DataStore saves all notes and folders per player |
 | Read overlay | ProximityPrompt opens a clean reading view of any note |
 | Activity feed | Real-time notifications when anyone pins, edits, or removes notes |
@@ -78,6 +79,7 @@ Shared (BulletinConfig)
   |-- Note sizes, colors, materials, placement range
   |-- Room dimensions, themes, max counts
   |-- DataStore key, interaction settings
+  |-- Markdown: turns a note into Roblox's rich text, for signs and the reading view
 ```
 
 ## Tuning
@@ -87,11 +89,33 @@ Key values in `BulletinConfig.luau`:
 - `NotePartSize` -- Physical size of each note frame
 - `RoomSize` -- Interior dimensions of folder rooms
 - `MaxNotesPerPlayer` -- Cap on notes per player (default 50)
+- `FilterBurst`, `FiltersPerSecond` -- Texts one player can have filtered at once, and how fast that fills up again (default 30, and 1 per second)
 - `MaxRooms` -- Cap on rooms/folders per player (default 12)
 - `InteractionRange` -- How close you need to be to read a note
 - `PlacementRange` -- How far you can place a note from your character
 - `PublicByDefault` -- Whether new notes start as public or private
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Hang a note on a wall, on the floor and on a table. Does it sit right, and can you read it?
+- [ ] With two players: make a note private. Does the other one see only "Private Note", while you still read your own?
+- [ ] Write a note with a heading, **bold** and a list. Does it look right on the sign, and up close?
+- [ ] Does the text filter let normal notes through? Try this one in a published game.
+- [ ] Leave, come back, and see whether all notes and rooms are where you left them.
+- [ ] Do the rooms of two players stay apart?
+
 ## No Dependencies
 
 Everything is self-contained. DataStore is the only Roblox service that requires API Services enabled. `HttpService` is used solely for `JSONEncode`/`JSONDecode` (DataStore serialization) -- no network requests are made. No plugins, no external assets.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

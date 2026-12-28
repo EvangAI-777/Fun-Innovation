@@ -173,7 +173,7 @@ Each module below is developed and tested in the Python CLI, then compiled direc
 |--------|-------------|
 | `automuse.muse.engine` | The Muse -- conversational interface with 27 commands (scale, chord, key, progression, tempo, time, voicing, analyze, modulate, transpose, suggest, melody, motif, arrange, drums, bass, counter, score build/export/exportxml, save, load, export, exportxml, play, help, quit), mood-responsive chat, session state with save/load, full workflow from key selection through multi-track MIDI and MusicXML export |
 
-426 passing tests across 17 test files covering every module.
+427 passing tests across 17 test files covering every module.
 
 The audio engine (Layer 3) is a solved engineering problem (JUCE, PortAudio, RtMidi). The visual canvas (Layer 2) is an IDE problem. Layer 1 is the hard kernel -- the music knowledge, composition, and generation engine that everything else builds on. That kernel is now real.
 
@@ -193,8 +193,14 @@ The desktop application ships with full dependencies: audio engine (PortAudio/JU
 
 The Python CLI remains available as the modular development/testing harness for contributors and CI.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs. Its tests are in the big repo, in [`tests/automuse`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/automuse). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Conceived by Claude (Opus 4.5), February 2026. Layer 1 built by Claude (Opus 4.6), February 2026.*
 
 *Every musician has a song they can hear but can't build. This is the tool that listens.*
+
+*FL Studio, Ableton and Audacity are the inspiration, and belong to their makers. The instruments and drums are numbered the way the General MIDI standard does it.*

@@ -8,9 +8,12 @@ Two categories:
      (word count, reading time, HTML-to-markdown conversion).
 """
 
+import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import pytest
 
 # ════════════════════════════════════════════════════
@@ -185,7 +188,7 @@ class TestStructure:
         assert "omni-writer-stories" in html, "must use the correct storage key"
 
     def test_has_home_link(self, html):
-        assert "index.html" in html, "must have a home link back to landing page"
+        assert 'href="https://evangai-777.github.io/Fun-Innovation/"' in html, "must have a home link back to landing page"
 
     def test_has_aria_labels(self, html):
         assert "aria-label" in html, "must have ARIA labels for accessibility"
@@ -575,3 +578,91 @@ class TestParagraphRatings:
 
     def test_has_para_wrapper(self, html):
         assert "ai-para-wrapper" in html, "must have paragraph wrapper class"
+
+
+# ════════════════════════════════════════════════════
+#  LAYERED SUMMARIES AND TOKEN COUNTING (v2.2)
+#  The page's own memory block runs in Node
+# ════════════════════════════════════════════════════
+
+
+def run_memory(html, expression):
+    if not shutil.which("node"):
+        pytest.skip("needs Node")
+    block = re.search(r'<script id="memory">(.*?)</script>', html, re.S)[1]
+    setup = """
+        const M = StoryMemory, count = t => Math.ceil(t.length / 4);
+        const tale = (n, tag = 'Scene') => [...Array(n).keys()].map(i => `${tag} ${i}: ` + 'the river spoke and Mara listened. '.repeat(8).trim()).join('\\n\\n');
+        // Says yes to every summary until nothing is wanted any more, like a patient writer
+        function finish(text, parts, budget, size) {
+            for (let turn = 0; turn < 500; turn++) {
+                const plan = M.plan(text, parts, budget, count, size);
+                if (!plan.wanted.length) return { ...plan, turns: turn };
+                for (const w of plan.wanted) parts[w.key] = { text: `[L${w.layer} ${w.key}] ` + 'dense words here. '.repeat(12), ok: true, layer: w.layer, of: w.of };
+            }
+        }
+    """
+    done = subprocess.run(["node", "-"], input=f"{block}\n{setup}\nconsole.log(JSON.stringify((() => {{ {expression} }})()));",
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+class TestLayeredSummaries:
+    def test_a_short_story_goes_whole(self, html):
+        assert run_memory(html, "const t = tale(5), p = M.plan(t, {}, 10000, count); return [p.text === t, p.wanted.length, p.layers];") == [True, 0, 0]
+
+    def test_stretches_lose_nothing(self, html):
+        assert run_memory(html, "const t = tale(400); return [M.stretches(t).join('\\n\\n') === t, M.stretches(t).length > 5, M.stretches('x'.repeat(50000)).join('').length];") == [True, True, 50000]
+
+    def test_an_edit_only_touches_its_own_stretch(self, html):
+        new = run_memory(html, """const t = tale(600), old = new Set(M.stretches(t)), edited = t.replace('Scene 40:', 'Scene 40, in the rain, with a completely new beginning:');
+            return M.stretches(edited).filter(s => !old.has(s)).length;""")
+        assert 1 <= new <= 2
+
+    @pytest.mark.parametrize("scenes,layers", [(300, 1), (1200, 2), (8000, 3)])
+    def test_longer_stories_get_more_layers(self, html, scenes, layers):
+        got = run_memory(html, f"""const parts = {{}}, t = tale({scenes}), p = finish(t, parts, 2000, 1200);
+            return {{ layers: p.layers, tokens: count(p.text), gaps: p.gaps, end: p.text.endsWith(t.slice(-500)), told: (p.text.match(/\\[L\\d/g) || []) }};""")
+        assert got["layers"] >= layers and got["gaps"] == 0 and got["end"]
+        assert got["tokens"] <= 2050
+        assert got["told"] == sorted(got["told"], reverse=True), "the oldest part is in the highest layer"
+
+    def test_only_checked_summaries_are_used(self, html):
+        assert run_memory(html, """const parts = {}, t = tale(200); finish(t, parts, 2000, 1200); for (const p of Object.values(parts)) p.ok = false;
+            const p = M.plan(t, parts, 2000, count, 1200); return [p.text.includes('[L'), p.gaps > 0, count(p.text) <= 2000];""") == [False, True, True]
+
+    def test_a_correction_goes_all_the_way_up(self, html):
+        """The summary of summaries was made from the wrong one, so it has to go. Its neighbors stay."""
+        assert run_memory(html, """const parts = {}, t = tale(1200); finish(t, parts, 2000, 1200);
+            const up = Object.entries(parts).find(([, p]) => p.layer === 2), before = Object.keys(parts).length; parts[up[1].of[0]].text = 'Mara is a doctor.';
+            const kept = M.prune(t, parts, 1200); return [up[0] in kept, up[1].of.every(k => k in kept), Object.keys(kept).length >= before - 3];""") == [False, True, True]
+
+    def test_forgets_what_was_cut_from_the_story(self, html):
+        assert run_memory(html, "const parts = {}; finish(tale(200), parts, 2000, 1200); return Object.keys(M.prune(tale(200, 'Other'), parts, 1200)).length;") == 0
+
+    def test_paragraphs_stay_apart(self, html):
+        assert run_memory(html, "return M.spaced('<p>One.</p><div>Two.<br>Three.</div>');") == "<p>One.</p>\n\n<div>Two.\nThree.</div>\n\n"
+
+    def test_the_panel_goes_through_them(self, html):
+        for element in ("contextPart", "contextPrevBtn", "contextNextBtn", "contextAllBtn"):
+            assert f'id="{element}"' in html and f"$('{element}')" in html
+
+    def test_nothing_covers_the_bell(self, html):
+        """The Home button sat on top of it, so nobody could ever click it."""
+        bottom = lambda name: int(re.search(r"\." + name + r" \{\s*position: fixed;\s*bottom: (\d+)px", html)[1])
+        assert bottom("context-bell") >= bottom("home-btn") + 40
+
+
+class TestTokenCounting:
+    def test_every_provider_counts_for_real(self, html):
+        for counter in ("https://api.openai.com/v1/responses/input_tokens", ":countTokens?key=", "/count_tokens", "getMetaObject"):
+            assert counter in html
+        assert html.count("extractUsage(parsed) {") == 3
+
+    def test_the_bar_shows_it(self, html):
+        assert 'id="aiTokens"' in html
+
+    def test_anthropic_gets_no_half_answer(self, html):
+        """Its API refuses a question that ends with the assistant's own words."""
+        assert "if (rest[rest.length - 1].role === 'assistant') rest.pop();" in html

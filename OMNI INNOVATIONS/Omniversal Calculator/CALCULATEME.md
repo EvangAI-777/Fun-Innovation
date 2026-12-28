@@ -46,7 +46,7 @@ In **Build** mode, construct transformation sequences step by step. Name an orig
 
 In **Receive & Graph** mode, type or paste an omnidirectional expression and the calculator parses it and graphs the transformation path. Accepts both the formal Unicode notation (`Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm`) and ASCII shorthand (`Earth -> ascend[3] cw[90] boundary intersect wave -> Celestial_Realm`). Mixed Unicode and ASCII in the same expression is supported. Contextual autocomplete suggests operations as you type -- arrow keys to navigate, Enter/Tab to insert. Ctrl+Enter parses the expression.
 
-Both modes share the state grid (dimension level, angle, polarity, wave state, boundary count) and the visualization canvas that plots the transformation path through dimensional space. See [MATHME.md](../Omniversal%20Mathematics/MATHME.md) for the formal specification.
+Both modes share the state grid (dimension level, angle, polarity, wave state, boundary count) and the visualization canvas that plots the transformation path through dimensional space. See [MATHME.md](https://github.com/EvangAI-777/Fun-Innovation/blob/main/OMNI%20INNOVATIONS/Omniversal%20Mathematics/MATHME.md) for the formal specification.
 
 ## Design
 
@@ -159,3 +159,11 @@ All notable changes to the Omniversal Calculator are documented here.
 - **History panel** -- Tracks up to 50 recent calculations across all universes.
 - **Zero dependencies** -- Single HTML file, no build tools, no frameworks, no CDN imports.
 - **112 tests** -- Structural validation + math engine reference tests for all 8 universes.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*First built with Claude, February 2026. Extended by Claude (Opus 4.6) and Charlie, March 2026, and by Claude (Opus 5.6) and Charlie, December 2026.*

@@ -83,7 +83,33 @@ local playerState: { [number]: {
     sprinting: boolean,
     huntCooldown: number,
     alive: boolean,
+    biteRest: number,       -- seconds until somebody can bite them again
+    eatenBy: string?,       -- who took the last bite
+    root: Vector3?,         -- plants only: where they stand,
+    height: number,         -- how tall they are,
+    light: number,          -- how much light they get,
+    seedlings: { string },  -- and the plants that grew from their seeds
+    model: Model?,
 } } = {}
+
+local function newState(species: string?): any
+    local specData = species and Config.Species[species]
+    return {
+        species = species,
+        energy = if specData then specData.startEnergy else 0,
+        maxEnergy = if specData then specData.maxEnergy else 100,
+        sprinting = false,
+        huntCooldown = 0,
+        alive = specData ~= nil,
+        biteRest = 0,
+        eatenBy = nil,
+        root = nil,
+        height = 1,
+        light = 1,
+        seedlings = {},
+        model = nil,
+    }
+end
 
 ------------------------------------------------------------------------
 -- Build terrain
@@ -216,6 +242,132 @@ local function removeEntity(data: any)
 end
 
 ------------------------------------------------------------------------
+-- Player plants
+------------------------------------------------------------------------
+
+-- The players who are plants, in the same shape as the NPC plants
+local function getPlayerPlants(onlyBiteable: boolean?): { any }
+    local all = {}
+    for userId, state in playerState do
+        if state.species == "plant" and state.alive and state.root and not (onlyBiteable and state.biteRest > 0) then
+            table.insert(all, {
+                id = "player_" .. userId,
+                type = "plant",
+                position = state.root,
+                height = state.height,
+                isPlayer = true,
+                userId = userId,
+            })
+        end
+    end
+    return all
+end
+
+-- What a player looks like: a plant instead of a person, or a person in the color of their species
+local function dressCharacter(player: Player, state: any)
+    if state.model then
+        state.model:Destroy()
+        state.model = nil
+    end
+
+    local isPlant = state.species == "plant"
+    local top
+    if isPlant and state.alive and state.root then
+        state.model, top = Manager.buildPlayerPlant(state.root, state.height, npcFolder)
+    end
+
+    local character = player.Character
+    if not character then return end
+    local specData = Config.Species[state.species]
+
+    for _, part in character:GetDescendants() do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            part.Color = specData.color
+        end
+        -- A plant's person is invisible. Remember how see-through each part was, to put it back
+        if (part:IsA("BasePart") and part.Name ~= "HumanoidRootPart") or part:IsA("Decal") then
+            if isPlant then
+                if not part:GetAttribute("OldTransparency") then
+                    part:SetAttribute("OldTransparency", part.Transparency)
+                end
+                part.Transparency = 1
+            elseif part:GetAttribute("OldTransparency") then
+                part.Transparency = part:GetAttribute("OldTransparency")
+                part:SetAttribute("OldTransparency", nil)
+            end
+        end
+    end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.WalkSpeed = specData.baseSpeed
+    end
+
+    -- A plant looks out from its top, so whoever grows sees further
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        hrp.Anchored = isPlant
+        if top then
+            hrp.CFrame = CFrame.new(top + Vector3.new(0, 2, 0))
+        end
+    end
+end
+
+-- A plant that died comes back as one of its own seedlings, if one is still standing
+local function rootPlant(state: any)
+    state.height = 1
+    for i = #state.seedlings, 1, -1 do
+        local seedling = plantData[table.remove(state.seedlings, i)]
+        if seedling then
+            state.root = seedling.position
+            state.height = if seedling.mature then 2 else 1
+            removeEntity(seedling)
+            return true
+        end
+    end
+    state.root = Manager.randomWorldPosition()
+    return false
+end
+
+-- Somebody bit a player. A weak plant loses a height too
+local function bite(userId: number, by: string): boolean
+    local state = playerState[userId]
+    if not state or not state.alive or state.biteRest > 0 then return false end
+    local player = Players:GetPlayerByUserId(userId)
+
+    state.eatenBy = by
+    if state.species == "plant" then
+        state.energy -= Config.PlayerPlant.biteDamage
+        state.biteRest = Config.PlayerPlant.biteRest
+        if state.height > 1 and state.energy < Config.PlayerPlant.stumpEnergy then
+            state.height -= 1
+            if player and state.energy > 0 then dressCharacter(player, state) end
+        end
+    else
+        state.energy -= Config.CaughtDamage
+        state.biteRest = Config.CaughtRest
+    end
+    if player then
+        eventLogEvent:FireClient(player, by .. " bit you!")
+    end
+    return true
+end
+
+-- The closest one within range, among NPCs and players
+local function nearestOf(npcs: { [string]: any }, players: { any }, position: Vector3, range: number): any
+    local nearest, nearestDist = nil, range
+    for _, list in { npcs, players } do
+        for _, data in list do
+            local dist = (data.position - position).Magnitude
+            if dist < nearestDist then
+                nearest, nearestDist = data, dist
+            end
+        end
+    end
+    return nearest
+end
+
+------------------------------------------------------------------------
 -- Simulation: NPC AI tick
 ------------------------------------------------------------------------
 
@@ -233,7 +385,21 @@ RunService.Heartbeat:Connect(function(dt)
         simAccum = 0
         local tickDt = Config.SimTickRate
 
+        -- Light for the player plants: everything taller around them shades them
+        local everyPlant = getPlayerPlants()
+        for _, data in plantData do
+            table.insert(everyPlant, data)
+        end
+        for _, state in playerState do
+            if state.species == "plant" and state.alive and state.root then
+                state.light = Manager.lightAt(state.root, state.height, (Manager.groundAt(state.root)), everyPlant)
+            end
+        end
+
         local allPlants = tableValues(plantData)
+        for _, plant in getPlayerPlants(true) do
+            table.insert(allPlants, plant)
+        end
         local allPredators = getAllPredatorPositions()
         local allHerbivores = getAllHerbivorePositions()
 
@@ -245,6 +411,8 @@ RunService.Heartbeat:Connect(function(dt)
             local eatenPlant = Manager.updateNPCHerbivore(data, allPlants, allPredators, tickDt)
             if eatenPlant and not eatenPlant.isPlayer then
                 deadPlants[eatenPlant.id] = true
+            elseif eatenPlant then
+                bite(eatenPlant.userId, "A herbivore")
             end
             if data.energy <= 0 then
                 table.insert(herbsToRemove, id)
@@ -259,6 +427,8 @@ RunService.Heartbeat:Connect(function(dt)
             local eatenHerb = Manager.updateNPCPredator(data, allHerbivores, tickDt)
             if eatenHerb and not eatenHerb.isPlayer then
                 deadHerbs[eatenHerb.id] = true
+            elseif eatenHerb then
+                bite(eatenHerb.userId, "A predator")
             end
             if data.energy <= 0 then
                 table.insert(predsToRemove, id)
@@ -319,14 +489,16 @@ RunService.Heartbeat:Connect(function(dt)
     if plantAccum >= Config.PlantTickRate then
         plantAccum = 0
 
-        -- Age plants
+        -- Age plants. The ones in the shade of a player's plant grow up slower
+        local playerPlants = getPlayerPlants()
         for _, data in plantData do
-            data.age += 1
+            data.age += math.min(Manager.lightAt(data.position, data.height, 1, playerPlants), 1)
             data.energy += 0.1
 
             -- Grow visually
             if data.age > Config.NPC.plantMaturityAge and not data.mature then
                 data.mature = true
+                data.height = Config.PlayerPlant.matureNPCHeight
                 if data.part then
                     data.part.Size = Config.MaturePlantSize
                 end
@@ -368,6 +540,24 @@ RunService.Heartbeat:Connect(function(dt)
             end
             eventLogEvent:FireAllClients("Emergency plant seeding triggered!")
         end
+
+        -- Animals wander in when their kind is about to die out
+        local rules = Config.Wanderers
+        local herbCount = countTable(herbivoreData)
+        if herbCount < rules.herbivoreThreshold and countTable(plantData) >= rules.minPlants then
+            for _ = 1, rules.herbivoreArrivals do
+                local _, newData = Manager.buildNPCCreature("herbivore", Manager.edgePosition(), npcFolder)
+                herbivoreData[newData.id] = newData
+            end
+            eventLogEvent:FireAllClients("Herbivores wander in from far away!")
+        end
+        if countTable(predatorData) < rules.predatorThreshold and herbCount >= rules.herbivoresPredatorsNeed then
+            for _ = 1, rules.predatorArrivals do
+                local _, newData = Manager.buildNPCCreature("predator", Manager.edgePosition(), npcFolder)
+                predatorData[newData.id] = newData
+            end
+            eventLogEvent:FireAllClients("Predators smell the herbivores, and come closer...")
+        end
     end
 
     -- Player energy decay
@@ -379,7 +569,12 @@ RunService.Heartbeat:Connect(function(dt)
                 if state.sprinting then
                     decay += specData.sprintEnergyDrain * dt
                 end
-                state.energy -= decay
+                if state.species == "plant" then
+                    decay += (state.height - 1) * Config.PlayerPlant.heightUpkeep * dt
+                    decay -= state.light * Config.PlayerPlant.lightGain * dt
+                end
+                state.energy = math.min(state.energy - decay, state.maxEnergy)
+                state.biteRest = math.max(state.biteRest - dt, 0)
                 if state.huntCooldown > 0 then
                     state.huntCooldown -= dt
                 end
@@ -390,17 +585,28 @@ RunService.Heartbeat:Connect(function(dt)
                     state.alive = false
                     local player = Players:GetPlayerByUserId(userId)
                     if player then
-                        playerDiedEvent:FireClient(player)
-                        eventLogEvent:FireAllClients(player.Name .. " (" .. state.species .. ") ran out of energy!")
+                        -- Whoever bit them just now gets the blame
+                        local eatenBy = if state.biteRest > 0 then state.eatenBy else nil
+                        local how = if eatenBy then "got eaten!" else "ran out of energy!"
+                        playerDiedEvent:FireClient(player, "You " .. how)
+                        eventLogEvent:FireAllClients(player.Name .. " (" .. state.species .. ") " .. how)
+                        if state.species == "plant" then dressCharacter(player, state) end
 
                         -- Respawn after delay
                         task.delay(Config.RespawnDelay, function()
-                            if playerState[userId] then
-                                playerState[userId].energy = specData.startEnergy
-                                playerState[userId].alive = true
-                                playerState[userId].huntCooldown = 0
-                                -- Teleport to random position
-                                if player.Character then
+                            -- Not if they left, or picked another species in the meantime
+                            if playerState[userId] == state then
+                                state.energy = specData.startEnergy
+                                state.alive = true
+                                state.huntCooldown = 0
+                                state.biteRest = 0
+                                if state.species == "plant" then
+                                    if rootPlant(state) then
+                                        eventLogEvent:FireClient(player, "You grew back from one of your own seeds!")
+                                    end
+                                    dressCharacter(player, state)
+                                elseif player.Character then
+                                    -- Teleport to random position
                                     local hrp = player.Character:FindFirstChild("HumanoidRootPart")
                                     if hrp then
                                         local pos = Manager.randomWorldPosition()
@@ -415,7 +621,7 @@ RunService.Heartbeat:Connect(function(dt)
                 -- Send stats to player
                 local player = Players:GetPlayerByUserId(userId)
                 if player then
-                    playerStatsEvent:FireClient(player, state.energy, state.maxEnergy, state.huntCooldown, state.alive)
+                    playerStatsEvent:FireClient(player, state.energy, state.maxEnergy, state.huntCooldown, state.alive, state.light, state.height)
                 end
             end
         end
@@ -430,6 +636,7 @@ RunService.Heartbeat:Connect(function(dt)
         local prCount = countTable(predatorData)
 
         -- Count players by species
+        pCount += #getPlayerPlants()
         local playerHerbs = 0
         local playerPreds = 0
         for _, state in playerState do
@@ -457,34 +664,18 @@ end)
 
 chooseSpeciesEvent.OnServerEvent:Connect(function(player, species)
     if type(species) ~= "string" then return end
-    if species ~= "herbivore" and species ~= "predator" then return end
-
     local specData = Config.Species[species]
     if not specData then return end
 
-    playerState[player.UserId] = {
-        species = species,
-        energy = specData.startEnergy,
-        maxEnergy = specData.maxEnergy,
-        sprinting = false,
-        huntCooldown = 0,
-        alive = true,
-    }
+    local before = playerState[player.UserId]
+    if before and before.model then before.model:Destroy() end
 
-    -- Set player character color to match species
-    if player.Character then
-        for _, part in player.Character:GetDescendants() do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                part.Color = specData.color
-            end
-        end
-
-        -- Set walk speed
-        local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            humanoid.WalkSpeed = specData.baseSpeed
-        end
+    local state = newState(species)
+    playerState[player.UserId] = state
+    if species == "plant" then
+        rootPlant(state)
     end
+    dressCharacter(player, state)
 
     eventLogEvent:FireAllClients(player.Name .. " joined as " .. specData.name)
 end)
@@ -496,6 +687,7 @@ end)
 sprintEvent.OnServerEvent:Connect(function(player, isSprinting)
     local state = playerState[player.UserId]
     if not state or not state.species or not state.alive then return end
+    if state.species == "plant" then return end
 
     state.sprinting = (isSprinting == true)
 
@@ -520,6 +712,17 @@ eatActionEvent.OnServerEvent:Connect(function(player)
     local state = playerState[player.UserId]
     if not state or not state.species or not state.alive then return end
 
+    -- A plant eats light all by itself. What it does with the energy is grow
+    if state.species == "plant" then
+        local rules = Config.PlayerPlant
+        if state.height < rules.maxHeight and state.energy > rules.growCost then
+            state.energy -= rules.growCost
+            state.height += 1
+            dressCharacter(player, state)
+        end
+        return
+    end
+
     local character = player.Character
     if not character then return end
     local hrp = character:FindFirstChild("HumanoidRootPart")
@@ -529,41 +732,40 @@ eatActionEvent.OnServerEvent:Connect(function(player)
     local specData = Config.Species[state.species]
 
     if state.species == "herbivore" then
-        -- Find nearest plant within eat range
-        local nearestId = nil
-        local nearestDist = math.huge
-        for id, data in plantData do
-            local dist = (data.position - playerPos).Magnitude
-            if dist < nearestDist then
-                nearestDist = dist
-                nearestId = id
+        -- The nearest plant within eat range, players included
+        local plant = nearestOf(plantData, getPlayerPlants(true), playerPos, specData.eatRange)
+        if plant then
+            if plant.isPlayer then
+                if not bite(plant.userId, player.Name) then return end
+            else
+                removeEntity(plant)
             end
-        end
-
-        if nearestId and nearestDist < specData.eatRange then
             state.energy = math.min(state.energy + specData.eatGain, state.maxEnergy)
-            removeEntity(plantData[nearestId])
         end
 
     elseif state.species == "predator" then
         if state.huntCooldown > 0 then return end
 
-        -- Find nearest NPC herbivore within eat range
-        local nearestId = nil
-        local nearestDist = math.huge
-        for id, data in herbivoreData do
-            local dist = (data.position - playerPos).Magnitude
-            if dist < nearestDist then
-                nearestDist = dist
-                nearestId = id
+        -- The nearest herbivore within eat range, players included
+        local playerHerbivores = {}
+        for _, herbivore in getAllHerbivorePositions() do
+            if herbivore.isPlayer and playerState[herbivore.userId].biteRest <= 0 then
+                table.insert(playerHerbivores, herbivore)
             end
         end
-
-        if nearestId and nearestDist < specData.eatRange then
+        local prey = nearestOf(herbivoreData, playerHerbivores, playerPos, specData.eatRange)
+        if prey then
+            local caught = "a herbivore"
+            if prey.isPlayer then
+                if not bite(prey.userId, player.Name) then return end
+                local other = Players:GetPlayerByUserId(prey.userId)
+                caught = if other then other.Name else caught
+            else
+                removeEntity(prey)
+            end
             state.energy = math.min(state.energy + specData.eatGain, state.maxEnergy)
             state.huntCooldown = specData.huntCooldown
-            removeEntity(herbivoreData[nearestId])
-            eventLogEvent:FireAllClients(player.Name .. " caught a herbivore!")
+            eventLogEvent:FireAllClients(player.Name .. " caught " .. caught .. "!")
         end
     end
 end)
@@ -578,6 +780,20 @@ reproduceActionEvent.OnServerEvent:Connect(function(player)
 
     local specData = Config.Species[state.species]
     if state.energy < specData.reproductionThreshold then return end
+
+    if state.species == "plant" then
+        local free = Config.NPC.maxPlants - countTable(plantData)
+        local seeds = math.min(Config.PlayerPlant.seedsPerSpread, free)
+        if seeds <= 0 then return end
+        state.energy -= specData.reproductionCost
+        for _ = 1, seeds do
+            local _, newData = Manager.buildPlant(Manager.seedPosition(state.root), npcFolder)
+            plantData[newData.id] = newData
+            table.insert(state.seedlings, newData.id)
+        end
+        eventLogEvent:FireAllClients(player.Name .. " spread some seeds!")
+        return
+    end
 
     local character = player.Character
     if not character then return end
@@ -610,35 +826,21 @@ end)
 ------------------------------------------------------------------------
 
 local function onPlayerAdded(player: Player)
-    playerState[player.UserId] = {
-        species = nil,
-        energy = 0,
-        maxEnergy = 100,
-        sprinting = false,
-        huntCooldown = 0,
-        alive = false,
-    }
+    playerState[player.UserId] = newState(nil)
 
-    -- Re-color character when it loads
-    player.CharacterAdded:Connect(function(character)
+    -- Dress the character when it loads
+    player.CharacterAdded:Connect(function()
+        task.wait(0.5)
         local state = playerState[player.UserId]
         if state and state.species then
-            task.wait(0.5)
-            local specData = Config.Species[state.species]
-            for _, part in character:GetDescendants() do
-                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                    part.Color = specData.color
-                end
-            end
-            local humanoid = character:FindFirstChildOfClass("Humanoid")
-            if humanoid then
-                humanoid.WalkSpeed = specData.baseSpeed
-            end
+            dressCharacter(player, state)
         end
     end)
 end
 
 local function onPlayerRemoving(player: Player)
+    local state = playerState[player.UserId]
+    if state and state.model then state.model:Destroy() end
     playerState[player.UserId] = nil
 end
 

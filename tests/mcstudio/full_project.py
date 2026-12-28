@@ -1,5 +1,6 @@
 """One mod that uses every model type, enum value and option. The build check compiles it on every loader."""
 
+from mcstudio.codegen.compat import McVersion
 from mcstudio.model.advancement import (
     CONSUME_ITEM, INVENTORY_CHANGED, KILLED_ENTITY, TICK,
     Advancement, AdvancementCriterion, AdvancementDisplay, AdvancementFrame,
@@ -30,7 +31,7 @@ from mcstudio.model.sound import Sound, SoundVariant
 from mcstudio.model.structure import Processor, ProcessorKind
 from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
-from mcstudio.visual import EditSession, StructureEditor
+from mcstudio.visual import EditSession, StructureEditor, TextureEditor
 
 FEATURE_BLOCKS = {
     FeatureType.ORE: "fullmod:magic_ore",
@@ -97,7 +98,15 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
             ConfigEntry("_", "int", 1),
         ]),
     ])
+    _textures(p)
     return p
+
+
+def _textures(p: ModProject) -> None:
+    """Hand-drawn ones, from the texture editor. Everything else keeps its placeholder."""
+    session = EditSession(p)
+    for texture_id, template, color in (("block/magic_ore", "ore", "#b0204a"), ("item/magic_gem", "gem", "#b0204a")):
+        TextureEditor.open(session, texture_id).start(template, color, seed=3)
 
 
 def _blocks_and_items(p: ModProject) -> None:
@@ -336,7 +345,7 @@ def _structures(p: ModProject) -> None:
     hall = editor.piece("hall").blocks
     hall["1 1 3"] = "minecraft:rail[shape=south_east,waterlogged=false]"
     hall["1 1 5"] = "minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]"
-    if p.mc_version != "1.20.1":
+    if McVersion(p.mc_version).at_least("1.21"):  # an experiment on 1.20.4, where a normal world has air there
         hall["1 1 6"] = "minecraft:crafter[crafting=false,orientation=west_up,triggered=false]"
     editor.create_piece("roof", 5, 3, 5)
     editor.fill("roof", (0, 0, 0), (4, 0, 4), "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]")

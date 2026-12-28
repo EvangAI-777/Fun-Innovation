@@ -33,6 +33,7 @@ HALF_DIMINISHED_7 = ChordType("half-diminished 7th", "m7b5", (0, 3, 6, 10))
 MINOR_MAJOR_7 = ChordType("minor-major 7th", "mMaj7", (0, 3, 7, 11))
 AUGMENTED_7 = ChordType("augmented 7th", "aug7", (0, 4, 8, 10))
 AUGMENTED_MAJOR_7 = ChordType("augmented major 7th", "augMaj7", (0, 4, 8, 11))
+DOMINANT_7_SUS4 = ChordType("dominant 7th sus4", "7sus4", (0, 5, 7, 10))
 
 # --- Extended chords ---
 DOMINANT_9 = ChordType("dominant 9th", "9", (0, 4, 7, 10, 14))
@@ -55,7 +56,7 @@ CHORD_TYPES: dict[str, ChordType] = {}
 for _ct in [
     MAJOR_TRIAD, MINOR_TRIAD, DIMINISHED_TRIAD, AUGMENTED_TRIAD, SUS2, SUS4,
     MAJOR_7, MINOR_7, DOMINANT_7, DIMINISHED_7, HALF_DIMINISHED_7,
-    MINOR_MAJOR_7, AUGMENTED_7, AUGMENTED_MAJOR_7,
+    MINOR_MAJOR_7, AUGMENTED_7, AUGMENTED_MAJOR_7, DOMINANT_7_SUS4,
     DOMINANT_9, MAJOR_9, MINOR_9, DOMINANT_11, DOMINANT_13,
     ADD9, MINOR_ADD9, SIX, MINOR_SIX, POWER,
 ]:

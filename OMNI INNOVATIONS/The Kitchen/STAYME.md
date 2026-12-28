@@ -125,8 +125,14 @@ First version in this repo, ported from Charlie's Claude artifacts. The untouche
 - **2026-12-17** -- Lights On built, and played start to finish by Charlie on his phone.
 - **2026-11-26** -- Night Corridor built.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The 3D library comes along in `vendor/`, so it doesn't even need the internet. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Built by Charlie and Claude (Fable 5.2), November-December 2026. Brought into this repo and taken to v0.3.0 by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Look down.*
+
+*The 3D is drawn with [three.js](https://threejs.org), under the MIT license. Its license is in [`vendor/three-LICENSE.txt`](./vendor/three-LICENSE.txt).*

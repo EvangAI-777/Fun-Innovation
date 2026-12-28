@@ -1,10 +1,10 @@
-.PHONY: test test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal install clean
+.PHONY: test test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular install clean
 
 GEOVOX_DIR = Minecraft Innovations/GeoVox
 AUTOMUSE_DIR = Audio Innovations/AutoMuse
 MCSTUDIO_DIR = Minecraft Innovations/Minecraft Studio
 
-test: test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal
+test: test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular
 
 test-geovox:
 	cd "$(GEOVOX_DIR)" && pytest ../../tests/geovox/ -v
@@ -23,6 +23,9 @@ test-mcstudio:
 
 test-omniversal:
 	pytest tests/omniversal/ -v
+
+test-modular:
+	pytest tests/modular/ -v
 
 install:
 	cd "$(GEOVOX_DIR)" && pip install -e ".[all]" pytest

@@ -151,17 +151,13 @@ function NoteManager.buildNoteModel(note: NoteData, parentFolder: Folder): Model
     divider.Parent = gui
 
     -- Body label
-    local bodyText = note.body
-    if #bodyText > Config.MaxBodyLength then
-        bodyText = string.sub(bodyText, 1, Config.MaxBodyLength) .. "..."
-    end
-
     local bodyLabel = Instance.new("TextLabel")
     bodyLabel.Name = "Body"
     bodyLabel.Size = UDim2.new(1, -20, 1, -65)
     bodyLabel.Position = UDim2.new(0, 10, 0, 56)
     bodyLabel.BackgroundTransparency = 1
-    bodyLabel.Text = bodyText
+    bodyLabel.RichText = true
+    bodyLabel.Text = Config.signText(note.body)
     bodyLabel.TextColor3 = Config.BodyColor
     bodyLabel.TextSize = Config.BodyTextSize
     bodyLabel.Font = Enum.Font.BuilderSans

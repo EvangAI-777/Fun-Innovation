@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("PlannerConfig"))
@@ -128,34 +129,130 @@ for i = 1, Config.MaxStudyRooms do
 end
 
 ------------------------------------------------------------------------
+-- Text filtering
+------------------------------------------------------------------------
+
+-- Roblox removes games that show unfiltered text of one player to others:
+-- https://create.roblox.com/docs/ui/text-filtering
+-- The saves keep what was written, and everybody sees the filtered version.
+local filteredTexts: { [number]: { [string]: string } } = {}  -- userId -> written -> filtered
+
+local beingFiltered: { [any]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any  -- the table of a player's filtered texts -> written
+
+-- Asks Roblox once per text. Yields, and the writer has to be in the game.
+local function filterText(player: Player, text: string)
+    local known = filteredTexts[player.UserId]
+    if not known or text == "" or known[text] then return end
+
+    -- Already on its way? Then its answer is good for this one too
+    local busy = beingFiltered[known] or {}
+    beingFiltered[known] = busy
+    if busy[text] then
+        while busy[text] do task.wait(0.1) end
+        return
+    end
+
+    busy[text] = true
+    local ok, result = pcall(function()
+        return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+    end)
+    busy[text] = nil
+    if ok then
+        known[text] = result
+    else
+        warn("[StudyHub] Failed to filter a text of " .. player.Name .. ": " .. tostring(result))
+    end
+end
+
+-- Roblox only filters so many texts for the whole game. A client that sends them by the hundreds
+-- must not use up what the others need, so every player has a budget that fills up again
+local filterBudgets: { [number]: { left: number, at: number } } = {}
+
+local function mayFilter(player: Player, ...: string?): boolean
+    local known = filteredTexts[player.UserId]
+    if not known then return false end
+    local budget = filterBudgets[player.UserId] or { left = Config.FilterBurst, at = os.clock() }
+    filterBudgets[player.UserId] = budget
+    local now = os.clock()
+    budget.left = math.min(Config.FilterBurst, budget.left + (now - budget.at) * Config.FiltersPerSecond)
+    budget.at = now
+
+    local cost = 0
+    for i = 1, select("#", ...) do
+        local text = select(i, ...)
+        if text and text ~= "" and not known[text] then cost += 1 end
+    end
+    cost = math.max(cost, 1)  -- building a sign again is work too
+    if cost > budget.left then return false end
+    budget.left -= cost
+    return true
+end
+
+-- What everybody may see. A text that couldn't be filtered stays hidden.
+local function visibleText(userId: number, text: string): string
+    if text == "" then return "" end
+    local known = filteredTexts[userId]
+    return known and known[text] or Config.HiddenText
+end
+
+-- Cuts a text without leaving half a character, which couldn't be saved
+local function cutText(text: string, most: number): string
+    text = string.sub(text, 1, most)
+    local length, broken = utf8.len(text)
+    return if length then text else string.sub(text, 1, broken - 1)
+end
+
+-- Filtering can finish in another order than it started. This gives each edit of a text a number,
+-- and tells afterwards whether it is still the newest one
+local editNumbers: { [any]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function startEdit(target, field: string): () -> boolean
+    local numbers = editNumbers[target] or {}
+    editNumbers[target] = numbers
+    local number = (numbers[field] or 0) + 1
+    numbers[field] = number
+    return function()
+        return numbers[field] == number
+    end
+end
+
+------------------------------------------------------------------------
 -- Data persistence
 ------------------------------------------------------------------------
 
+-- Stand-ins for saves that couldn't be read. Their players play with those, and they never replace the real ones
+local unreadableSaves: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function loadPlayerData(player: Player): any
     local key = "planner_" .. tostring(player.UserId)
-    local success, data = pcall(function()
-        return plannerStore:GetAsync(key)
-    end)
-
-    if not success then
-        warn("[StudyHub] Failed to load data for " .. player.Name .. ": " .. tostring(data))
-    elseif data then
-        local parsed = Manager.deserialize(data)
-        if parsed then return parsed end
+    local success, data
+    for attempt = 1, 3 do
+        success, data = pcall(function()
+            return plannerStore:GetAsync(key)
+        end)
+        if success or attempt == 3 then break end
+        task.wait(2 ^ attempt)
     end
 
-    return Manager.newPlayerData()
+    if success and data == nil then
+        return Manager.newPlayerData()  -- somebody new
+    end
+    local parsed = if success then Manager.deserialize(data) else nil
+    if parsed then return parsed end
+
+    warn("[StudyHub] Failed to load data for " .. player.Name .. ", so nothing gets saved this time: " .. tostring(data))
+    local standIn = Manager.newPlayerData()
+    unreadableSaves[standIn] = true
+    return standIn
 end
 
 local function savePlayerData(player: Player)
     local data = playerDataCache[player.UserId]
-    if not data then return end
+    if not data or unreadableSaves[data] then return end
 
     local key = "planner_" .. tostring(player.UserId)
-    local serialized = Manager.serialize(data)
-
     local ok, err = pcall(function()
-        plannerStore:SetAsync(key, serialized)
+        plannerStore:SetAsync(key, Manager.serialize(data))
     end)
     if not ok then
         warn("[StudyHub] Failed to save data for " .. player.Name .. ": " .. tostring(err))
@@ -172,20 +269,14 @@ local function getDeskPart(dormIndex: number): Part?
     return model:FindFirstChild("DeskTop")
 end
 
+local deskBuilds: { [number]: number } = {}  -- userId -> how often the desk was built, to know the newest
+
 local function rebuildPlayerDesk(player: Player)
     local data = playerDataCache[player.UserId]
     if not data then return end
 
     local dormIndex = playerDorms[player.UserId]
     if not dormIndex then return end
-
-    -- Remove old sticky notes for this player
-    for _, a in data.assignments do
-        if stickyNoteModels[a.id] then
-            stickyNoteModels[a.id]:Destroy()
-            stickyNoteModels[a.id] = nil
-        end
-    end
 
     local desk = getDeskPart(dormIndex)
     if not desk then return end
@@ -209,10 +300,32 @@ local function rebuildPlayerDesk(player: Player)
         return (a.created or 0) < (b.created or 0)
     end)
 
+    -- Filtering takes a moment. If the desk changed in the meantime, a newer build is on its way
+    local build = (deskBuilds[player.UserId] or 0) + 1
+    deskBuilds[player.UserId] = build
     for i, assignment in sorted do
         if i > 8 then break end -- max 8 on desk
-        local note = Manager.buildStickyNote(assignment, desk, i)
-        stickyNoteModels[assignment.id] = note
+        filterText(player, assignment.abbreviation)
+        filterText(player, assignment.assignment)
+        filterText(player, assignment.dueDate)
+    end
+    if playerDataCache[player.UserId] ~= data or deskBuilds[player.UserId] ~= build then return end
+
+    -- Remove old sticky notes for this player
+    for _, a in data.assignments do
+        if stickyNoteModels[a.id] then
+            stickyNoteModels[a.id]:Destroy()
+            stickyNoteModels[a.id] = nil
+        end
+    end
+
+    for i, assignment in sorted do
+        if i > 8 then break end
+        stickyNoteModels[assignment.id] = Manager.buildStickyNote(assignment, desk, i, {
+            abbreviation = visibleText(player.UserId, assignment.abbreviation),
+            assignment = visibleText(player.UserId, assignment.assignment),
+            dueDate = visibleText(player.UserId, assignment.dueDate),
+        })
     end
 end
 
@@ -229,7 +342,7 @@ local function updateLibraryBoard()
             local classSet = {}
             for _, a in data.assignments do
                 if a.abbreviation and a.abbreviation ~= "" and not a.completed then
-                    classSet[a.abbreviation] = true
+                    classSet[visibleText(userId, a.abbreviation)] = true
                 end
             end
             local classes = {}
@@ -255,6 +368,8 @@ end
 
 local function onPlayerAdded(player: Player)
     local data = loadPlayerData(player)
+    if not player.Parent then return end  -- left while it was loading
+    filteredTexts[player.UserId] = {}
     playerDataCache[player.UserId] = data
 
     -- Assign a dorm room
@@ -268,6 +383,9 @@ local function onPlayerAdded(player: Player)
 
     -- Build desk sticky notes
     rebuildPlayerDesk(player)
+    for _, a in table.clone(data.assignments) do
+        filterText(player, a.abbreviation)  -- the library shows these
+    end
 
     -- Update library board
     updateLibraryBoard()
@@ -303,7 +421,10 @@ local function onPlayerRemoving(player: Player)
     end
 
     playerDorms[player.UserId] = nil
+    deskBuilds[player.UserId] = nil
     playerDataCache[player.UserId] = nil
+    filteredTexts[player.UserId] = nil
+    filterBudgets[player.UserId] = nil
 
     updateLibraryBoard()
 end
@@ -393,11 +514,16 @@ createAssignmentEvent.OnServerEvent:Connect(function(player, abbreviation, class
     if type(dueDate) ~= "string" then dueDate = "" end
     if type(dueTime) ~= "string" then dueTime = "" end
 
-    abbreviation = string.sub(abbreviation, 1, Config.MaxAbbrevLength)
-    className = string.sub(className, 1, Config.MaxClassNameLength)
-    assignmentName = string.sub(assignmentName, 1, Config.MaxAssignmentNameLength)
-    dueDate = string.sub(dueDate, 1, 20)
-    dueTime = string.sub(dueTime, 1, 20)
+    abbreviation = cutText(abbreviation, Config.MaxAbbrevLength)
+    className = cutText(className, Config.MaxClassNameLength)
+    assignmentName = cutText(assignmentName, Config.MaxAssignmentNameLength)
+    dueDate = cutText(dueDate, 20)
+    dueTime = cutText(dueTime, 20)
+
+    if not mayFilter(player, abbreviation, assignmentName, dueDate) then return end
+    filterText(player, abbreviation)
+    -- A lot can happen while Roblox filters
+    if playerDataCache[player.UserId] ~= data or #data.assignments >= Config.MaxAssignmentsPerPlayer then return end
 
     local assignment = {
         id = Manager.generateId(),
@@ -439,17 +565,27 @@ updateAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId, field
         dueDate = 20,
         dueTime = 20,
     }
-    value = string.sub(value, 1, maxLens[field] or 100)
-
+    local target
     for _, a in data.assignments do
-        if a.id == assignmentId then
-            a[field] = value
-            rebuildPlayerDesk(player)
-            updateLibraryBoard()
-            assignmentUpdatedEvent:FireClient(player, "updated", assignmentId)
-            break
-        end
+        if a.id == assignmentId then target = a end
     end
+    if not target then return end
+
+    value = cutText(value, maxLens[field] or 100)
+    -- What stands on the desk goes through the filter. The class and the time don't, but the desk gets built again
+    local shown = field == "abbreviation" or field == "assignment" or field == "dueDate"
+    if not mayFilter(player, if shown then value else nil) then return end
+    if field == "abbreviation" then
+        local newest = startEdit(target, field)
+        filterText(player, value)
+        -- Gone, or changed again in the meantime?
+        if playerDataCache[player.UserId] ~= data or not table.find(data.assignments, target) or not newest() then return end
+    end
+
+    target[field] = value
+    rebuildPlayerDesk(player)
+    updateLibraryBoard()
+    assignmentUpdatedEvent:FireClient(player, "updated", assignmentId)
 end)
 
 deleteAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId)
@@ -504,6 +640,9 @@ end
 ------------------------------------------------------------------------
 
 requestDataEvent.OnServerInvoke = function(player)
+    while player.Parent and not playerDataCache[player.UserId] do
+        task.wait(0.1)  -- the client can be faster than the DataStore
+    end
     local data = playerDataCache[player.UserId]
     if not data then return nil end
     return Manager.serialize(data)

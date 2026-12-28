@@ -3707,6 +3707,20 @@
       "show_player_inventory": false
     }
   ],
+  "textures": [
+    {
+      "texture_id": "block/magic_ore",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNpNk8lKA1EQRT9EMjps/AhBgxpnEMQPcBsydeakM3c6w9plUARBJWBQEQVx58qVH+IvlH0KKrgo+r1X9966Va+f4zhSrVal2WxKsVjUtROcpVIp3fd6PanVahrdbldxRKPRkHq9Lu12WzGtVks6nY6u4RcKBfE8TyqVimSzWc0ZliDH3nVd+Vw+kdfYofT7fRkOh1IqlTSob3Xg82VPLas9j+7L7/qFxvfqmUwmE/VJDg3Wg8FAdeFxTi/wyeHvLrIjT4HOz9q51rHI5/OKxe9oNNLa7OkN38wBz2C/Vk7VwyyaVM1yuaxzuFzakFkkKe/xI5mGNvWMvuCggTdmge5H/HhRA6/oMJe3gGt93oQT6h0uPYFH7yq0pWvuj7A+8QiWQIsc2kQul9MZPMcOVPs+squ+59E9eQjW1r/VY57oUgeu6bOH+xjwwFyHEqp3G97WfqkJBiyzBEMdPHCOtmkyW/p+CTyRpwYadifMy87Q4AwuPIIc+nYv6XRa64/HY71DZo0ufdMXM6Qn+xfBwkczk8noDMjZPwUHHYJe4OPJ5o53vPH937fv+wtddODgES/2r6BnPPB4tbdld0qeQAu/+IFv/u3dGsbenWGZEXl7W3/gOWyI"
+    },
+    {
+      "texture_id": "item/magic_gem",
+      "width": 16,
+      "height": 16,
+      "pixels": "eNpjYKAdiBBQ/Q/CA6EfpO+/XjYYk2oGsl4QniZtT7QZ2PTCMCEz0PWeUg1F0U/IDGT9IL3k6ofpJUc/sl5S9WMzgxS92MwgVS+6GeToHQzpn1gAAOVjpgk="
+    }
+  ],
   "config": {
     "sections": [
       {

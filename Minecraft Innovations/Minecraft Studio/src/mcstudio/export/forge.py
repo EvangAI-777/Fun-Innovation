@@ -37,6 +37,11 @@ class ForgeExporter(DeferredExporter):
         run = """            workingDirectory project.file('run')
             property 'forge.logging.console.level', 'debug'
             mods {{ {mod_id} {{ source sourceSets.main }} }}""".format(mod_id=mod_id)
+        data = "" if not self._generates_data else f"""        data {{
+{run}
+            args '--mod', '{mod_id}', '--server', '--output', file('build/datagen'), '--existing', file('src/main/resources')
+        }}
+"""
         return f"""plugins {{
     id 'eclipse'
     id 'idea'
@@ -60,7 +65,7 @@ minecraft {{
 {run}
             args '--nogui'
         }}
-    }}
+{data}    }}
 }}
 
 dependencies {{
@@ -91,7 +96,7 @@ sourceSets.each {{
     it.output.resourcesDir = dir
     it.java.destinationDirectory = dir
 }}
-"""
+{self._data_task('runData')}"""
 
     def _settings_gradle(self) -> str:
         return f"""pluginManagement {{

@@ -13,7 +13,7 @@ val GROUPS = linkedMapOf(
     "Structure pieces" to "structure_pieces", "Structure pools" to "structure_pools", "Processor lists" to "processor_lists",
     "Recipes" to "recipes", "Recipe types" to "recipe_types", "Loot tables" to "loot_tables", "Advancements" to "advancements",
     "Particles" to "particles", "Potions" to "potions", "Sounds" to "sounds", "Screens" to "screens", "Commands" to "commands",
-    "Events" to "event_handlers", "Packets" to "packets", "Attachments" to "attachments",
+    "Events" to "event_handlers", "Packets" to "packets", "Attachments" to "attachments", "Textures" to "textures",
 )
 private val OF_THE_MOD = listOf("mod_id", "name", "version", "description", "mc_version", "license", "creative_tab_label")
 

@@ -1,8 +1,8 @@
 # Living Story RPG -- Studio Setup
 
-**Version 1.0.3** -- Fixed `choiceCount` incrementing per-trait instead of per-choice, DataStore error logging, removed unused `RunService` import, fixed `closeDialogue` global leak
+**Version 1.1.0** -- The town itself changes with its mood: walls or market stalls, people in other places, other music. And the Merchant and the Scholar no longer stand inside solid buildings
 
-A persistent multiplayer town where NPCs remember you. Your choices accumulate into a personality tracked across sessions via DataStore. The town's mood — its lighting, atmosphere, and NPC greetings — shifts based on the collective personality of everyone who visits. Same map, different feel every server.
+A persistent multiplayer town where NPCs remember you. Your choices accumulate into a personality tracked across sessions via DataStore. The town's mood — its lighting, music, buildings, and where people stand — shifts based on the collective personality of everyone who visits. Same map, different feel every server.
 
 Seven NPCs, each with branching dialogue trees. The Keeper at the gate, the Guide at the crossroads, the Wounded Stranger by the wall, the Merchant in the market, the Scholar in the library, the Guardian at the tower, and the Voice inside. Every conversation adjusts your personality traits and stores memories. When you reach the Voice, it knows who you've been.
 
@@ -13,13 +13,13 @@ StoryConfig.luau        (ModuleScript → ReplicatedStorage)
   Personality traits, NPC definitions, dialogue trees, world moods, town layout
 
 DialogueManager.luau    (ModuleScript → ServerStorage)
-  Town geometry builder, NPC model builder, dialogue tree traversal, template injection
+  Town geometry builder, what each mood builds, NPC model builder, dialogue tree traversal, template injection
 
 StoryServer.luau        (Script → ServerScriptService)
   DataStore persistence, world mood computation, dialogue processing, NPC memory
 
 StoryClient.luau        (LocalScript → StarterPlayerScripts)
-  Dialogue GUI with typewriter effect, personality HUD, ProximityPrompt handling
+  Dialogue GUI with typewriter effect, personality HUD, music, ProximityPrompt handling
 ```
 
 ## Setup Steps
@@ -55,6 +55,7 @@ StoryClient.luau        (LocalScript → StarterPlayerScripts)
 - **Choices** appear as numbered buttons — each one modifies your personality
 - **Personality HUD** (top-left) shows 7 trait bars updating in real time
 - **Town Mood** (top-right) shows the current collective mood
+- When the mood changes, the old one sinks into the ground, the new one rises out of it, and people walk to other places
 
 ## The NPCs
 
@@ -91,14 +92,16 @@ Every dialogue choice adds points to one or more traits. Your dominant trait det
 
 The server aggregates all online players' personality data and computes a collective mood:
 
-| Mood | Dominant Trait | Effect |
-|------|---------------|--------|
-| Welcoming | Kind | Warm sky, bright light, green tones |
-| Tense | Bold | Orange sky, dramatic lighting |
-| Quiet | Cautious | Dim, muted, whispering atmosphere |
-| Suspicious | Deceptive | Fog, shadows, dark ambiance |
-| Curious | Curious | Blue-tinged, open, clear |
-| Neutral | (none dominant) | Default balanced lighting |
+| Mood | Dominant Trait | Light | The town | People | Music |
+|------|---------------|-------|----------|--------|-------|
+| Welcoming | Kind | Warm sky, bright light, green tones | The economy thrives: five market stalls, lanterns, flowers | Come together in the square, the Stranger too | Cheerful and quick |
+| Tense | Bold | Orange sky, dramatic lighting | Fortified: a palisade with watchtowers and torches. The way in is a gap on each side of the gate | The Keeper guards the way in, the Guardian steps forward | Fast and sharp |
+| Quiet | Cautious | Dim, muted, whispering atmosphere | A candle next to everybody | Stay close to home | Slow, with long silences |
+| Suspicious | Deceptive | Fog, shadows, dark ambiance | Boards across the doors, crates in the streets | Keep away from everybody | Low and crooked |
+| Curious | Curious | Blue-tinged, open, clear | Telescopes, and books outside | Meet around the books | Light and floating |
+| Neutral | (none dominant) | Default balanced lighting | As it always is | At home | Calm |
+
+The music is a melody that never repeats, made from one short sound that comes with Roblox, so you don't need to upload anything. Would you rather have a real track? Give a mood's `music` a `trackId`.
 
 The mood updates every 30 seconds. NPC greetings change with the mood. Lighting, fog, and sky color transition smoothly.
 
@@ -118,17 +121,29 @@ The mood updates every 30 seconds. NPC greetings change with the mood. Lighting,
 | Enter / Space / Click | Continue (when no choices) |
 | Escape | Close dialogue |
 | H | Toggle HUD |
+| M | Music on or off |
 
 ## Configuration
 
 All tuning is in `StoryConfig.luau`:
 
 - **Dialogue trees**: Full branching conversations per NPC with trait effects and memory triggers
-- **World moods**: Threshold values, sky/ambient colors, fog distance, brightness
+- **World moods**: Threshold values, sky/ambient colors, fog distance, brightness, what the town builds (`town`), where people go (`town.npcs`), and the notes (`music`)
 - **Town layout**: Building positions, sizes, materials
 - **NPC definitions**: Positions, appearance colors, dialogue keys
 - **Timing**: Typewriter speed, line pauses, auto-save interval, world state update rate
 - **Template tokens**: `{name}`, `{tendency}`, `{memory_reflection}`, `{ending_*}` for dynamic text
+
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Talk to all seven people, and finish at the Voice. Does the story hold together?
+- [ ] Leave, come back, and see whether they remember you.
+- [ ] Do the light and the greetings change with the mood of the town?
+- [ ] Does the palisade rise, do people walk to their new places, and can you still get in beside the gate?
+- [ ] Can you hear the music, and does it sound nice? The note is `electronicpingshort.wav`, which should come with every Roblox. If it's silent, put another sound into `NoteSound`
+- [ ] Can you pick answers on a phone and with a controller?
 
 ## The Original → The Reimagining
 
@@ -138,6 +153,14 @@ The Roblox version makes personality persistent and social. Your choices follow 
 
 An interactive fiction that remembers who you are. All of you.
 
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
 ---
 
 *Reimagined from `living_story.py` — from solo text adventure to persistent multiplayer narrative.*
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

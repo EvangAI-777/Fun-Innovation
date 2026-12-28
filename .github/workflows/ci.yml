@@ -62,6 +62,19 @@ jobs:
       - name: Run omniversal tests
         run: pytest tests/omniversal/ -v
 
+  modular:
+    name: Every Project on Its Own
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run modular tests
+        run: pytest tests/modular/ -v
+
   automuse:
     name: AutoMuse Tests
     runs-on: ubuntu-latest

@@ -69,6 +69,25 @@ Client (RenderStepped loop)
   |-- Handles checkpoint notifications
 ```
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Is it possible to get from the start to all 8 checkpoints, and is it fun?
+- [ ] Do the platforms carry you along, or do you slide off?
+- [ ] Does the camera shake feel right in the turbulent zones?
+- [ ] Does it stay smooth with 120 moving platforms, also on a phone?
+
 ## No Dependencies
 
 Everything is self-contained. No plugins, no external APIs, no HTTP calls. Just Luau and stock Studio services.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

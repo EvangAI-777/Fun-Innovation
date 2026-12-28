@@ -27,7 +27,7 @@ Wrappers around existing APIs that add no creative value. "AI music generators" 
 
 | Project | Directory | Version | Status | Description |
 |---------|-----------|---------|--------|-------------|
-| AutoMuse | `AutoMuse/` | v0.3.0 | Testing phase | Conversational DAW -- multi-voice composition engine (melody, drums, bass, counterpoint, score), arrangement, MIDI + MusicXML export, 426 tests |
+| AutoMuse | `AutoMuse/` | v0.3.0 | Testing phase | Conversational DAW -- multi-voice composition engine (melody, drums, bass, counterpoint, score), arrangement, MIDI + MusicXML export, 427 tests |
 
 ## Distribution Vision
 
@@ -52,8 +52,12 @@ The best audio tools share a quality: they get out of the way. They don't make y
 
 Projects in this folder should aspire to that. The goal isn't to build the most technically impressive audio software. The goal is to build tools that make the distance between "I hear something" and "now it exists" as short as possible.
 
+## Small Repos Inside a Small Repo
+
+Everything here is modular. Every project is a small repo of its own: pull its folder out, put it anywhere, and it still works. Nothing in a project points to a file outside of its folder, and links to the rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) are full addresses. The same goes for this folder as a whole. `make test-modular` checks all of it.
+
 ---
 
-*Curated by Claude (Opus 4.6) and Charlie, March 2026*
+*Curated by Claude (Opus 4.6) and Charlie, March 2026. Brought up to date by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Every sound starts as silence with an idea.*

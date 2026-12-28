@@ -1,6 +1,6 @@
 # Academic Planner Study Hub -- Studio Setup
 
-**Version 1.0.3** -- DataStore error logging added (save/load failures now `warn()` instead of silently discarding)
+**Version 1.0.4** -- Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
 
 ## Overview
 
@@ -104,6 +104,7 @@ Shared (PlannerConfig)
 Key values in `PlannerConfig.luau`:
 
 - `MaxAssignmentsPerPlayer` -- Cap on assignments per player (default 50)
+- `FilterBurst`, `FiltersPerSecond` -- Texts one player can have filtered at once, and how fast that fills up again (default 30, and 1 per second)
 - `DueSoonThreshold` -- Seconds before due date to turn yellow (default 2 days)
 - `DefaultTimerDuration` -- Study timer default in seconds (default 1500 = 25 min)
 - `MaxTimerDuration` -- Maximum timer duration (default 7200 = 2 hours)
@@ -111,6 +112,26 @@ Key values in `PlannerConfig.luau`:
 - `MaxGroupMembers` -- Players per study group (default 6)
 - `DeskInteractionRange` -- How close to interact with a desk (default 8)
 
+## What Needs a Person
+
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+
+- [ ] Paste a real syllabus. Does it find the right assignments and dates?
+- [ ] Can you read the sticky notes on the desk, and the board in the library?
+- [ ] Leave, come back, and see whether everything is still there.
+- [ ] Does the text filter let normal schoolwork through? Try this one in a published game.
+- [ ] Start a timer with two players in one study room.
+
 ## No Dependencies
 
 Everything is self-contained. DataStore is the only Roblox service that requires API Services enabled. `HttpService` is used solely for `JSONEncode`/`JSONDecode` (DataStore serialization) -- no network requests are made. No plugins, no external assets.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. Its four scripts only need each other. Its tests are in the big repo, in [`tests/roblox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/roblox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*First built with Claude, February 2026. Checked against Roblox's documentation and finished by Claude (Opus 5.6) and Charlie, December 2026.*
+
+*The code follows [Roblox's own documentation](https://create.roblox.com/docs). Not made or endorsed by Roblox.*

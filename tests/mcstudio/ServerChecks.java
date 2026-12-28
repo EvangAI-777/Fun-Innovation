@@ -254,6 +254,21 @@ public class ServerChecks {
             "a recipe type without fields");
     }
 
+    /** Which biome is where, compared with the seed scrubber's map. */
+    private static void checkBiomes(MinecraftServer server) {
+        ServerLevel own = server.getLevel(ResourceKey.create(Registries.DIMENSION, id("fullmod:fullmod")));
+        NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) own.getChunkSource().getGenerator();
+        RandomState state = RandomState.create(
+            generator.generatorSettings().value(), server.registryAccess().lookupOrThrow(Registries.NOISE), /*SEED*/L);
+        String[] spots = "/*BIOME_MAP*/".split(" ");
+        int wrong = 0;
+        for (int i = 0; i < spots.length; i += 3) {
+            var biome = generator.getBiomeSource().getNoiseBiome(Integer.parseInt(spots[i]) >> 2, 16, Integer.parseInt(spots[i + 1]) >> 2, state.sampler());
+            if (!biome.is(id("fullmod:" + spots[i + 2]))) wrong++;
+        }
+        check(spots.length > 3000 && wrong == 0, wrong + " of " + spots.length / 3 + " spots on the biome map");
+    }
+
     /** The land of the mod's dimension, compared with what the editor's preview says about the same seed. */
     private static void checkTerrain(MinecraftServer server) {
         ServerLevel own = server.getLevel(ResourceKey.create(Registries.DIMENSION, id("fullmod:fullmod")));
@@ -555,7 +570,7 @@ public class ServerChecks {
         check(/*WISE_HOE*/ == 30, "enchantability");
         check(new ItemStack(FullmodItems.MAGIC_AXE/*GET*/).hasFoil(), "glint on a tool");
         check(new ItemStack(FullmodItems.STAR/*GET*/).hasFoil(), "glint on an item");
-        check(FullmodConfig.MAX_RANGE/*GET*/ == 32 && FullmodConfig.OTHER_NAME/*GET*/.equals("x"), "config values");
+        check(FullmodConfig.MAX_RANGE/*GET*/ == 64 && FullmodConfig.OTHER_NAME/*GET*/.equals("x"), "config values, with the ones that the Studio's server settings wrote before the start");
         check(Files.exists(Path.of("config", "/*CONFIG_FILE*/")), "config file");
 
         checkCommands(level);
@@ -607,6 +622,7 @@ public class ServerChecks {
         check(own != null, "dimension");
         if (own != null) {
             checkTerrain(server);
+            checkBiomes(server);
             checkStructures(server);
             int ores = 0;
             for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) {
@@ -625,6 +641,7 @@ public class ServerChecks {
 
         // Give the mobs time to tick their goals
         helper.runAfterDelay(180, () -> {
+            /*RELOAD*/
             if (!PROBLEMS.isEmpty()) helper.fail("Missing or wrong: " + String.join("; ", PROBLEMS));
             Fullmod.LOGGER.info("SERVER CHECKS PASSED");
             helper.succeed();

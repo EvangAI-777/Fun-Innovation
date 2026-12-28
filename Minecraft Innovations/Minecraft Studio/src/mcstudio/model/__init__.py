@@ -20,6 +20,7 @@ from .structure import (
     Jigsaw, PoolEntry, Processor, ProcessorKind, ProcessorList, Structure, StructurePiece, StructurePool,
 )
 from .terrain import DensityNode, Noise, NodeKind, Terrain
+from .texture import Texture
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "Block", "BlockEntity", "DataField", "DataType", "BlockMaterial", "BlockDrop",
     "Item", "FoodProperties", "ToolProperties", "ToolTier", "CreativeTab",
     "EntityType", "EntityBase", "AIGoal", "AIGoalType", "EntityAttribute", "SpawnRules", "MobCategory",
+    "Texture",
     "Attachment", "AttachmentTarget",
     "Packet", "PacketDirection",
     "Screen", "Widget", "WidgetType",

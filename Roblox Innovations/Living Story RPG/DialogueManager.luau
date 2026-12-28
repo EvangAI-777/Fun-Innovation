@@ -4,8 +4,8 @@
 
 	Builds the town geometry (buildings, landmarks, ground) and NPC
 	models.  Provides dialogue tree traversal with personality-aware
-	template injection.  Also handles world mood application (lighting,
-	fog, sky colour).
+	template injection.  Also handles world mood application: lighting,
+	fog and sky colour, what stands in the town, and where people are.
 ]]
 
 local DialogueManager = {}
@@ -492,13 +492,201 @@ function DialogueManager.buildTown(): Instance
 end
 
 ------------------------------------------------------------------------
+-- What the mood builds in the town
+------------------------------------------------------------------------
+local TweenService = game:GetService("TweenService")
+
+local WOOD = Color3.fromRGB(110, 80, 50)
+local DARK_WOOD = Color3.fromRGB(75, 55, 38)
+local FLAME = Color3.fromRGB(255, 170, 70)
+local BRIGHT = {
+	Color3.fromRGB(210, 70, 60), Color3.fromRGB(240, 190, 70), Color3.fromRGB(80, 150, 200),
+	Color3.fromRGB(110, 180, 90), Color3.fromRGB(190, 110, 190),
+}
+
+-- One part of it. center is where its bottom stands
+local function piece(parent, name, center, size, color, material, solid)
+	local part = buildBox(parent, center, size, color, material, name)
+	part.CanCollide = solid == true
+	return part
+end
+
+local function glow(part, range)
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = range
+	light.Brightness = 1.5
+	light.Parent = part
+end
+
+-- count places in a circle, starting between the paths
+local function circle(count, radius)
+	local places = {}
+	for i = 1, count do
+		local angle = (i - 0.5) / count * math.pi * 2
+		table.insert(places, Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+	end
+	return places
+end
+
+local STALLS = {
+	Vector3.new(27, 0, 12), Vector3.new(27, 0, -12), Vector3.new(-27, 0, 12), Vector3.new(13, 0, 27), Vector3.new(-13, 0, 27),
+}
+
+local function buildStall(parent, center, color)
+	piece(parent, "StallTable", center, Vector3.new(6, 3, 3), WOOD, Enum.Material.WoodPlanks, true)
+	for _, side in {-2.8, 2.8} do
+		piece(parent, "StallPost", center + Vector3.new(side, 0, -1.3), Vector3.new(0.3, 7, 0.3), DARK_WOOD, Enum.Material.Wood)
+	end
+	piece(parent, "StallAwning", center + Vector3.new(0, 7, 0), Vector3.new(7, 0.4, 5), color, Enum.Material.Fabric)
+	for i = -1, 1 do
+		piece(parent, "Goods", center + Vector3.new(i * 1.8, 3, 0), Vector3.new(1, 0.8, 1), BRIGHT[i + 2], Enum.Material.SmoothPlastic)
+	end
+end
+
+-- Four walls, with a gap to walk through on each side of the gate
+local function buildPalisade(parent)
+	local p = StoryConfig.Palisade
+	local length, middle = p.back - p.front, (p.back + p.front) / 2
+	local open = p.gateHalf + p.gap
+	local front, frontMiddle = p.halfWidth - open, (p.halfWidth + open) / 2
+	local walls = {
+		{Vector3.new(-p.halfWidth, 0, middle), Vector3.new(2, p.height, length)},
+		{Vector3.new(p.halfWidth, 0, middle), Vector3.new(2, p.height, length)},
+		{Vector3.new(0, 0, p.back), Vector3.new(p.halfWidth * 2, p.height, 2)},
+		{Vector3.new(-frontMiddle, 0, p.front), Vector3.new(front, p.height, 2)},
+		{Vector3.new(frontMiddle, 0, p.front), Vector3.new(front, p.height, 2)},
+	}
+	for _, wall in walls do
+		piece(parent, "Palisade", wall[1], wall[2], DARK_WOOD, Enum.Material.Wood, true)
+	end
+	for _, x in {-p.halfWidth, p.halfWidth} do
+		for _, z in {p.front, p.back} do
+			piece(parent, "Watchtower", Vector3.new(x, 0, z), Vector3.new(8, p.height + 8, 8), WOOD, Enum.Material.WoodPlanks, true)
+			local fire = piece(parent, "WatchFire", Vector3.new(x, p.height + 8, z), Vector3.new(2, 2, 2), FLAME, Enum.Material.Neon)
+			glow(fire, 40)
+		end
+	end
+end
+
+-- Boards across the front of every building with a roof
+local function boardUp(parent)
+	for _, bldg in StoryConfig.Buildings do
+		if bldg.hasRoof then
+			for i = 0, 2 do
+				local board = piece(parent, "Board", bldg.center + Vector3.new(0, 2 + i * 2, -bldg.size.Z / 2 - 0.3),
+					Vector3.new(bldg.size.X * 0.7, 0.8, 0.4), WOOD, Enum.Material.WoodPlanks)
+				board.Orientation = Vector3.new(0, 0, (i - 1) * 7)
+			end
+		end
+	end
+end
+
+-- Everything one mood's town = {...} asks for
+local function buildLook(parent, look)
+	for i = 1, math.min(look.stalls or 0, #STALLS) do
+		buildStall(parent, STALLS[i], BRIGHT[(i - 1) % #BRIGHT + 1])
+	end
+	for _, place in circle(look.lanterns or 0, 21) do
+		piece(parent, "LanternPost", place, Vector3.new(0.3, 6, 0.3), DARK_WOOD, Enum.Material.Wood)
+		glow(piece(parent, "Lantern", place + Vector3.new(0, 6, 0), Vector3.new(1, 1.2, 1), Color3.fromRGB(255, 220, 140), Enum.Material.Neon), 16)
+	end
+	for i, place in circle(look.flowers or 0, 9) do
+		piece(parent, "Flower", place + Vector3.new(0, 1, 0), Vector3.new(0.8, 1.4, 0.8), BRIGHT[(i - 1) % #BRIGHT + 1], Enum.Material.SmoothPlastic)
+	end
+	for _, place in circle(look.torches or 0, 24) do
+		piece(parent, "TorchPost", place, Vector3.new(0.4, 5, 0.4), DARK_WOOD, Enum.Material.Wood)
+		glow(piece(parent, "Torch", place + Vector3.new(0, 5, 0), Vector3.new(0.8, 1.2, 0.8), FLAME, Enum.Material.Neon), 18)
+	end
+	for i, place in circle(look.crates or 0, 30) do
+		piece(parent, "Crate", place, Vector3.new(3, 2 + i % 3, 3), WOOD, Enum.Material.WoodPlanks, true)
+	end
+	for i, place in circle(look.books or 0, 16) do
+		piece(parent, "BookStand", place, Vector3.new(1.2, 3, 1.2), DARK_WOOD, Enum.Material.Wood, true)
+		piece(parent, "Book", place + Vector3.new(0, 3, 0), Vector3.new(1.6, 0.3, 1.2), BRIGHT[(i - 1) % #BRIGHT + 1], Enum.Material.SmoothPlastic)
+	end
+	for _, place in circle(look.telescopes or 0, 34) do
+		piece(parent, "TelescopeStand", place, Vector3.new(0.5, 4, 0.5), DARK_WOOD, Enum.Material.Wood, true)
+		local tube = piece(parent, "Telescope", place + Vector3.new(0, 4, 0), Vector3.new(0.8, 0.8, 4), Color3.fromRGB(190, 160, 90), Enum.Material.Metal)
+		tube.Orientation = Vector3.new(35, 0, 0)
+	end
+	if look.candles then
+		for _, npc in StoryConfig.NPCs do
+			local place = (look.npcs and look.npcs[npc.id]) or npc.position
+			glow(piece(parent, "Candle", place + Vector3.new(2.5, 0, -1), Vector3.new(0.4, 1.2, 0.4), FLAME, Enum.Material.Neon), 10)
+		end
+	end
+	if look.boards then boardUp(parent) end
+	if look.palisade then buildPalisade(parent) end
+end
+
+-- Everybody walks to where this mood has them, or back to where they live
+local function movePeople(town, places)
+	local npcFolder = town:FindFirstChild("NPCs")
+	if not npcFolder then return end
+	local walk = TweenInfo.new(StoryConfig.TownChangeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+
+	for _, npc in StoryConfig.NPCs do
+		local model = npcFolder:FindFirstChild(npc.id)
+		if model then
+			local place = places[npc.id] or npc.position
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					-- Where this part belongs on the body, remembered from before the first walk
+					local offset = part:GetAttribute("BodyOffset")
+					if not offset then
+						offset = part.Position - npc.position
+						part:SetAttribute("BodyOffset", offset)
+					end
+					TweenService:Create(part, walk, {Position = place + offset}):Play()
+				end
+			end
+		end
+	end
+end
+
+local currentLook = nil
+
+function DialogueManager.applyTownLook(mood: table)
+	local town = workspace:FindFirstChild("LivingStoryTown")
+	if not town or currentLook == mood.name then return end
+	currentLook = mood.name
+	local look = mood.town or {}
+	local rise = TweenInfo.new(StoryConfig.TownChangeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local depth = Vector3.new(0, StoryConfig.Palisade.height + 14, 0)
+
+	-- The old mood sinks into the ground
+	local old = town:FindFirstChild("MoodLook")
+	if old then
+		old.Name = "OldMoodLook"
+		for _, part in old:GetChildren() do
+			TweenService:Create(part, rise, {Position = part.Position - depth}):Play()
+		end
+		task.delay(StoryConfig.TownChangeTime, function() old:Destroy() end)
+	end
+
+	-- And the new one comes out of it
+	local folder = Instance.new("Folder")
+	folder.Name = "MoodLook"
+	buildLook(folder, look)
+	for _, part in folder:GetChildren() do
+		local place = part.Position
+		part.Position = place - depth
+		TweenService:Create(part, rise, {Position = place}):Play()
+	end
+	folder.Parent = town
+
+	movePeople(town, look.npcs or {})
+end
+
+------------------------------------------------------------------------
 -- World mood application
 ------------------------------------------------------------------------
 function DialogueManager.applyWorldMood(mood: table)
 	local lighting = game:GetService("Lighting")
+	DialogueManager.applyTownLook(mood)
 
 	-- Smoothly transition lighting properties
-	local TweenService = game:GetService("TweenService")
 	local tweenInfo = TweenInfo.new(3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
 	TweenService:Create(lighting, tweenInfo, {

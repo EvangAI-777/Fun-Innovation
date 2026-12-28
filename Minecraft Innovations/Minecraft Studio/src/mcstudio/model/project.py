@@ -25,6 +25,7 @@ from .screen import Screen
 from .sound import Sound
 from .structure import ProcessorList, Structure, StructurePiece, StructurePool
 from .terrain import Terrain
+from .texture import Texture
 
 
 def _validate_mod_id(mod_id: str) -> str:
@@ -67,6 +68,7 @@ class ModProject:
     attachments: list[Attachment] = field(default_factory=list)
     packets: list[Packet] = field(default_factory=list)
     screens: list[Screen] = field(default_factory=list)
+    textures: list[Texture] = field(default_factory=list)  # hand-drawn ones. Everything else gets a placeholder
     config: ModConfig | None = None
     structure_pieces: list[StructurePiece] = field(default_factory=list)
     structure_pools: list[StructurePool] = field(default_factory=list)
@@ -216,6 +218,15 @@ class ModProject:
         self.screens.append(screen)
         return screen
 
+    def add_texture(self, texture: Texture) -> Texture:
+        if self.get_texture(texture.texture_id):
+            raise ValueError(f"Duplicate texture ID: {texture.texture_id!r}")
+        self.textures.append(texture)
+        return texture
+
+    def get_texture(self, texture_id: str) -> Texture | None:
+        return next((t for t in self.textures if t.texture_id == texture_id), None)
+
     def add_advancement(self, advancement: Advancement) -> Advancement:
         if any(a.advancement_id == advancement.advancement_id for a in self.advancements):
             raise ValueError(f"Duplicate advancement ID: {advancement.advancement_id!r}")
@@ -294,6 +305,7 @@ class ModProject:
             "attachments": [a.to_dict() for a in self.attachments],
             "packets": [p.to_dict() for p in self.packets],
             "screens": [s.to_dict() for s in self.screens],
+            "textures": [t.to_dict() for t in self.textures],
             "config": self.config.to_dict() if self.config else None,
             "structure_pieces": [s.to_dict() for s in self.structure_pieces],
             "structure_pools": [s.to_dict() for s in self.structure_pools],
@@ -356,6 +368,8 @@ class ModProject:
             project.add_packet(Packet.from_dict(pd))
         for sd in data.get("screens", []):
             project.add_screen(Screen.from_dict(sd))
+        for td in data.get("textures", []):
+            project.add_texture(Texture.from_dict(td))
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)

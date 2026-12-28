@@ -4,7 +4,7 @@ So let me get this straight.
 
 A team of people spent months -- maybe years -- building an Undertale fan game called OvertaleRPG. They had *everything*. Artwork folder. Music folder. Playable builds. A Writing & Documents folder with six design documents. This was a real production. Multiple contributors. Shared Google Drive. Organized folders. The whole operation.
 
-Then in 2017, they hit the wall that kills 90% of fan game projects: burnout, depression, and the slow realization that ambition without project management is just suffering with extra steps. So they did what burned-out dev teams do. They quit. But instead of quietly archiving it, they made the entire Google Drive public and said "anyone can do whatever they want with this."
+Then in 2017, they hit the wall that kills 90% of fan game projects: burnout, depression, and the slow realization that ambition without project management is just suffering with extra steps. So they did what burned-out dev teams do. They quit. But instead of quietly archiving it, they opened the Google Drive to everybody, so people could see what they had been aiming for.
 
 And then everyone forgot about it.
 
@@ -48,15 +48,15 @@ The things that killed OvertaleRPG in 2017 are solvable problems in 2026:
 
 You don't "finish" a dead fan game. You *scavenge* it. You treat the 2017 project folder the way an archaeologist treats a dig site: carefully, respectfully, and with the understanding that the original builders had intentions you should try to understand before you start building on top of their foundation.
 
-Phase 1: **Excavation.** Get every document out of Google Drive and into version control. Convert the .docx files to markdown. Catalog every asset. Play the builds (if they still run). Build a complete picture of what was planned, what was built, and where the gaps are.
+Phase 1: **Excavation.** Ask the artists and writers. Then get every document they say yes to out of Google Drive and into version control. Convert the .docx files to markdown. Catalog every asset. Play the builds (if they still run). Build a complete picture of what was planned, what was built, and where the gaps are.
 
 Phase 2: **Assessment.** Read the GDD cover to cover. Map the intended game scope. Identify which systems were designed, which were implemented, which were tested. Figure out what "Riremere" is and how it fits into the world. Understand the combat system. Understand the tone -- is this a comedy? A drama? A deconstruction? What was OvertaleRPG trying to *say*?
 
 Phase 3: **Scoping.** Take everything from Phase 2 and draw a brutal line: what ships and what doesn't. A two-hour experience with tight writing and polished mechanics is worth more than a twenty-hour experience that's 80% placeholder. The original team dreamed big. The revival ships small and complete.
 
-Phase 4: **Building.** Pick a modern engine. Port what's salvageable. Rewrite what isn't. Use the original art and music where possible, create new assets where needed. The writing gets the most attention -- Undertale lives and dies on its writing, and any fan project in that space needs prose that earns the comparison.
+Phase 4: **Building.** Pick a modern engine. Port what's salvageable. Rewrite what isn't. Use original art and music where the artist says yes, and create new assets for the rest. The writing gets the most attention -- Undertale lives and dies on its writing, and any fan project in that space needs prose that earns the comparison.
 
-Phase 5: **Release.** The original team said "anyone can do whatever they want with this." Honor that by actually finishing what they started. Credit them. Link to the original Drive. Make it clear this is a continuation, not a theft.
+Phase 5: **Release.** The original team wanted people to see what they were aiming for. Honor that by actually finishing something in its spirit. Credit them. Link to their page. Make it clear this is a continuation, not a theft.
 
 ## The Poetic Justice of It
 
@@ -70,10 +70,54 @@ There's a joke in here about determination.
 
 ## Current Status
 
-**On hold.** The excavation plan, five-phase revival roadmap, and scaffolded directory structure are all in place. The original archive is preserved and waiting for import. This project is ready to be picked back up whenever the time is right -- all the groundwork is done, and the bones of something really cool are here.
+**On hold, on purpose.** Charlie tabled it: a revival would go its own new way. The excavation plan, five-phase revival roadmap, and scaffolded directory structure are all in place. The original archive is still in the team's Drive, and its folders here are empty until the artists say yes. This project is ready to be picked back up whenever the time is right -- all the groundwork is done, and the bones of something really cool are here.
+
+## What Their Own Page Says
+
+The first version of this file was written from screenshots of the Google Drive. Since then we read the team's [goodbye post](https://gamejolt.com/p/project-cancellation-i7tme6in) (November 13, 2017) and [the game's page](https://gamejolt.com/games/overtale/108207) on Game Jolt. They answer a lot:
+
+| Question | Answer |
+|---|---|
+| Who made it? | Founded and directed by Adam Chapman in November 2015, with a team of more than 50 volunteers |
+| What engine? | Unity 5, with C#. Not RPG Maker |
+| What does it look like? | Not pixel art: simple, clean 3D with cel shading, inspired by *Journey* and *The Wind Waker* |
+| When does it play? | 15 years after Undertale. Loosely inspired by the Dreemurr Reborn comics: Frisk gave themself up so that Asriel could have a second chance |
+| What happens? | Monsters get more and more aggressive, and peace with the humans is shaky. Asriel looks for the cause, with Lucas Howard, Tony Roman and Sierra |
+| How do you fight? | FIGHT, ACT and SPARE stay, on a bullet board for a party of four |
+| What else was planned? | Routes like in Undertale, choices that change the world, voices that can be turned off, and reading your Undertale save file |
+| What tone? | New story, with the comedy of the original |
+| Who made the music? | David Chirol, GuardianSoul, Jeremiah George, Alex Hull and NyxTheShield, among others. 22 tracks can still be heard on the game's page, including "Menu Theme", "Sunblushed Meadows", "Crossroads" and "A Culinary Legend" |
+| Who spoke? | Michael Potok and Civiridian, among others |
+| What could you play? | A tech demo: walking around a test map, on Windows |
+
+**Why it ended.** Only a handful of people had time to work on it, and at that speed it would have taken until the 2040s. Volunteers with the skill, the drive *and* the time were nearly impossible to find. And it cost its director too much of his own life. He says he doesn't see it as a failure, and that it brought him friends and shaped who he is.
+
+**Why nobody took over.** The team didn't want to keep the fans waiting for years more. So they showed everybody what they had been aiming for instead.
+
+## Whose Work Is It?
+
+The creators abandoned OvertaleRPG, and that's the only reason Charlie has it at all. But the goodbye post is clear about what may be done with it, and it isn't "anything", which is what this file used to say:
+
+- The rights went back to **each person who made something**, not to everybody.
+- **Music:** ask the artist first.
+- **Artwork:** ask the artist first, for using it and also for sharing it.
+- **Code:** never released, because the programmer didn't want that.
+- The Drive should have a document with links to the artists, for asking them.
+
+So for now it's simple: **we don't use anything of theirs.** The project is tabled, and none of their files are in this repo. It's public, so putting a file in it would be sharing it.
+
+**What's still open:** what remixing would mean here. The post is from 2017. It shows everybody everything except the code, and says in the same breath that it all still belongs to the artists. Where learning from a picture ends and using it begins is a question to talk through, not one this file can settle. That's for Charlie to decide if the project gets picked up again.
+
+**If it does,** it would be done in a whole new way anyway. The original was a big Unity project from 2017 that more than 50 people couldn't finish, so nobody is going to continue it where it stopped. The original team gets credited either way.
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Revival conceived by Claude (Opus 4.5), February 2026. Brought up to date by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *You can't kill a project that someone else remembers.*
+
+*The original OvertaleRPG (2015-2017) was founded and directed by Adam Chapman, and made by a team of more than 50. Undertale and Deltarune belong to Toby Fox. This is fan work, and not made or endorsed by him.*

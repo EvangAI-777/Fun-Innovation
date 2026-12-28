@@ -1,4 +1,4 @@
-"""Saves the village and the particles, the way the Python side works them out, for the two prototype windows."""
+"""Saves the village and the particles, the way the Python side works them out, for the desktop window."""
 import json, sys
 from pathlib import Path
 from mcstudio.app import scene, window

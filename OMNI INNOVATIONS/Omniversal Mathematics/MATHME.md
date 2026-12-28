@@ -1,5 +1,23 @@
 # Omnidirectional Mathematics — Notation Specification
 
+## The Playground
+
+[`omniversal-mathematics.html`](./omniversal-mathematics.html) (v1.0.0) is five rooms of math you can touch. Open it in any browser: no installation, no internet, one file.
+
+| Room | What you can do there |
+|------|----------------------|
+| **Proofs** | See why Pythagoras is right by sliding four triangles. Why odd numbers add up to squares, why a triangle always has 180°, why every half circle hides a right angle. And build an equal triangle and the middle of a line with only a compass, like Euclid did |
+| **Numbers** | The prime spiral, times tables on a circle, Euclid cutting rectangles into squares, and the 3n + 1 mystery that nobody has solved |
+| **Algebra** | Ten groups with their tables: turns and flips, clocks, light switches, orders of three things, quaternions. Click moves and watch what they build together, on the shape itself |
+| **Paths in 3D** | Write a path in the notation below, with symbols or words, and see it in 3D. Height is the dimension, direction is the angle. Voids jump, boundaries get a triangle, parallel paths run side by side |
+| **Categories** | Sets as dots, functions as arrows. Send an element along every way at once, and see whether the diagram commutes. With the product, find the one arrow that fits |
+
+Every room works with the mouse, a finger and the keyboard, and the page says in words what the picture shows.
+
+How paths become 3D: every operation walks one length ahead, in the direction `θ + φ` (plus 90° in orthogonal mode, and backwards with negative polarity), at the height `d`. `∅` goes back to the middle.
+
+The rest of this file is the notation itself.
+
 ## Overview
 
 Omnidirectional Mathematics is a formal notation system for describing transformations across dimensional spaces. Where conventional mathematics operates within a fixed dimensional framework (the reals, the complex plane, n-dimensional Euclidean space), Omnidirectional Mathematics treats dimensionality itself as a variable -- something you move through, not something you're trapped in.
@@ -297,3 +315,11 @@ This is equivalent to the Unicode form:
 ```
 Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm
 ```
+
+## A Small Repo of Its Own
+
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. The app is one HTML file, so you can even take only that. Its tests are in the big repo, in [`tests/omniversal`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/omniversal). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+
+---
+
+*The notation was written with Claude, February 2026, and extended by Claude (Opus 4.6) and Charlie, March-April 2026. The playground was built by Claude (Opus 5.6) and Charlie, December 2026.*

@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Omniversal Mathematics</title>
+<meta name="description" content="Five rooms of math you can touch: proofs without words, number theory, groups, Omnidirectional paths in 3D, and category theory diagrams. No dependencies.">
+<meta name="theme-color" content="#06060e">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --void: #06060e; --panel: #10102a; --input: #0e0e24; --text: #e0e0f0; --dim: #9898b8; --line: #252550; --accent: #c084fc; --blue: #88c0d0; --gold: #ebcb8b; --green: #a3be8c; --red: #e08a93; }
+body { background: var(--void); color: var(--text); font: 16px/1.5 'Segoe UI', system-ui, -apple-system, sans-serif; min-height: 100vh; }
+.skip { position: absolute; top: -100px; left: 16px; background: var(--accent); color: var(--void); padding: 8px 16px; z-index: 9; }
+.skip:focus { top: 0; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px 16px 48px; }
+header { text-align: center; padding: 20px 0 14px; }
+h1 { font-size: 1.7em; letter-spacing: 2px; background: linear-gradient(135deg, var(--accent), #b48ead, var(--gold)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+header p, .hint { color: var(--dim); font-size: .9em; }
+a { color: var(--accent); }
+.home { display: inline-block; font-size: .85em; }
+.tabs, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs { justify-content: center; margin: 12px 0 18px; }
+button, select, input[type=text], input[type=number] { background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: .92em; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-selected=true], button[aria-pressed=true] { background: var(--accent); color: var(--void); border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { max-width: 100%; }
+label:has(select) { max-width: 100%; flex-wrap: wrap; }
+input[type=range] { accent-color: var(--accent); width: 150px; }
+input[type=number] { width: 90px; }
+label { color: var(--dim); font-size: .9em; display: inline-flex; gap: 8px; align-items: center; }
+section.room { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+section.room > * + * { margin-top: 14px; }
+h2 { font-size: 1.25em; color: var(--accent); }
+h3 { font-size: 1.05em; }
+.stage { display: block; width: 100%; max-width: 620px; margin-left: auto; margin-right: auto; background: var(--void); border: 1px solid var(--line); border-radius: 10px; touch-action: none; }
+.stage.free { touch-action: auto; }
+.say { min-height: 3em; }
+.say strong { color: var(--gold); }
+[hidden] { display: none !important; }
+svg text { fill: var(--text); font: 13px 'Segoe UI', system-ui, sans-serif; }
+.grab { cursor: grab; }
+.scroll { overflow-x: auto; }
+table.cayley { border-collapse: collapse; margin: 0 auto; }
+table.cayley td, table.cayley th { min-width: 34px; height: 34px; text-align: center; font-size: .82em; padding: 2px 5px; border: 1px solid var(--void); white-space: nowrap; }
+table.cayley th button { width: 100%; padding: 4px 6px; }
+table.cayley td { color: #06060e; font-weight: 600; }
+table.cayley td.faded { opacity: .18; }
+table.cayley td.here { outline: 3px solid #fff; outline-offset: -3px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+ol.steps { list-style: none; display: grid; gap: 4px; font-size: .9em; max-height: 260px; overflow-y: auto; }
+ol.steps li { padding: 4px 8px; background: var(--input); border-radius: 6px; }
+ol.steps b { color: var(--gold); }
+.bad { color: var(--red); }
+.good { color: var(--green); }
+@media (max-width: 600px) { main { padding: 10px 10px 40px; } section.room { padding: 12px; } h1 { font-size: 1.3em; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#rooms">Skip to the rooms</a>
+<main>
+<a class="home" href="https://evangai-777.github.io/Fun-Innovation/">Home</a>
+<header>
+  <h1>OMNIVERSAL MATHEMATICS</h1>
+  <p>Five rooms of math you can touch. Nothing to memorize: drag, slide, click, and see why it's true.</p>
+</header>
+<div class="tabs" role="tablist" aria-label="Rooms" id="rooms">
+  <button role="tab" id="tab-proofs" aria-controls="proofs">Proofs</button>
+  <button role="tab" id="tab-numbers" aria-controls="numbers">Numbers</button>
+  <button role="tab" id="tab-algebra" aria-controls="algebra">Algebra</button>
+  <button role="tab" id="tab-paths" aria-controls="paths">Paths in 3D</button>
+  <button role="tab" id="tab-categories" aria-controls="categories">Categories</button>
+</div>
+
+<section class="room" id="proofs" role="tabpanel" aria-labelledby="tab-proofs">
+  <h2>Proofs you can see</h2>
+  <div class="row"><label>Proof <select id="proof-pick"></select></label></div>
+  <p id="proof-claim"></p>
+  <div class="row" id="proof-controls"></div>
+  <svg class="stage" id="proof-stage" viewBox="0 0 460 400" role="img" aria-labelledby="proof-claim proof-say"></svg>
+  <p class="say" id="proof-say" aria-live="polite"></p>
+</section>
+
+<section class="room" id="numbers" role="tabpanel" aria-labelledby="tab-numbers" hidden>
+  <h2>What numbers do when nobody is looking</h2>
+  <div class="row" id="number-pick" role="group" aria-label="Exploration"></div>
+  <div class="row" id="number-controls"></div>
+  <canvas class="stage free" id="number-stage" role="img" aria-labelledby="number-say"></canvas>
+  <p class="say" id="number-say" aria-live="polite"></p>
+</section>
+
+<section class="room" id="algebra" role="tabpanel" aria-labelledby="tab-algebra" hidden>
+  <h2>The group playground</h2>
+  <p class="hint">A group is a set of moves: doing one after the other is again a move, one move does nothing, and every move can be undone. The table shows row, then column. Click the names on top to see what they build together.</p>
+  <div class="row"><label>Group <select id="group-pick"></select></label><button id="group-clear">Clear</button></div>
+  <div class="columns">
+    <div class="scroll" id="group-table"></div>
+    <div>
+      <svg class="stage free" id="group-shape" viewBox="-120 -120 240 240" role="img" aria-label="The shape these moves act on"></svg>
+      <p class="say" id="group-say" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="room" id="paths" role="tabpanel" aria-labelledby="tab-paths" hidden>
+  <h2>Omnidirectional paths in 3D</h2>
+  <p class="hint">Write a path the way <a href="MATHME.md">the notation</a> says, with symbols or words. Height is the dimension, direction is the angle. Drag to turn it.</p>
+  <div class="row"><label for="path-text">Path</label><input type="text" id="path-text" spellcheck="false" style="flex:1;min-width:220px"></div>
+  <div class="row" id="path-examples" role="group" aria-label="Examples"></div>
+  <div class="row" id="path-symbols" role="group" aria-label="Symbols"></div>
+  <canvas class="stage" id="path-stage" tabindex="0" role="img" aria-label="The path in 3D. The steps are listed below. Arrow keys turn it."></canvas>
+  <p id="path-say" aria-live="polite"></p>
+  <ol class="steps" id="path-steps"></ol>
+</section>
+
+<section class="room" id="categories" role="tabpanel" aria-labelledby="tab-categories" hidden>
+  <h2>Category theory diagrams</h2>
+  <p class="hint">Dots are sets, arrows are functions between them. A diagram <em>commutes</em> when every way from one dot to another gives the same answer. Click an element to send it along every way at once. Click an arrow's number to change where it goes.</p>
+  <div class="row"><label>Diagram <select id="cat-pick"></select></label><button id="cat-mix">Mix the arrows</button><button id="cat-fix">Make it commute</button></div>
+  <svg class="stage free" id="cat-stage" viewBox="0 0 460 330" role="img" aria-labelledby="cat-say"></svg>
+  <div class="columns" id="cat-arrows"></div>
+  <p class="say" id="cat-say" aria-live="polite"></p>
+</section>
+</main>
+
+<script id="math">
+// All the math, without any page around it. The tests run exactly this block.
+const MathCore = (() => {
+  // ── Numbers ──
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  function sieve(n) {
+    const prime = new Uint8Array(n + 1).fill(1); prime[0] = 0; if (n > 0) prime[1] = 0;
+    for (let i = 2; i * i <= n; i++) if (prime[i]) for (let j = i * i; j <= n; j += i) prime[j] = 0;
+    return prime;
+  }
+  function factor(n) {
+    const found = [];
+    for (let p = 2; p * p <= n; p++) while (n % p === 0) { found.push(p); n /= p; }
+    if (n > 1) found.push(n);
+    return found;
+  }
+  // 1 in the middle, 2 to its right, then up and around
+  function ulam(n) {
+    if (n === 1) return [0, 0];
+    const ring = Math.ceil((Math.sqrt(n) - 1) / 2), side = 2 * ring, last = (side + 1) ** 2, back = last - n;
+    if (back < side) return [ring - back, -ring];
+    if (back < 2 * side) return [-ring, -ring + (back - side)];
+    if (back < 3 * side) return [-ring + (back - 2 * side), ring];
+    return [ring, ring - (back - 3 * side)];
+  }
+  // Euclid: cut the biggest squares off a rectangle until nothing is left
+  function euclid(a, b) {
+    const steps = [];
+    while (b) { steps.push({ a, b, squares: Math.floor(a / b), rest: a % b }); [a, b] = [b, a % b]; }
+    return steps;
+  }
+  function collatz(n, limit = 1000) {
+    const way = [n];
+    while (n !== 1 && way.length < limit) { n = n % 2 ? 3 * n + 1 : n / 2; way.push(n); }
+    return way;
+  }
+
+  // ── Groups ──
+  function group(name, labels, multiply, moves) {
+    const table = labels.map((_, a) => labels.map((_, b) => multiply(a, b)));
+    return { name, labels, table, moves };
+  }
+  const cyclic = n => group(`Z${n}`, [...Array(n).keys()].map(String), (a, b) => (a + b) % n,
+    { corners: n, of: a => ({ turn: a, flip: false }) });
+  // a < n: turn a steps. a >= n: flip first, then turn a - n steps. The table does the row first, then the column
+  const dihedral = n => group(`D${n}`, [...Array(2 * n).keys()].map(a => a < n ? (a ? `r${a > 1 ? a : ''}` : 'e') : `s${a > n ? 'r' + (a - n > 1 ? a - n : '') : ''}`),
+    (a, b) => {
+      const [turnA, flipA, turnB, flipB] = [a % n, a >= n, b % n, b >= n];
+      return ((flipB ? n - turnA : turnA) + turnB) % n + (flipA !== flipB ? n : 0);
+    }, { corners: n, of: a => ({ turn: a % n, flip: a >= n }) });
+  function permutations(n) {
+    const all = [], go = (left, done) => left.length ? left.forEach((x, i) => go([...left.slice(0, i), ...left.slice(i + 1)], [...done, x])) : all.push(done);
+    go([...Array(n).keys()], []);
+    return all;
+  }
+  function cycles(p) {
+    const seen = new Set(), out = [];
+    p.forEach((_, i) => { const c = []; for (let j = i; !seen.has(j); j = p[j]) { seen.add(j); c.push(j + 1); } if (c.length > 1) out.push(`(${c.join('')})`); });
+    return out.join('') || 'e';
+  }
+  function symmetric(n) {
+    const all = permutations(n), find = new Map(all.map((p, i) => [p.join(), i]));
+    return group(`S${n}`, all.map(cycles), (a, b) => find.get(all[a].map(x => all[b][x]).join()));
+  }
+  function quaternions() {
+    // 1 i j k, then the same with a minus
+    const sign = [[1, 1, 1, 1], [1, -1, 1, -1], [1, -1, -1, 1], [1, 1, -1, -1]];
+    return group('Q8', ['1', 'i', 'j', 'k', '-1', '-i', '-j', '-k'], (a, b) => (a % 4 ^ b % 4) + ((a > 3) !== (b > 3) !== (sign[a % 4][b % 4] < 0) ? 4 : 0));
+  }
+  const product = (g, h) => group(`${g.name} × ${h.name}`, g.labels.flatMap(a => h.labels.map(b => `${a},${b}`)),
+    (a, b) => { const m = h.labels.length; return g.table[Math.floor(a / m)][Math.floor(b / m)] * m + h.table[a % m][b % m]; });
+  const identity = g => g.table.findIndex((row, a) => row.every((x, b) => x === b && g.table[b][a] === b));
+  const inverse = (g, a) => g.table[a].indexOf(identity(g));
+  function order(g, a) { const e = identity(g); let x = a, n = 1; while (x !== e) { x = g.table[x][a]; n++; } return n; }
+  const abelian = g => g.table.every((row, a) => row.every((x, b) => x === g.table[b][a]));
+  function generate(g, some) {
+    const found = new Set([identity(g)]), todo = [...found];
+    while (todo.length) { const x = todo.pop(); for (const s of some) { const y = g.table[x][s]; if (!found.has(y)) { found.add(y); todo.push(y); } } }
+    return [...found].sort((a, b) => a - b);
+  }
+  const normal = (g, sub) => { const inside = new Set(sub); return g.table.every((_, a) => sub.every(s => inside.has(g.table[g.table[a][s]][inverse(g, a)]))); };
+  const center = g => g.table.map((_, a) => a).filter(a => g.table.every((_, b) => g.table[a][b] === g.table[b][a]));
+  const isGroup = g => {
+    const n = g.labels.length, all = [...Array(n).keys()], e = identity(g);
+    return e >= 0 && all.every(a => g.table[a].includes(e) && all.every(b => g.table[a][b] < n && all.every(c => g.table[g.table[a][b]][c] === g.table[a][g.table[b][c]])));
+  };
+
+  // ── Omnidirectional paths, as MATHME.md describes them ──
+  const OPS = [
+    ['⊕', 'ascend', ['ascend', 'asc'], true], ['⊖', 'descend', ['descend', 'desc'], true],
+    ['⟲', 'rotate clockwise', ['rotatecw', 'cw'], true], ['⟳', 'rotate counterclockwise', ['rotateccw', 'ccw'], true],
+    ['⥁', 'rotate space clockwise', ['metacw', 'mcw'], true], ['⥀', 'rotate space counterclockwise', ['metaccw', 'mccw'], true],
+    ['⇄', 'reverse polarity', ['reverse', 'rev']], ['∿', 'wave', ['wave']], ['⊠', 'mark this place', ['intersect', 'mark']],
+    ['∥', 'parallel', ['parallel', 'par']], ['⊥', 'orthogonal', ['orthogonal', 'ortho']], ['◬', 'cross a boundary', ['boundary', 'bound']],
+    ['∞', 'repeats at every scale', ['recurse', 'inf']], ['∅', 'through the void', ['void']],
+  ].map(([symbol, name, words, takes]) => ({ symbol, name, words, takes: !!takes }));
+  const turn = x => ((x % 360) + 360) % 360;
+  const start = () => ({ d: 0, theta: 0, phi: 0, p: 1, wave: 'expanded', b: 0, marks: 0, mode: 'normal' });
+  function apply(state, symbol, n) {
+    const s = { ...state };
+    if (symbol === '⊕') s.d += n;
+    if (symbol === '⊖') s.d -= n;
+    if (symbol === '⟲') s.theta = turn(s.theta + n);
+    if (symbol === '⟳') s.theta = turn(s.theta - n);
+    if (symbol === '⥁') s.phi = turn(s.phi + n);
+    if (symbol === '⥀') s.phi = turn(s.phi - n);
+    if (symbol === '⇄') s.p = -s.p;
+    if (symbol === '∿') s.wave = s.wave === 'expanded' ? 'collapsed' : 'expanded';
+    if (symbol === '⊠') s.marks++;
+    if (symbol === '∥') s.mode = 'parallel';
+    if (symbol === '⊥') s.mode = 'orthogonal';
+    if (symbol === '◬') s.b++;
+    if (symbol === '∅') Object.assign(s, { d: 0, theta: 0, phi: 0, p: 1, wave: 'collapsed', b: 0 });
+    return s;
+  }
+  function parsePath(text) {
+    const parts = text.split(/⟿|-+>/).map(x => x.trim());
+    let [from, body, to] = parts.length === 3 ? parts : parts.length === 1 ? ['α', parts[0], 'ω'] : [];
+    if (body === undefined) return { error: 'A path looks like this: A ⟿ ⊕[3]⟲[90°] ⟿ B' };
+    const steps = []; let state = start(), rest = body;
+    while ((rest = rest.replace(/^[\s,·]+/, ''))) {
+      const word = rest.match(/^[a-z]+/i)?.[0] ?? String.fromCodePoint(rest.codePointAt(0));
+      const op = OPS.find(o => o.symbol === word || o.words.includes(word.toLowerCase()));
+      if (!op) return { error: `I don't know "${word}". Try one of the symbols below.` };
+      rest = rest.slice(word.length);
+      let n;
+      const box = rest.match(/^\s*\[([^\]]*)\]/);
+      if (box) {
+        if (!op.takes) return { error: `${op.symbol} takes no number.` };
+        n = Number(box[1].replace('°', '').trim() || NaN);
+        if (!Number.isFinite(n)) return { error: `"${box[1]}" isn't a number.` };
+        if ('⊕⊖'.includes(op.symbol) && !Number.isInteger(n)) return { error: `${op.symbol} needs a whole number of dimensions.` };
+        rest = rest.slice(box[0].length);
+      } else if (op.takes) n = 1;
+      state = apply(state, op.symbol, n);
+      steps.push({ symbol: op.symbol, name: op.name, n, state });
+      if (steps.length > 200) return { error: 'That is more than 200 steps.' };
+    }
+    return { from: from || 'α', to: to || 'ω', steps, start: start() };
+  }
+  // Every step walks one length ahead. Height is the dimension. Going through the void starts again in the middle
+  function trace(path) {
+    const points = [{ x: 0, y: 0, z: 0, state: path.start }];
+    for (const step of path.steps) {
+      const { state } = step, last = points[points.length - 1];
+      if (step.symbol === '∅') { points.push({ x: 0, y: 0, z: 0, jump: true, step, state }); continue; }
+      const angle = (state.theta + state.phi + (state.mode === 'orthogonal' ? 90 : 0)) * Math.PI / 180;
+      points.push({ x: last.x + state.p * Math.cos(angle), y: last.y - state.p * Math.sin(angle), z: state.d, step, state });
+    }
+    return points;
+  }
+
+  // ── Categories: sets and the functions between them. A function is the list of where 0, 1, 2 ... go ──
+  const compose = (second, first) => first.map(x => second[x]);
+  const run = (arrows, way) => way.map(name => arrows[name].map).reduce((first, second) => compose(second, first));
+  // ways: pairs of routes that should agree. Gives back the first element where they don't
+  function commutes(arrows, ways) {
+    for (const [one, other] of ways) {
+      const a = run(arrows, one), b = run(arrows, other), at = a.findIndex((x, i) => x !== b[i]);
+      if (at >= 0) return { ok: false, at, one, other, a: a[at], b: b[at] };
+    }
+    return { ok: true };
+  }
+
+  return { gcd, sieve, factor, ulam, euclid, collatz, cyclic, dihedral, symmetric, quaternions, product, identity, inverse, order, abelian, generate, normal, center, isGroup,
+    OPS, parsePath, trace, compose, run, commutes };
+})();
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const COLORS = ['#c084fc', '#88c0d0', '#ebcb8b', '#a3be8c', '#e08a93', '#81a1c1', '#d08770', '#b48ead', '#8fbcbb', '#f0abfc', '#93c5fd', '#fde68a'];
+const make = (tag, props = {}, parent) => { const el = Object.assign(document.createElement(tag), props); parent?.append(el); return el; };
+const draw = (tag, attrs = {}, parent, text) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  parent?.append(el); return el;
+};
+// What pages say is built from text, never from typed HTML: **bold** is the only thing in it
+const say = (el, text) => { el.replaceChildren(...text.split('**').map((t, i) => i % 2 ? make('strong', { textContent: t }) : t)); };
+const slider = (parent, text, min, max, value, then, step = 1) => {
+  const label = make('label', {}, parent), out = make('output');
+  label.append(text);
+  const input = make('input', { type: 'range', min, max, step, value }, label);
+  label.append(out); out.textContent = value;
+  input.addEventListener('input', () => { out.textContent = input.value; then(+input.value); });
+  return input;
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── Rooms ──
+const ROOMS = ['proofs', 'numbers', 'algebra', 'paths', 'categories'], shown = {};
+function openRoom(name, focus) {
+  if (!ROOMS.includes(name)) name = 'proofs';
+  for (const room of ROOMS) {
+    const on = room === name, tab = $('tab-' + room);
+    $(room).hidden = !on; tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1;
+    if (on && focus) tab.focus();
+  }
+  history.replaceState(null, '', '#' + name);
+  shown[name]?.();
+}
+ROOMS.forEach((room, i) => {
+  $('tab-' + room).addEventListener('click', () => openRoom(room));
+  $('tab-' + room).addEventListener('keydown', e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ROOMS.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); openRoom(ROOMS[(to + ROOMS.length) % ROOMS.length], true); }
+  });
+});
+
+// ── Proofs ──
+{
+  const stage = $('proof-stage'), controls = $('proof-controls'), out = $('proof-say');
+  let points = {}, step = 0, refresh = () => {}, timer = 0;
+  const poly = (list, fill, more = {}) => draw('polygon', { points: list.map(p => p.join()).join(' '), fill, stroke: '#06060e', 'stroke-width': 1.5, ...more }, stage);
+  const line = (a, b, color = '#e0e0f0', more = {}) => draw('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: color, 'stroke-width': 2, ...more }, stage);
+  const circle = (c, r, color, more = {}) => draw('circle', { cx: c.x, cy: c.y, r, fill: 'none', stroke: color, 'stroke-width': 1.5, ...more }, stage);
+  const name = (p, text, dx = 10, dy = -10) => draw('text', { x: p.x + dx, y: p.y + dy }, stage, text);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const degrees = (at, a, b) => { let d = Math.abs(Math.atan2(a.y - at.y, a.x - at.x) - Math.atan2(b.y - at.y, b.x - at.x)) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+  const wedge = (at, a, b, color, r = 26) => {
+    let from = Math.atan2(a.y - at.y, a.x - at.x), to = Math.atan2(b.y - at.y, b.x - at.x), by = to - from;
+    while (by > Math.PI) by -= 2 * Math.PI; while (by < -Math.PI) by += 2 * Math.PI;
+    draw('path', { d: `M${at.x} ${at.y} L${at.x + r * Math.cos(from)} ${at.y + r * Math.sin(from)} A${r} ${r} 0 0 ${by > 0 ? 1 : 0} ${at.x + r * Math.cos(from + by)} ${at.y + r * Math.sin(from + by)}Z`, fill: color, opacity: .75 }, stage);
+  };
+  // A dot to drag, with the mouse, a finger or the arrow keys
+  function dot(key, keep = p => p) {
+    const p = points[key], el = draw('circle', { cx: p.x, cy: p.y, r: 9, fill: '#c084fc', stroke: '#fff', 'stroke-width': 1.5, class: 'grab', tabindex: 0, role: 'button', 'aria-label': `Point ${key}. Arrow keys move it`, 'data-key': key }, stage);
+    const move = (x, y) => { points[key] = keep({ x: Math.min(445, Math.max(15, x)), y: Math.min(385, Math.max(15, y)) }); show(key); };
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const go = e => { const box = stage.getBoundingClientRect(), k = 460 / box.width; move((e.clientX - box.left) * k, (e.clientY - box.top) * k); };
+      const stop = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+      addEventListener('pointermove', go); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    });
+    el.addEventListener('keydown', e => {
+      const by = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+      if (by) { e.preventDefault(); move(points[key].x + by[0], points[key].y + by[1]); }
+    });
+  }
+  function show(focus) { stage.replaceChildren(); refresh(); if (focus) stage.querySelector(`[data-key="${focus}"]`)?.focus(); }
+  function stepper(texts, paint) {
+    step = 0;
+    const back = make('button', { textContent: 'Back' }, controls), next = make('button', { textContent: 'Next step' }, controls);
+    const go = by => { step = Math.min(texts.length - 1, Math.max(0, step + by)); show(); };
+    back.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
+    refresh = () => { back.disabled = !step; next.disabled = step === texts.length - 1; paint(step); say(out, `${step + 1}/${texts.length}: ${texts[step]}`); };
+  }
+
+  const PROOFS = {
+    'Pythagoras: a² + b² = c²': { claim: 'In a right triangle, the squares on the short sides are together as big as the square on the long side.', start() {
+      let a = 3, b = 5, t = 0;
+      slider(controls, 'a', 1, 6, a, v => { a = v; show(); }); slider(controls, 'b', 1, 6, b, v => { b = v; show(); });
+      const s = slider(controls, 'Slide the triangles', 0, 100, 0, v => { t = v / 100; show(); });
+      const play = make('button', { textContent: 'Play' }, controls);
+      play.addEventListener('click', () => {
+        clearInterval(timer); const to = t < .5 ? 1 : 0;
+        if (calm) { t = to; s.value = t * 100; s.nextSibling.textContent = s.value; return show(); }
+        timer = setInterval(() => { t = to ? Math.min(1, t + .02) : Math.max(0, t - .02); s.value = Math.round(t * 100); s.nextSibling.textContent = s.value; show(); if (t === to) clearInterval(timer); }, 25);
+      });
+      refresh = () => {
+        const all = a + b, k = 340 / all, at = (x, y) => [60 + x * k, 370 - y * k];
+        poly([at(0, 0), at(all, 0), at(all, all), at(0, all)], '#1c1c44');
+        if (t === 0) { poly([at(a, 0), at(all, a), at(b, all), at(0, b)], '#ebcb8b'); draw('text', { x: 222, y: 204 }, stage, 'c²').style.fill = '#06060e'; }
+        if (t === 1) {
+          poly([at(0, b), at(a, b), at(a, all), at(0, all)], '#88c0d0'); poly([at(a, 0), at(all, 0), at(all, b), at(a, b)], '#a3be8c');
+          const [ax, ay] = at(a / 2, b + a / 2), [bx, by] = at(a + b / 2, b / 2);
+          draw('text', { x: ax - 6, y: ay + 5 }, stage, 'a²').style.fill = '#06060e'; draw('text', { x: bx - 6, y: by + 5 }, stage, 'b²').style.fill = '#06060e';
+        }
+        const triangle = (corners, dx, dy) => poly(corners.map(([x, y]) => at(x + dx * t, y + dy * t)), '#c084fc');
+        triangle([[0, 0], [a, 0], [0, b]], 0, 0);
+        triangle([[all, 0], [all, a], [a, 0]], 0, b);
+        triangle([[all, all], [b, all], [all, a]], -b, -a);
+        triangle([[0, all], [0, b], [b, all]], a, 0);
+        say(out, t === 0 ? `Four equal triangles in a big square. What's left over is **c²**. Now slide them.` : t === 1
+          ? `Same big square, same four triangles. What's left over now is **a² + b²** = ${a * a} + ${b * b} = ${a * a + b * b}. So c² is ${a * a + b * b}, and c is ${+Math.sqrt(a * a + b * b).toFixed(3)}.` : 'The triangles only slide. Nothing is added, and nothing goes away.');
+      };
+    } },
+    'Odd numbers make squares: 1 + 3 + 5 + … = n²': { claim: 'Add the first n odd numbers, and you always get a square number.', start() {
+      let n = 5; slider(controls, 'n', 1, 12, n, v => { n = v; show(); });
+      refresh = () => {
+        const k = 340 / n;
+        for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) draw('rect', { x: 60 + x * k + 1, y: 370 - (y + 1) * k + 1, width: k - 2, height: k - 2, rx: 3, fill: COLORS[Math.max(x, y) % COLORS.length] }, stage);
+        say(out, `${[...Array(n)].map((_, i) => 2 * i + 1).join(' + ')} = **${n * n}** = ${n}². Every color is the next odd number: an angle that goes around the square before it.`);
+      };
+    } },
+    'The angles of a triangle: always 180°': { claim: 'Whatever triangle you draw, its three angles make a straight line.', start() {
+      points = { A: { x: 100, y: 310 }, B: { x: 390, y: 310 }, C: { x: 200, y: 110 } };
+      refresh = () => {
+        const { A, B, C } = points, dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, far = s => ({ x: C.x + s * dx / len * 600, y: C.y + s * dy / len * 600 });
+        line(far(-1), far(1), '#7878a0', { 'stroke-dasharray': '6 5' });
+        wedge(A, B, C, COLORS[1]); wedge(B, A, C, COLORS[2]); wedge(C, A, B, COLORS[4]); wedge(C, far(-1), A, COLORS[1]); wedge(C, far(1), B, COLORS[2]);
+        line(A, B); line(B, C); line(C, A);
+        for (const key of 'ABC') { dot(key); name(points[key], key, 12, key === 'C' ? -14 : 24); }
+        const [a, b] = [degrees(A, B, C), degrees(B, A, C)].map(Math.round);
+        say(out, `The dashed line runs along AB. Slide A's angle up to C, and B's too: together with C's own they fill half a turn. **${a}° + ${b}° + ${180 - a - b}° = 180°**. Drag a corner!`);
+      };
+    } },
+    'Thales: a right angle on every half circle': { claim: 'Take any point on a circle, and look at both ends of a diameter. The angle is always 90°.', start() {
+      const M = { x: 230, y: 210 }, R = 160, A = { x: 70, y: 210 }, B = { x: 390, y: 210 };
+      const on = p => { const d = dist(p, M) || 1; return { x: M.x + (p.x - M.x) / d * R, y: M.y + (p.y - M.y) / d * R }; };
+      points = { P: on({ x: 160, y: 60 }) };
+      refresh = () => {
+        const { P } = points; circle(M, R, '#7878a0');
+        wedge(A, M, P, COLORS[1]); wedge(P, A, M, COLORS[1]); wedge(B, M, P, COLORS[2]); wedge(P, B, M, COLORS[2]);
+        line(A, B); line(A, P); line(B, P); line(M, P, '#ebcb8b', { 'stroke-dasharray': '5 4' });
+        name(A, 'A', -22, 5); name(B, 'B', 10, 5); name(M, 'M', -4, 20); dot('P', on);
+        const a = Math.round(degrees(A, B, P));
+        say(out, `MA, MB and MP are equally long, so both small triangles have two equal angles: ${a}° and ${a}°, ${90 - a}° and ${90 - a}°. All four are 180°, so the two at P are half of that: **${a}° + ${90 - a}° = 90°**. Drag P!`);
+      };
+    } },
+    'Build an equal triangle with a compass': { claim: 'Euclid, book 1, number 1: three equal sides, with nothing but a compass and a ruler without numbers.', start() {
+      points = { A: { x: 160, y: 260 }, B: { x: 300, y: 260 } };
+      stepper(['Start with two points, A and B, and a line between them.', 'Put the compass on A and open it to B. Draw the circle.', 'Now the other way around: from B, through A.', 'The circles meet in C. **C is as far from A as B is**, because both are on the first circle. And as far from B as A is, because of the second. So all three sides are equal.'], n => {
+        const { A, B } = points, C = { x: (A.x + B.x) / 2 + (B.y - A.y) * Math.sqrt(3) / 2, y: (A.y + B.y) / 2 - (B.x - A.x) * Math.sqrt(3) / 2 };
+        if (n > 0) circle(A, dist(A, B), COLORS[1]); if (n > 1) circle(B, dist(A, B), COLORS[2]);
+        line(A, B); if (n > 2) { line(A, C); line(B, C); name(C, 'C'); }
+        dot('A'); dot('B'); name(A, 'A', -8, 28); name(B, 'B', -2, 28);
+      });
+    } },
+    'Cut a line in half with a compass': { claim: 'Find the exact middle, and a right angle, without measuring anything.', start() {
+      points = { A: { x: 130, y: 220 }, B: { x: 330, y: 220 } };
+      stepper(['Start with a line from A to B.', 'Draw two circles of the same size, one around A and one around B.', 'They meet in two places, P and Q. Each is **as far from A as it is from B**.', 'Draw the line through P and Q. Fold the picture along it, and A lands on B. So M is the middle, and the angle is 90°.'], n => {
+        const { A, B } = points, r = dist(A, B) * .7 || 1, M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, h = Math.sqrt(r * r - dist(A, M) ** 2), ux = (B.y - A.y) / (dist(A, B) || 1), uy = -(B.x - A.x) / (dist(A, B) || 1);
+        const P = { x: M.x + ux * h, y: M.y + uy * h }, Q = { x: M.x - ux * h, y: M.y - uy * h };
+        if (n > 0) { circle(A, r, COLORS[1]); circle(B, r, COLORS[2]); }
+        line(A, B); if (n > 2) line(P, Q, '#ebcb8b');
+        if (n > 1) for (const [p, text] of [[P, 'P'], [Q, 'Q']]) { circle(p, 4, '#fff', { fill: '#fff' }); name(p, text); }
+        if (n > 2) { circle(M, 4, '#ebcb8b', { fill: '#ebcb8b' }); name(M, 'M'); }
+        dot('A'); dot('B'); name(A, 'A', -8, 28); name(B, 'B', -2, 28);
+      });
+    } },
+  };
+  const pick = $('proof-pick');
+  for (const title of Object.keys(PROOFS)) make('option', { textContent: title, value: title }, pick);
+  const open = () => { clearInterval(timer); controls.replaceChildren(); $('proof-claim').textContent = PROOFS[pick.value].claim; PROOFS[pick.value].start(); show(); };
+  pick.addEventListener('change', open); open();
+}
+
+// ── Numbers ──
+{
+  const stage = $('number-stage'), controls = $('number-controls'), out = $('number-say');
+  let refresh = () => {}, click = null;
+  const paint = work => {
+    const width = stage.clientWidth || 600, k = devicePixelRatio || 1;
+    stage.width = stage.height = Math.round(width * k); stage.style.height = width + 'px';
+    const c = stage.getContext('2d'); c.scale(width * k / 600, width * k / 600); c.font = '13px "Segoe UI", system-ui, sans-serif'; work(c);
+  };
+  stage.addEventListener('click', e => { const box = stage.getBoundingClientRect(); click?.((e.clientX - box.left) * 600 / box.width, (e.clientY - box.top) * 600 / box.width); });
+  const times = list => { const n = new Map(); list.forEach(p => n.set(p, (n.get(p) || 0) + 1)); return [...n].map(([p, e]) => p + (e > 1 ? `^${e}` : '')).join(' × '); };
+
+  const PLAY = {
+    'Prime spiral'() {
+      let side = 61, chosen = 41;
+      slider(controls, 'Size', 11, 151, side, v => { side = v; chosen = Math.min(chosen, side * side); refresh(); }, 10);
+      const box = make('input', { type: 'number', min: 1, value: chosen }), label = make('label', {}, controls); label.append('Look at', box);
+      box.addEventListener('input', () => { const n = Math.floor(+box.value); if (n >= 1 && n <= side * side) { chosen = n; refresh(); } });
+      click = (x, y) => {
+        const cell = 600 / side, half = (side - 1) / 2, cx = Math.floor(x / cell) - half, cy = half - Math.floor(y / cell), ring = Math.max(Math.abs(cx), Math.abs(cy));
+        for (let n = Math.max(1, (2 * ring - 1) ** 2); n <= (2 * ring + 1) ** 2; n++) { const [a, b] = MathCore.ulam(n); if (a === cx && b === cy) { chosen = n; box.value = n; refresh(); return; } }
+      };
+      refresh = () => paint(c => {
+        const prime = MathCore.sieve(side * side), cell = 600 / side, half = (side - 1) / 2; let count = 0;
+        for (let n = 1; n <= side * side; n++) {
+          if (prime[n]) count++;
+          if (!prime[n] && n !== chosen) continue;
+          const [x, y] = MathCore.ulam(n);
+          c.fillStyle = n === chosen ? '#ebcb8b' : '#c084fc'; c.fillRect((x + half) * cell, (half - y) * cell, cell * .86, cell * .86);
+        }
+        say(out, `Write 1 in the middle and wind the numbers around it. Only the ${count} primes up to ${side * side} light up, and they love diagonals. Nobody can fully explain why. **${chosen}** ${chosen === 1 ? 'is neither prime nor made of primes' : prime[chosen] ? 'is prime' : '= ' + times(MathCore.factor(chosen))}. Click a square to look at another.`);
+      });
+    },
+    'Times tables on a circle'() {
+      let by = 2, dots = 200;
+      slider(controls, 'Times', 2, 60, by, v => { by = v; refresh(); }, .5); slider(controls, 'Dots', 10, 400, dots, v => { dots = v; refresh(); }, 10);
+      refresh = () => paint(c => {
+        const at = n => { const a = n / dots * 2 * Math.PI - Math.PI / 2; return [300 + 280 * Math.cos(a), 300 + 280 * Math.sin(a)]; };
+        c.lineWidth = .8;
+        for (let n = 0; n < dots; n++) { c.strokeStyle = `hsl(${n / dots * 360} 70% 70% / .75)`; c.beginPath(); c.moveTo(...at(n)); c.lineTo(...at(n * by % dots)); c.stroke(); }
+        const loops = by - 1;
+        say(out, `${dots} dots, like a clock with ${dots} hours. Every number n has a line to n × ${by}. ${by === 2 ? 'The two times table draws a heart: a **cardioid**, the curve that light draws in a round cup when the lamp stands at its rim.' : Number.isInteger(by) ? `The ${by} times table draws **${loops} leaves**.` : 'Between two whole numbers, one leaf is just being born.'}`);
+      });
+    },
+    'Euclid cuts rectangles'() {
+      let a = 45, b = 28;
+      const field = (text, value, then) => { const label = make('label', {}, controls), input = make('input', { type: 'number', min: 1, max: 9999, value }); label.append(text, input); input.addEventListener('input', () => { const n = Math.floor(+input.value); if (n >= 1 && n <= 9999) { then(n); refresh(); } }); };
+      field('a', a, v => a = v); field('b', b, v => b = v);
+      refresh = () => paint(c => {
+        const long = Math.max(a, b), short = Math.min(a, b), k = 560 / long, steps = MathCore.euclid(long, short), g = MathCore.gcd(a, b);
+        let x = 20, y = 300 - short * k / 2, wide = true, drawn = 0;
+        steps.forEach((s, i) => { for (let j = 0; j < s.squares; j++) {
+          const size = s.b * k; if (drawn++ < 3000) { c.fillStyle = COLORS[i % COLORS.length]; c.fillRect(x, y, Math.max(size - 1, .3), Math.max(size - 1, .3)); }
+          if (size > 40) { c.fillStyle = '#06060e'; c.fillText(s.b, x + size / 2 - 8, y + size / 2 + 4); }
+          if (wide) x += size; else y += size;
+        } wide = !wide; });
+        say(out, `Cut off the biggest square that fits, again and again: ${steps.map(s => `${s.a} = ${s.squares} × ${s.b}${s.rest ? ` + ${s.rest}` : ''}`).join(', ')}. The last square measures both sides exactly, so the greatest common divisor of ${a} and ${b} is **${g}**${g === 1 ? '. They share nothing' : ''}.`);
+      });
+    },
+    'The 3n + 1 mystery'() {
+      let n = 27; const label = make('label', {}, controls), box = make('input', { type: 'number', min: 1, max: 1e6, value: n }); label.append('Start with', box);
+      box.addEventListener('input', () => { const v = Math.floor(+box.value); if (v >= 1 && v <= 1e6) { n = v; refresh(); } });
+      make('button', { textContent: 'Surprise me' }, controls).addEventListener('click', () => { n = 2 + Math.floor(Math.random() * 9998); box.value = n; refresh(); });
+      refresh = () => paint(c => {
+        const way = MathCore.collatz(n), top = Math.max(...way), y = v => 560 - Math.log(v) / Math.log(Math.max(top, 2)) * 510, x = i => 30 + i / Math.max(way.length - 1, 1) * 540;
+        c.strokeStyle = '#252550'; for (let p = 1; p <= top; p *= 10) { c.beginPath(); c.moveTo(30, y(p)); c.lineTo(570, y(p)); c.stroke(); c.fillStyle = '#7878a0'; c.fillText(p.toLocaleString('en'), 32, y(p) - 4); }
+        c.strokeStyle = '#c084fc'; c.lineWidth = 2; c.beginPath(); way.forEach((v, i) => c.lineTo(x(i), y(v))); c.stroke();
+        c.fillStyle = '#ebcb8b'; if (way.length < 150) way.forEach((v, i) => { c.beginPath(); c.arc(x(i), y(v), 2.6, 0, 7); c.fill(); });
+        say(out, `Even? Halve it. Odd? Times 3, plus 1. Starting with **${n}**, it climbs to **${top.toLocaleString('en')}** and needs **${way.length - 1} steps** down to 1. Does every number get there? Every one that anybody ever tried did. A proof is still missing.`);
+      });
+    },
+  };
+  const pick = $('number-pick');
+  for (const title of Object.keys(PLAY)) make('button', { textContent: title }, pick).addEventListener('click', e => {
+    for (const b of pick.children) b.setAttribute('aria-pressed', b === e.currentTarget);
+    controls.replaceChildren(); click = null; PLAY[title](); refresh();
+  });
+  shown.numbers = () => { if (pick.querySelector('[aria-pressed=true]')) refresh(); else pick.firstChild.click(); };
+  addEventListener('resize', () => { if (!$('numbers').hidden) refresh(); });
+}
+
+// ── Algebra ──
+{
+  const { cyclic, dihedral, symmetric, quaternions, product } = MathCore, pick = $('group-pick'), out = $('group-say');
+  const GROUPS = [['Turns of a square', cyclic(4)], ['Turns and flips of a triangle', dihedral(3)], ['Turns and flips of a square', dihedral(4)], ['A clock with 5 hours', cyclic(5)], ['A clock with 12 hours', cyclic(12)],
+    ['Two light switches', product(cyclic(2), cyclic(2))], ['Ways to order three things', symmetric(3)], ['Quaternions', quaternions()], ['Turns and flips of a hexagon', dihedral(6)], ['A clock with 2 hours and one with 3', product(cyclic(2), cyclic(3))]];
+  GROUPS.forEach(([title, g], i) => make('option', { textContent: `${title} (${g.name})`, value: i }, pick));
+  let chosen = [], here = null;
+  function shape(g) {
+    const svg = $('group-shape'); svg.replaceChildren(); svg.style.display = g.moves ? '' : 'none';
+    if (!g.moves) return;
+    const n = g.moves.corners, { turn, flip } = g.moves.of(here ?? MathCore.identity(g));
+    const at = (i, r = 85) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; };
+    if (n > 2) draw('polygon', { points: [...Array(n).keys()].map(i => at(i).join()).join(' '), fill: flip ? '#3a2a55' : '#1c1c44', stroke: '#c084fc', 'stroke-width': 2 }, svg);
+    for (let i = 0; i < n; i++) { const [x, y] = at((flip ? n - i : i) + turn, 85); draw('circle', { cx: x, cy: y, r: 13, fill: COLORS[i % COLORS.length] }, svg); draw('text', { x, y: y + 5, 'text-anchor': 'middle' }, svg, i + 1).style.fill = '#06060e'; }
+    draw('text', { x: 0, y: 5, 'text-anchor': 'middle' }, svg, g.labels[here ?? MathCore.identity(g)]);
+  }
+  function show() {
+    const g = GROUPS[pick.value][1], sub = MathCore.generate(g, chosen), inside = new Set(chosen.length ? sub : g.labels.keys()), size = g.labels.length;
+    const table = make('table', { className: 'cayley' }), top = make('tr', {}, table); make('td', {}, top);
+    make('caption', { className: 'hint', textContent: `${g.name}: first the row, then the column` }, table);
+    g.labels.forEach((text, a) => { const b = make('button', { textContent: text }, make('th', { scope: 'col' }, top)); b.setAttribute('aria-pressed', chosen.includes(a)); b.addEventListener('click', () => { chosen = chosen.includes(a) ? chosen.filter(x => x !== a) : [...chosen, a]; here = a; show(); $('group-table').querySelectorAll('th button')[a].focus(); }); });
+    g.table.forEach((row, a) => {
+      const tr = make('tr', {}, table); make('th', { scope: 'row', textContent: g.labels[a] }, tr);
+      row.forEach((x, b) => { const td = make('td', { textContent: g.labels[x] }, tr); td.style.background = COLORS[x % COLORS.length]; if (!inside.has(a) || !inside.has(b)) td.className = 'faded'; td.addEventListener('click', () => { here = x; shape(g); say(out, `First ${g.labels[a]}, then ${g.labels[b]}, is **${g.labels[x]}**.${g.table[b][a] === x ? '' : ` The other way around it's **${g.labels[g.table[b][a]]}**: the order matters.`}`); }); });
+    });
+    $('group-table').replaceChildren(table); shape(g);
+    if (chosen.length) {
+      const names = chosen.map(a => g.labels[a]), a = chosen[chosen.length - 1];
+      say(out, `**${names.join(' and ')}** build${chosen.length > 1 ? '' : 's'} ${sub.length === size ? 'the whole group' : `a smaller group in it: ${sub.map(x => g.labels[x]).join('; ')}`}. That's ${sub.length} of ${size}, and ${sub.length} always divides ${size}. (Lagrange proved it.) ${sub.length < size ? MathCore.normal(g, sub) ? 'It looks the same from everywhere in the group: it is **normal**. ' : 'Seen from other places in the group it looks different: it isn\'t normal. ' : ''}Do ${g.labels[a]} ${MathCore.order(g, a) === 1 ? 'once' : MathCore.order(g, a) + ' times'}, and nothing has changed. ${g.labels[MathCore.inverse(g, a)]} undoes it.`);
+    } else {
+      const middle = MathCore.center(g);
+      say(out, `${size} moves. ${MathCore.abelian(g) ? 'The order never matters here: the table is its own mirror image. That\'s called **abelian**.' : `The order matters. Only ${middle.length === 1 ? `${g.labels[middle[0]]} gets` : middle.map(x => g.labels[x]).join(', ') + ' get'} along with everybody: that's the **center**.`}`);
+    }
+  }
+  pick.addEventListener('change', () => { chosen = []; here = null; show(); });
+  $('group-clear').addEventListener('click', () => { chosen = []; here = null; show(); });
+  pick.value = 1; show();
+}
+
+// ── Paths in 3D ──
+{
+  const stage = $('path-stage'), text = $('path-text'), list = $('path-steps');
+  let spin = .7, tilt = .45, points = [], path = null;
+  const EXAMPLES = { 'Earth to Celestial Realm': 'Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm', 'Spiral staircase': 'Ground ⟿ ' + '⊕[1]⟲[45°]'.repeat(12) + ' ⟿ Tower', 'Through the void': 'Known ⟿ ⊕[2]⟲[60°]⊕[1]◬∅⊕[5]∿ ⟿ Unknown',
+    'Reality turns, not you': 'Here ⟿ ⊕[1]⥁[30°]⊕[1]⥁[30°]⊕[1]⥁[30°]⊕[1] ⟿ Still_here', 'In words': 'Root -> ascend[3] mark parallel ascend[2] cw[120] boundary -> Branch' };
+  for (const [title, value] of Object.entries(EXAMPLES)) make('button', { textContent: title }, $('path-examples')).addEventListener('click', () => { text.value = value; read(); });
+  for (const op of MathCore.OPS) make('button', { textContent: op.symbol, title: op.name, ariaLabel: op.name }, $('path-symbols')).addEventListener('click', () => {
+    const at = text.selectionStart ?? text.value.length, piece = op.symbol + (op.takes ? '⊕⊖'.includes(op.symbol) ? '[1]' : '[45°]' : '');
+    text.setRangeText(piece, at, text.selectionEnd ?? at, 'end'); text.focus(); read();
+  });
+  const describe = s => `d=${s.d}, θ=${s.theta}°, φ=${s.phi}°, p=${s.p > 0 ? '+1' : '−1'}, ${s.wave}, b=${s.b}${s.mode === 'normal' ? '' : ', ' + s.mode}`;
+  function read() {
+    path = MathCore.parsePath(text.value); list.replaceChildren();
+    const out = $('path-say'); out.className = path.error ? 'bad' : '';
+    if (path.error) { say(out, path.error); points = []; return paint(); }
+    points = MathCore.trace(path);
+    path.steps.forEach(s => { const li = make('li', {}, list); make('b', { textContent: s.symbol + (s.n === undefined ? '' : `[${s.n}${'⊕⊖'.includes(s.symbol) ? '' : '°'}]`) }, li); li.append(` ${s.name} → ${describe(s.state)}`); });
+    const end = points[points.length - 1].state;
+    say(out, path.steps.length ? `From **${path.from}** to **${path.to}** in ${path.steps.length} steps. In the end: ${describe(end)}.` : 'Nothing moves yet. Add a symbol!'); paint();
+  }
+  function paint() {
+    const width = stage.clientWidth || 600, k = devicePixelRatio || 1; stage.width = width * k; stage.height = width * .7 * k; stage.style.height = width * .7 + 'px';
+    const c = stage.getContext('2d'); c.scale(width * k / 600, width * k / 600); c.font = '13px "Segoe UI", system-ui, sans-serif';
+    if (!points.length) return;
+    const mid = key => (Math.min(...points.map(p => p[key])) + Math.max(...points.map(p => p[key]))) / 2, cx = mid('x'), cy = mid('y'), cz = mid('z');
+    const reach = Math.max(1.5, ...points.map(p => Math.hypot(p.x - cx, p.y - cy, p.z - cz))) + (points.some(p => p.state.mode === 'parallel') ? .6 : 0), size = 165 / reach;
+    const flat = ({ x, y, z }) => { x -= cx; y -= cy; z -= cz; const a = x * Math.cos(spin) - y * Math.sin(spin), b = x * Math.sin(spin) + y * Math.cos(spin); return [300 + a * size, 210 + (b * Math.sin(tilt) - z * Math.cos(tilt)) * size]; };
+    // The floors: one for every dimension the path visits
+    const floors = [...new Set(points.map(p => p.z))].slice(0, 12), R = Math.ceil(reach);
+    for (const z of floors) { c.strokeStyle = z === 0 ? '#3a3a70' : '#1c1c40'; c.beginPath(); [[-R, -R], [R, -R], [R, R], [-R, R], [-R, -R]].forEach(([x, y]) => c.lineTo(...flat({ x: cx + x, y: cy + y, z }))); c.stroke(); c.fillStyle = '#7878a0'; c.fillText('d=' + z, ...flat({ x: cx + R, y: cy + R, z })); }
+    const way = (shift, faded) => { for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i]; if (shift && b.state.mode !== 'parallel') continue;
+      const off = p => ({ x: p.x + shift, y: p.y + shift, z: p.z });
+      c.setLineDash(b.jump ? [4, 7] : b.state.wave === 'collapsed' ? [2, 3] : []); c.lineWidth = b.jump ? 1.2 : 3; c.globalAlpha = faded ? .55 : 1;
+      c.strokeStyle = b.jump ? '#7878a0' : b.state.p < 0 ? '#e08a93' : COLORS[i % 2 ? 0 : 1]; c.beginPath(); c.moveTo(...flat(off(a))); c.lineTo(...flat(off(b))); c.stroke();
+    } c.setLineDash([]); c.globalAlpha = 1; };
+    way(.35, true); way(0);
+    points.forEach((p, i) => { const [x, y] = flat(p), mark = p.step?.symbol === '⊠', wall = p.step?.symbol === '◬', edge = i === 0 || i === points.length - 1;
+      c.fillStyle = edge ? '#fff' : mark ? '#ebcb8b' : '#c084fc'; c.beginPath(); c.arc(x, y, edge || mark ? 6 : 3.5, 0, 7); c.fill();
+      if (wall) { c.strokeStyle = '#a3be8c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + 12, y + 8); c.lineTo(x - 12, y + 8); c.closePath(); c.stroke(); }
+      if (p.step?.symbol === '∞') { c.fillStyle = '#ebcb8b'; c.fillText('∞', x + 8, y + 12); }
+      if (edge) { c.fillStyle = '#fff'; c.fillText(i ? path.to : path.from, x + 9, y - 9); } });
+  }
+  stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => { if (stage.hasPointerCapture(e.pointerId)) { spin += e.movementX * .01; tilt = Math.min(1.5, Math.max(0, tilt + e.movementY * .01)); paint(); } });
+  stage.addEventListener('keydown', e => { const by = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (by) { e.preventDefault(); spin += by[0]; tilt = Math.min(1.5, Math.max(0, tilt + by[1])); paint(); } });
+  text.addEventListener('input', read);
+  text.value = EXAMPLES['Earth to Celestial Realm']; read();
+  shown.paths = paint; addEventListener('resize', () => { if (!$('paths').hidden) paint(); });
+}
+
+// ── Categories ──
+{
+  const stage = $('cat-stage'), out = $('cat-say'), pick = $('cat-pick');
+  const DIAGRAMS = {
+    Triangle: { sets: { A: [80, 260, 3], B: [230, 70, 3], C: [380, 260, 3] }, arrows: { f: 'AB', g: 'BC', h: 'AC' }, ways: [[['f', 'g'], ['h']]], free: 'h', about: 'h should be "first f, then g". That is what composition means.' },
+    Square: { sets: { A: [90, 70, 4], B: [370, 70, 3], C: [90, 260, 3], D: [370, 260, 3] }, arrows: { f: 'AB', g: 'BD', h: 'AC', k: 'CD' }, ways: [[['f', 'g'], ['h', 'k']]], about: 'Right and then down should be the same as down and then right.' },
+    'Order of brackets': { sets: { A: [60, 165, 3], B: [175, 70, 3], C: [290, 250, 3, 'below'], D: [405, 165, 3] }, arrows: { f: 'AB', g: 'BC', h: 'CD' }, ways: [[['f', 'g', 'h'], ['f', 'g', 'h']]], about: '(h after g) after f is always h after (g after f). No arrows can break this one. Every category has to have it.' },
+    Product: { sets: { X: [230, 60, 3], 'A×B': [230, 180, 4], A: [70, 265, 2], B: [390, 265, 2] }, arrows: { f: 'X>A', u: 'X>A×B', g: 'X>B', p: 'A×B>A', q: 'A×B>B' }, fixed: { p: [0, 0, 1, 1], q: [0, 1, 0, 1] }, ways: [[['u', 'p'], ['f']], [['u', 'q'], ['g']]], free: 'u', about: 'Whatever f and g are, exactly one u fits: the pair of both. That one sentence is what "pair" means.' },
+  };
+  let diagram, arrows, traced = null;
+  const label = (set, i) => set === 'A×B' ? `${(i >> 1) + 1}${(i & 1) + 1}` : `${set.toLowerCase()}${i + 1}`;
+  const ends = s => s.includes('>') ? s.split('>') : [...s];
+  function load() {
+    diagram = DIAGRAMS[pick.value]; arrows = {}; traced = null;
+    for (const [n, e] of Object.entries(diagram.arrows)) { const [from, to] = ends(e); arrows[n] = { from, to, map: diagram.fixed?.[n]?.slice() ?? Array(diagram.sets[from][2]).fill(0) }; }
+    mix();
+  }
+  const random = n => Math.floor(Math.random() * n);
+  function mix() { for (const [n, a] of Object.entries(arrows)) if (!diagram.fixed?.[n]) a.map = a.map.map(() => random(diagram.sets[a.to][2])); show(); }
+  function fix() {
+    if (diagram === DIAGRAMS.Triangle) arrows.h.map = MathCore.compose(arrows.g.map, arrows.f.map);
+    if (diagram === DIAGRAMS.Product) arrows.u.map = arrows.f.map.map((a, x) => a * 2 + arrows.g.map[x]);
+    if (diagram === DIAGRAMS.Square) {  // k has to undo what h did. Where h sends two together, f has to as well
+      const { f, g, h, k } = arrows, first = {};
+      h.map.forEach((c, a) => { if (c in first) f.map[a] = f.map[first[c]]; else first[c] = a; k.map[c] = g.map[f.map[a]]; });
+    }
+    show();
+  }
+  function show() {
+    stage.replaceChildren();
+    const defs = draw('defs', {}, stage), tip = draw('marker', { id: 'tip', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs); draw('path', { d: 'M0 0L10 5L0 10z', fill: '#9898b8' }, tip);
+    const seen = {};  // set -> elements that the traced one reaches
+    if (traced) {
+      const start = Object.keys(diagram.sets)[0]; (seen[start] = new Set()).add(traced.i);
+      for (let n = 0; n < 4; n++) for (const a of Object.values(arrows)) if (seen[a.from]) for (const x of seen[a.from]) (seen[a.to] ??= new Set()).add(a.map[x]);
+    }
+    for (const [n, a] of Object.entries(arrows)) {
+      const [x1, y1] = diagram.sets[a.from], [x2, y2] = diagram.sets[a.to], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+      draw('line', { x1: x1 + ux * 46, y1: y1 + uy * 46, x2: x2 - ux * 48, y2: y2 - uy * 48, stroke: '#9898b8', 'stroke-width': 2, 'marker-end': 'url(#tip)' }, stage);
+      draw('text', { x: (x1 + x2) / 2 + uy * 14 - 3, y: (y1 + y2) / 2 - ux * 14 + 4 }, stage, n).style.fill = '#ebcb8b';
+    }
+    const first = Object.keys(diagram.sets)[0];
+    for (const [set, [x, y, size, below]] of Object.entries(diagram.sets)) {
+      draw('circle', { cx: x, cy: y, r: 42, fill: '#10102a', stroke: '#c084fc' }, stage); draw('text', { x: below ? x : x - 38, y: below ? y + 57 : y - 30, 'text-anchor': below ? 'middle' : 'end' }, stage, set);
+      for (let i = 0; i < size; i++) {
+        const angle = i / size * 2 * Math.PI - Math.PI / 2, px = x + 23 * Math.cos(angle), py = y + 23 * Math.sin(angle), on = seen[set]?.has(i);
+        const g = draw('g', {}, stage); draw('circle', { cx: px, cy: py, r: 12, fill: on ? '#ebcb8b' : '#252550', stroke: set === first ? '#fff' : 'none' }, g);
+        const t = draw('text', { x: px, y: py + 4, 'text-anchor': 'middle' }, g, label(set, i)); t.style.fontSize = '11px'; if (on) t.style.fill = '#06060e';
+        if (set === first) { g.style.cursor = 'pointer'; for (const [k, v] of Object.entries({ tabindex: 0, role: 'button', 'aria-label': `Send ${label(set, i)} along every way` })) g.setAttribute(k, v); const go = () => { traced = traced?.i === i ? null : { i }; show(); }; g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); stage.querySelectorAll('[role=button]')[i].focus(); } }); }
+      }
+    }
+    const board = $('cat-arrows'); board.replaceChildren();
+    for (const [n, a] of Object.entries(arrows)) {
+      const row = make('div', { className: 'row' }, board); make('strong', { textContent: `${n}: ${a.from} → ${a.to}` }, row);
+      a.map.forEach((to, i) => { const b = make('button', { textContent: `${label(a.from, i)} ↦ ${label(a.to, to)}`, disabled: !!diagram.fixed?.[n] }, row); b.addEventListener('click', () => { a.map[i] = (a.map[i] + 1) % diagram.sets[a.to][2]; const at = [...board.querySelectorAll('button')].indexOf(b); show(); board.querySelectorAll('button')[at].focus(); }); });
+    }
+    const r = MathCore.commutes(arrows, diagram.ways), end = r.ok ? null : arrows[r.one[r.one.length - 1]].to;
+    out.className = 'say ' + (r.ok ? 'good' : 'bad');
+    say(out, r.ok ? `**It commutes!** ${diagram.about}` : `**It doesn't commute.** ${label(first, r.at)} goes to ${label(end, r.a)} along ${r.one.join(', then ')}, but to ${label(end, r.b)} along ${r.other.join(', then ')}. ${diagram.about}`);
+  }
+  for (const title of Object.keys(DIAGRAMS)) make('option', { textContent: title }, pick);
+  pick.addEventListener('change', load); $('cat-mix').addEventListener('click', mix); $('cat-fix').addEventListener('click', fix);
+  load();
+}
+
+openRoom(location.hash.slice(1));
+addEventListener('hashchange', () => openRoom(location.hash.slice(1)));
+</script>
+</body>
+</html>
