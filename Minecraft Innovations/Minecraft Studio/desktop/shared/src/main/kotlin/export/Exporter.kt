@@ -35,7 +35,7 @@ fun subtitleKey(project: ModProject, sound: Sound): String = "subtitles.${projec
 
 /** Writes one mod for one place where it can go: a loader, a data pack or a resource pack. */
 abstract class Exporter(val project: ModProject, val files: Files) {
-    protected val mc = McVersion(project.mcVersion)
+    internal val mc = McVersion(project.mcVersion)
     protected val modId = project.modId
     protected val loot = LootJson(project, mc)
 
