@@ -11,12 +11,12 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.3)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.6.0)
     desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
-  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.1)
+  Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.5.0)
   Omni Writer/            — Creative writing tool (HTML/JS, v2.2.0)
   Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.0)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
@@ -31,13 +31,13 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 7 test suites (2944 tests)
+make test             # Run all 7 test suites (2945 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1635 tests)
-make test-omniversal  # Omniversal suite (465 tests)
+make test-omniversal  # Omniversal suite (466 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
@@ -79,7 +79,18 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
   - **With findings:** put the fixes and all the waiting work on the current PR, update its title and description, and send it to Codex again.
   - **Clean:** merge the current PR (when Charlie said to), then open a new PR with the waiting work.
+  - **It's the same every time.** Charlie said yes to this routine for good on 2026-12-28, so a clean PR gets merged without asking again, unless Charlie says to hold off.
 - **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
+
+## Mishaps to Learn From
+
+Claude's own, so they don't happen twice:
+
+- **Wrote over the past** — While updating docs, Claude replaced older words, version histories, open questions and plans in several projects. Charlie noticed, and they were put back. Look at the removed lines before every commit.
+- **Lost three buttons** — A restyle of the Omniversal Calculator in February 2026 dropped x², |x| and ±. They came back in v1.5.0. After a restyle, count what the old version could do.
+- **Asked and kept going** — Claude asked Charlie a question and went on to the next step without waiting.
+- **Too much at once** — Long runs of work with long reports made it hard for Charlie to step in.
+- **The wrong tone** — When Charlie points at a problem, fix it and say so shortly. No defending.
 
 ## Commit & Push Strategy
 
@@ -198,4 +209,6 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - Projects are organized by creative theme — keep it that way.
 - **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
 - **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
+- **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on.
+- **Keep it simple** — Say things short and plain, so Charlie gets a chance to speak.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
