@@ -20,8 +20,10 @@ from math import ceil
 
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
+from mcstudio.model.look import SIDES
 from mcstudio.validate import Problem
 
+from .look import spread_sides
 from .session import EditSession
 
 M = BlockMaterial
@@ -157,6 +159,14 @@ class BlockEditor(_PropertyEditor):
                          "transparent"):
                 setattr(block, name, getattr(new, name))
             block.tags = [t for t in block.tags if not _is_mining_tag(t)] + new.tags
+
+    def set_sides(self, drag: str | None = None, **sides: str | None) -> None:
+        """Give sides a texture of their own: ``set_sides(ends="ruby_log_top")``, or ``None`` for the block's usual one.
+
+        Sides are up, down, north, south, west and east, and top, bottom, ends, around and all for several at once.
+        """
+        new = {**self.block.sides, **spread_sides(sides)}
+        self.set(drag, sides={side: new[side] for side in SIDES if new.get(side)})
 
     @property
     def tool_level(self) -> str | None:

@@ -19,6 +19,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from mcstudio.model.look import SIDES
 from mcstudio.model.texture import CLEAR, Color, Texture
 from mcstudio.png import read_png, write_png
 
@@ -48,6 +49,14 @@ def hex_color(color: Color) -> str:
 
 def _lit(color: Color, light: float) -> Color:
     return (*(min(255, round(c * light)) for c in color[:3]), color[3])
+
+
+def _smaller(t: Texture, finest: int) -> Texture:
+    if t.width <= finest and t.height <= finest:
+        return t
+    across, down = min(t.width, finest), min(t.height, finest)
+    small = b"".join(bytes(t.at(x * t.width // across, y * t.height // down)) for y in range(down) for x in range(across))
+    return Texture(t.texture_id, across, down, small)
 
 
 class TextureEditor:
@@ -201,22 +210,40 @@ class TextureEditor:
         rows = [t.pixels[y * t.width * 4:(y + 1) * t.width * 4] * times for y in range(t.height)] * times
         return Texture(self.texture_id, t.width * times, t.height * times, b"".join(rows))
 
+    def around(self) -> dict[str, Texture]:
+        """What the top and the two sides in front of a block show, with this texture among them if the block has it anywhere."""
+        from mcstudio.texgen import own_texture
+        project = self.session.project
+        shown = dict.fromkeys(_LIGHT, self.texture)
+        name = self.texture_id.partition("/")[2]
+        block = project.get_block(name) or next((b for b in project.blocks if self.texture_id in {own_texture(project, s) for s in b.sides.values()}), None)
+        if block is None or not block.sides:
+            return shown
+        has = {side: own_texture(project, block.sides[side]) if side in block.sides else f"block/{block.block_id}" for side in SIDES}
+        # Look at it from where this texture is in sight
+        views = [{"top": top, "south": south, "east": east} for top in ("up", "down") for south, east in (("south", "east"), ("north", "west"))]
+        view = next((v for v in views if self.texture_id in {has[side] for side in v.values()}), views[0])
+        for place, side in view.items():
+            other = has[side]
+            if other is None:  # Minecraft's own, which the Studio doesn't have
+                shown[place] = Texture("block/unknown", 1, 1, bytes((150, 150, 150, 255)))
+            elif other != self.texture_id:
+                shown[place] = TextureEditor(self.session, other).texture
+        return shown
+
     def cube(self, finest: int = 32) -> list[tuple[list[tuple[float, float]], Color]]:
         """The block the way it stands in the world: four-cornered shapes and their colors. x goes right and y goes down, one block is 1 long.
 
         A larger picture than ``finest`` loses details here, so that it stays quick.
         """
-        t, shapes = self.texture, []
-        if t.width > finest or t.height > finest:
-            across, down = min(t.width, finest), min(t.height, finest)
-            small = b"".join(bytes(t.at(x * t.width // across, y * t.height // down)) for y in range(down) for x in range(across))
-            t = Texture(self.texture_id, across, down, small)
-        wide, high = 1 / t.width, 1 / t.height
+        shapes, around = [], self.around()
         flat = lambda x, y, z: ((x - z) * 0.866, (x + z) / 2 - y)  # noqa: E731
         corner = {  # where a spot of the picture is on each side
             "top": lambda u, v: flat(u, 1, v), "south": lambda u, v: flat(u, 1 - v, 1), "east": lambda u, v: flat(1, 1 - v, 1 - u),
         }
         for side, light in _LIGHT.items():
+            t = _smaller(around[side], finest)
+            wide, high = 1 / t.width, 1 / t.height
             for y in range(t.height):
                 for x in range(t.width):
                     color = t.at(x, y)
