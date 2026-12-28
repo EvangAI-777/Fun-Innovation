@@ -52,7 +52,7 @@ USED_CLASSES = set((
     "RegisterCapabilitiesEvent RegisterCommandsEvent RegisterMenuScreensEvent "
     "RegisterParticleProvidersEvent RegisterPayloadHandlerEvent RegisterPayloadHandlersEvent "
     "RegisterSpawnPlacementsEvent Registries Registry RegistryAccess RegistryFriendlyByteBuf RegistryObject "
-    "RegistrySupplier ReloadListenerRegistry ResourceManagerReloadListener PackType RenderShape RenderType RenderTypeRegistry ResourceKey ResourceLocation "
+    "RegistrySupplier ReloadListenerRegistry ResourceLoaderEvents ResourceManagerReloadListener PackType RenderShape RenderType RenderTypeRegistry ResourceKey ResourceLocation "
     "RightClickBlock Runtime RuntimeException ServerEntityEvents ServerLevel ServerLevelAccessor "
     "ServerLifecycleEvents ServerLivingEntityEvents ServerPlayConnectionEvents ServerPlayNetworking "
     "ServerPlayer ServerPlayerEvents ServerStartedEvent ServerStartingEvent ServerStoppingEvent "

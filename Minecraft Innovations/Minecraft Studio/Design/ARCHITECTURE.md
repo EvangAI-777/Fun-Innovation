@@ -175,6 +175,22 @@ No-code tools that generate Java/Kotlin source behind the scenes. All visual edi
 - Shape presets: point, sphere, ring, cone, line
 - Generates: `ParticleType` registration + client particle factory + server spawn packet
 
+#### Texture Editor (`src/visual/texture.py`)
+- Pencil, eraser, line, rectangle, bucket, replace, pick, shift, flip, turn, roughen
+- Templates: plain, stone, ore, bricks, planks, gem
+- Live preview on the block in 3D, in a 3x3 tile, in the hand and on a mob
+- Generates: the PNG files of the mod's resources
+
+#### Seed Scrubber (`src/visual/seeds.py`)
+- A slider through seeds, with the biome map, shares of the land and the nearest biome of a kind
+- Teleport to biome transitions: the next border between two biomes, as a `/tp` command
+- The same noise and the same nearest-climate search as Minecraft
+
+#### Server Settings (`src/visual/server.py`)
+- For server owners, no code: every mod's settings with explanation, default and limits
+- Reads what each export says about its settings (`META-INF/mcstudio/<mod_id>.settings.json`)
+- Generates: the mod's config file in the server's folder, JSON or TOML, with the owner's comments kept
+
 ### 6. Export Engine (`src/export/`)
 
 Transforms the Studio project model into modloader-specific projects.
@@ -204,7 +220,7 @@ Each exporter generates a complete, buildable project:
 | Forge (`src/export/forge/`) | Forge Gradle | `@Mod`, `DeferredRegister`, Forge event bus |
 | NeoForge (`src/export/neoforge/`) | ModDevGradle | `@Mod`, NeoForge registry, NeoForge events |
 | Fabric (`src/export/fabric/`) | Fabric Loom | `ModInitializer`, `Registry.register`, Fabric callbacks |
-| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`, Fabric API on Quilt Loader |
+| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions |
 | Architectury (`src/export/architectury/`) | Architectury Loom | Common module on the Architectury API, `@ExpectPlatform`, a small module per loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
 | Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides |
@@ -298,15 +314,17 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Export Engine -- Resource Pack | Standalone resource pack generation | Done |
 | Export Engine -- Multiloader | Architectury project generation | Done |
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
-| Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
+| Java Data Generation | `mcstudio.codegen.datagen` -- `RecipeProvider` and `LootTableProvider` classes, checked against the JSON files | Done |
+| Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib, for whatever isn't drawn yet | Done |
 | Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
-| CLI | 8 commands: new, add-block, add-item, validate, export, info, loaders, window | Done |
+| CLI | 9 commands: new, add-block, add-item, validate, export, info, loaders, window, server | Done |
 | First window | `mcstudio.app` -- one simple version of the explorer, the pictures and the properties, shipped as `mcstudio.exe` | Done |
 | Explorer Panel | A first version in `mcstudio.app.explorer`; the full one comes with the IDE shell | Started (Layer 4) |
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
+| Visual Editors -- Textures, seeds, server settings | `mcstudio.visual.texture`, `seeds` and `server`, with simple panels in the first window | Done |
 | Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
-| Visual Editors -- Panels, Java data generation classes, sync with code | -- | Not started (Layer 6) |
+| Visual Editors -- Panels, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
 | IDE Shell | Compose Desktop, picked after trying the same window in JavaFX too. The first window is in `desktop/compose` | Started (Layer 4) |
 
@@ -314,7 +332,9 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1413 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+1558 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 
 ---
 

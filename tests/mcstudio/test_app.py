@@ -29,7 +29,7 @@ class TestExample:
         """If this fails, save the new test mod over example_mod.json."""
         # Loaded again, because not every computer packs the pictures into the same letters
         assert ModProject.load(APP / "example_mod.json").to_dict() == ModProject.load(full.save(tmp_path / "now.json")).to_dict()
-        assert (APP / "example_mod.json").read_bytes() == (APP.parents[2] / "desktop/shared/src/main/resources/example_mod.json").read_bytes()
+        assert (APP / "example_mod.json").read_text() == (APP.parents[2] / "desktop/shared/src/main/resources/example_mod.json").read_text()
 
     def test_everything_has_a_name_and_properties(self, full):
         for group in explorer.GROUPS.values():

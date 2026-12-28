@@ -96,6 +96,9 @@ class DeferredExporter(JavaModExporter):
         if self._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
+        if self._generates_data:
+            w.add_import(f"{self.pkg}.datagen.{self.cls}DataGenerator")
+            w.line(f"modEventBus.addListener({self.cls}DataGenerator::gather);")
         bus_class, bus_import = self.event_bus
         if project.event_handlers or project.commands:
             w.add_import(bus_import)

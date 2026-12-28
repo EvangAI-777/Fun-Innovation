@@ -5,7 +5,8 @@
 With no names it builds every loader and Minecraft version the exporters support. With --run it then starts
 Minecraft's test server with the mod in it and runs ServerChecks.java there. With --look it opens the game itself,
 runs ClientChecks.java there and leaves screenshots (on a machine without a screen, put xvfb-run in front). It needs Gradle 8.14+, Java 17
-and 21, and downloads Minecraft, so it isn't part of the normal test run.
+and 21, and downloads Minecraft, so it isn't part of the normal test run. With --data it runs the Java data
+generation of an export, and compares what comes out with the JSON files that the export had from the start.
 """
 
 import argparse
@@ -25,7 +26,8 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import JavaModExporter
-from mcstudio.visual import EditSession, StructureEditor, TerrainPreview
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
+from mcstudio.visual import EditSession, SeedScrubber, ServerSettings, StructureEditor, TerrainPreview
 from mcstudio.visual.particle import fly
 
 TERRAIN_SEED = 20260
@@ -167,6 +169,12 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         server.getPlayerList().placeNewPlayer(connection, player);
         return player;"""
     land = TerrainPreview(project.terrain, project.mod_id, TERRAIN_SEED)
+    world = SeedScrubber(EditSession(project)).world(TERRAIN_SEED)
+    border = world.next_border()
+    # A server owner was here
+    settings = ServerSettings.for_project(project, "fabric" if json_config else loader, root / "run")
+    settings.set("general", "max_range", "64")
+    settings.save()
     fill = {
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
@@ -212,6 +220,18 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "STRUCTURE_SET": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.STRUCTURE_SET)",
         "WHICH": "registry.wrapAsHolder(tower), own.dimension(), " if mc.at_least("1.21.4") else "",
         "SEED": str(TERRAIN_SEED),
+        "BIOME_MAP": " ".join(f"{x} {z} {world.biome_at(x, z)}" for x, z in [
+            *((x * 60 + 5000, z * 60 - 300) for x in range(32) for z in range(32)), (border.x, border.z), (-29999000, 12345678)]),
+        # /reload takes over what changed in the file. Forge and NeoForge look at the file by themselves instead
+        "RELOAD": """try {
+                java.nio.file.Path file = Path.of("config", "fullmod.json");
+                Files.writeString(file, Files.readString(file).replace("\\"max_range\\": 64", "\\"max_range\\": 65"));
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            var reload = server.reloadResources(server.getPackRepository().getSelectedIds());
+            server.managedBlock(reload::isDone);
+            check(FullmodConfig.MAX_RANGE/*GET*/ == 65, "reading the settings again, got " + FullmodConfig.MAX_RANGE/*GET*/);""" if json_config else "",
         "DENSITIES": ", ".join(f"{{{x}, {y}, {z}, {land.value(x, y, z)!r}}}" for x, y, z in (
             (0, 0, 0), (7, 63, -5), (-133, 80, 250), (1000, 40, 1000), (-29999, -20, 12345), (3, -50, 3), (64, 100, 64), (5000003, 70, -4000001),
         )),
@@ -340,6 +360,95 @@ def serve(root: Path, log: Path, loader: str, prefix: str = "") -> str | None:
     return None if "SERVER CHECKS PASSED" in text else f"checks failed, see {log}"
 
 
+def generation_project(version: str):
+    """The test mod, plus loot tables with everything that the data generation can say in Java."""
+    project = make_full_project(version)
+
+    def pool(*entries: LootEntry, **more) -> LootPool:
+        return LootPool(entries=list(entries), **more)
+
+    def one(what, item: str = "minecraft:stick", **params) -> LootPool:
+        """One entry with one condition or function."""
+        kind = "condition" if isinstance(what, LootCondition) else "function"
+        return pool(LootEntry(item, **{f"{kind}s": [what], f"{kind}_params": {what.value: params} if params else {}}))
+
+    project.add_loot_table(LootTable("blocks/data", "block", [
+        *(one(c) for c in (LootCondition.SURVIVES_EXPLOSION, LootCondition.SILK_TOUCH, LootCondition.WITHOUT_SILK_TOUCH, LootCondition.MATCH_TOOL)),
+        one(LootCondition.MATCH_TOOL, items=["minecraft:shears", "fullmod:magic_hoe"]), one(LootCondition.MATCH_TOOL, items=["#minecraft:axes"]),
+        *(one(f) for f in (LootFunction.APPLY_BONUS, LootFunction.EXPLOSION_DECAY, LootFunction.COPY_NAME)),
+        pool(LootEntry("magic_gem", 3, 1, 4), rolls_min=2, rolls_max=5, bonus_rolls=1.5, conditions=[LootCondition.RANDOM_CHANCE]),
+    ]))
+    project.add_loot_table(LootTable("entities/data", "entity", [
+        one(LootCondition.KILLED_BY_PLAYER), one(LootCondition.RANDOM_CHANCE_WITH_LOOTING, chance=0.25, looting_multiplier=0.05),
+        one(LootFunction.LOOTING_ENCHANT), one(LootFunction.LOOTING_ENCHANT, "minecraft:bone", min=1, max=3), one(LootFunction.FURNACE_SMELT, "minecraft:beef"),
+    ]))
+    project.add_loot_table(LootTable("chests/data", "chest", [
+        one(LootCondition.RANDOM_CHANCE, chance=0.3), one(LootCondition.BIOME, biomes=["minecraft:plains", "minecraft:desert"]),
+        one(LootCondition.BIOME, biomes=["minecraft:plains"]), one(LootFunction.ENCHANT_RANDOMLY, "minecraft:book"),
+        one(LootFunction.ENCHANT_RANDOMLY, "minecraft:book", enchantments=["minecraft:mending", "minecraft:unbreaking"]),
+        one(LootFunction.SET_NBT, nbt='{Charge:5,name:"a \\"b\\""}'), one(LootFunction.EXPLORATION_MAP, "minecraft:map", zoom=1),
+        pool(LootEntry("minecraft:planks", 2, 3, 3, entry_type=LootEntryType.TAG), LootEntry("", 4, entry_type=LootEntryType.EMPTY),
+             LootEntry("chests/gem", entry_type=LootEntryType.TABLE)),
+    ]))
+    return project
+
+
+def plain(value, key: str = ""):
+    """JSON without the things that can be written in more than one way."""
+    if isinstance(value, dict):
+        kept = {k: plain(v, k) for k, v in value.items()}
+        kept.pop("random_sequence", None)
+        for usual, default in (("category", None), ("group", ""), ("show_notification", True), ("bonus_rolls", 0.0), ("add", False), ("replace", False),
+                               ("count", 1), ("min_count", 1), ("type", "minecraft:generic"), ("destination", "minecraft:on_treasure_maps"),
+                               ("skip_existing_chunks", True)):
+            if usual in kept and (default is None or kept[usual] == default):
+                del kept[usual]
+        if kept.get("type") == "minecraft:constant" and "value" in kept:
+            return kept["value"]
+        if set(kept) == {"item"} or key == "result" and set(kept) == {"id"}:
+            return next(iter(kept.values()))  # {"item": "a"} is the same as "a"
+        return kept
+    if key == "tag" and isinstance(value, str) and value.startswith("{"):
+        return value.replace("'", '"').replace('\\"', '"')  # the same text in other quotes
+    if key == "decoration":
+        return value.removeprefix("minecraft:")
+    if key == "enchantments" and all(isinstance(v, str) for v in value):
+        return sorted(value)
+    if isinstance(value, list):
+        return plain(value[0]) if len(value) == 1 and key in ("items", "biomes", "options", "enchantments", "ingredient") else [plain(v) for v in value]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    return round(float(value), 5)
+
+
+def data(target: str, out: Path) -> str | None:
+    """Run one export's data generation. Returns what went wrong, if anything."""
+    loader, version = target.split("-")
+    root = out / "data" / version / f"fullmod-{loader}"
+    shutil.rmtree(root, ignore_errors=True)
+    project = generation_project(version)
+    export_project(project, loader, out / "data" / version)
+    module = root / "common" if loader == "architectury" else root
+    folder = module / "src/main/resources/data/fullmod"
+    made_by_java = sum(p.read_text().count(word) for p in (module / "src/main/java").rglob("datagen/*Provider.java") for word in (".save(output", "output.accept("))
+    kinds = tuple(McVersion(version).data_dir(k) for k in ("recipes", "loot_tables"))
+    before = {p.relative_to(folder).as_posix(): plain(json.loads(p.read_text())) for kind in kinds for p in (folder / kind).rglob("*.json")}
+    log = out / f"{target}-data.log"
+    if gradle(root, log, ":fabric:generateData" if loader == "architectury" else "generateData"):
+        return f"generating data failed, see {log}"
+    made = root / ("fabric" if loader == "architectury" else "") / "build/datagen/data/fullmod"
+    files = {p.relative_to(made).as_posix(): p for p in made.rglob("*.json")}
+    ours = {name for name in files if name.split("/")[0] in kinds}
+    problems = [f"{name} isn't what the export has:\n{json.dumps(now)}\n{json.dumps(before.get(name))}" for name in sorted(ours)
+                if (now := plain(json.loads(files[name].read_text()))) != before.get(name)]
+    if len(ours) != made_by_java:
+        problems.append(f"{made_by_java} things in the Java code, but {len(ours)} files")
+    if any(not (folder / name).exists() or (folder / name).read_bytes() != files[name].read_bytes() for name in files):
+        problems.append("the files didn't get to the mod's resources")
+    print(f"     {len(ours)} recipes and loot tables from Java, {len(files) - len(ours)} other files", flush=True)
+    return "\n     ".join(problems) or None
+
+
 def look(target: str, out: Path) -> str | None:
     """Play one export in the real game window. Returns what went wrong, if anything."""
     loader, version = target.split("-")
@@ -397,12 +506,13 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="where to put the projects (default: a temporary folder)")
     parser.add_argument("--run", action="store_true", help="also run the server checks")
     parser.add_argument("--look", action="store_true", help="only play in the game window (needs a display)")
+    parser.add_argument("--data", action="store_true", help="only run the Java data generation")
     args = parser.parse_args()
     out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
 
     failed = False
     for target in args.targets:
-        for step in (look,) if args.look else (build, run) if args.run else (build,):
+        for step in (look,) if args.look else (data,) if args.data else (build, run) if args.run else (build,):
             problem = step(target, out)
             print(f"{'FAIL' if problem else 'ok  '} {step.__name__:5} {target}  {problem or ''}".rstrip(), flush=True)
             failed |= bool(problem)

@@ -111,9 +111,21 @@ class TestVersions:
             export_project(project, loader, tmp_path)
         assert not list(tmp_path.iterdir())
 
-    @pytest.mark.parametrize("version", ["1.20.4", "1.21.3"])
-    def test_fabric_and_quilt_use_the_same_library(self, version):
-        assert QuiltExporter.versions[version]["fabric_api"] == FabricExporter.versions[version]["fabric_api"]
+    @pytest.mark.parametrize("version", QuiltExporter.versions)
+    def test_quilt_uses_its_own_library_where_there_is_one(self, exports, version):
+        root = exports["quilt", version]
+        gradle, code = (root / "build.gradle").read_text(), _java(exports["quilt", version], "Fullmod")
+        metadata = json.loads((root / "src/main/resources/quilt.mod.json").read_text())["quilt_loader"]
+        needed = {d["id"] for d in metadata["depends"]}
+        if version == "1.20.4":
+            assert "org.quiltmc.quilted-fabric-api:quilted-fabric-api:" in gradle and "net.fabricmc.fabric-api" not in gradle
+            assert "import org.quiltmc.qsl.base.api.entrypoint.ModInitializer;" in code and "public void onInitialize(ModContainer mod)" in code
+            assert "ResourceLoaderEvents.END_DATA_PACK_RELOAD" in code
+            assert "init" in metadata["entrypoints"] and "main" not in metadata["entrypoints"] and {"quilt_base", "quilted_fabric_api"} <= needed
+        else:
+            # Quilt's library has no version for these yet
+            assert f"net.fabricmc.fabric-api:fabric-api:{FabricExporter.versions[version]['fabric_api']}" in gradle
+            assert "org.quiltmc.qsl" not in code and "main" in metadata["entrypoints"] and "fabric-api" in needed
 
     @pytest.mark.parametrize("older,newer", [("1.20.4", "1.20.10"), ("1.9", "1.21"), ("1.21", "1.21.1")])
     def test_versions_compare_as_numbers(self, older, newer):
@@ -313,7 +325,8 @@ class TestClassNames:
         for (loader, version), root in exports.items():
             for path in root.rglob("*.java"):
                 imports = re.findall(r"^import (?:static )?(?!com\.fullmod)[\w.]*\.(\w+);", path.read_text(), re.M)
-                assert set(imports) <= USED_CLASSES, (loader, version, path.name)
+                # The data generation has a package of its own, where the mod's names can't get in the way
+                assert "DataGenerator" in path.name or path.parent.name == "datagen" or set(imports) <= USED_CLASSES, (loader, version, path.name)
 
 
 class TestSpawns:

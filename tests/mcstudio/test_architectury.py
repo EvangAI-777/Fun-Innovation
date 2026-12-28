@@ -57,7 +57,7 @@ class TestEveryVersion:
         for loader, label in zip(_loaders(version), ("Fabric", "NeoForge", "Forge")):
             names = {p.name for p in (root / loader).rglob("*.java")}
             assert names == {f"Fullmod{label}.java", f"Fullmod{label}Particles.java", "FullmodAttachmentsImpl.java", "FullmodBrewing.java"} | (
-                {"FullmodFabricClient.java", "FullmodFabricBiomes.java"} if loader == "fabric" else set()
+                {"FullmodFabricClient.java", "FullmodFabricBiomes.java", "FullmodDataGenerator.java"} if loader == "fabric" else set()
             )
             code = (root / loader / PACKAGE / loader / f"Fullmod{label}.java").read_text()
             assert "Fullmod.init();" in code
@@ -102,6 +102,7 @@ class TestEveryVersion:
         assert fabric["entrypoints"] == {
             "main": ["com.fullmod.fullmod.fabric.FullmodFabric"],
             "client": ["com.fullmod.fullmod.fabric.FullmodFabricClient"],
+            "fabric-datagen": ["com.fullmod.fullmod.fabric.FullmodDataGenerator"],
         }
         for loader in _loaders(version)[1:]:
             toml = next((root / loader).rglob("*mods.toml")).read_text()
@@ -124,7 +125,9 @@ class TestEveryVersion:
                 assert bare.count(opening) == bare.count(closing), path.name
             imports = re.findall(r"^import (.*);", code, re.M)
             assert len(imports) == len(set(imports)), path.name
-            assert {i.rsplit(".", 1)[1] for i in imports if not i.startswith("com.fullmod")} <= USED_CLASSES, path.name
+            # The data generation has a package of its own, where the mod's names can't get in the way
+            assert "DataGenerator" in path.name or path.parent.name == "datagen" or {
+                i.rsplit(".", 1)[1] for i in imports if not i.startswith("com.fullmod")} <= USED_CLASSES, path.name
 
 
 class TestRepositories:

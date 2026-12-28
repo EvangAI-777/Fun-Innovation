@@ -1,12 +1,12 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.5.1 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.5.2 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.5.1)
+## Where We Are (v0.5.2)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1413 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1558 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -14,15 +14,18 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Th
 - Fabric export: ModInitializer, Registry.register, entity registry, BiomeModifications API, FabricItemGroup creative tab, event callbacks, JSON config loader, advancements, lang file, tag JSONs
 - Forge export: @Mod, DeferredRegister, @SubscribeEvent events, ForgeConfigSpec config, advancements, lang file, tag JSONs
 - NeoForge export: DeferredBlock/DeferredItem/DeferredHolder, NeoForge.EVENT_BUS events, ModConfigSpec config, advancements, lang file, tag JSONs
-- Quilt export: quilt.mod.json, Fabric API on Quilt Loader, ModContainer initializer, event callbacks, JSON config, advancements
+- Quilt export: quilt.mod.json, Quilt's own library (QSL) where it exists and Fabric API on Quilt Loader where it doesn't yet, ModContainer initializer, event callbacks, JSON config, advancements
 - Architectury export: one Gradle project with a common module and a module per loader, Architectury API registries, events, networking and screens, attachments through @ExpectPlatform, biome changes in each loader's own way
 - Data pack export: recipes, loot tables, tags, worldgen JSONs, advancements
 - Resource pack export: pack.mcmeta, blockstate/model JSONs, lang file, textures, sounds.json
-- Placeholder texture generation (stdlib-only PNG writer)
+- Textures: draw them in the Studio, or get placeholders (stdlib-only PNG reader and writer)
+- Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
+- Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
+- Settings for server owners: change a mod's config without code, in the window or in a terminal
 - Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
-- CLI: new, add-block, add-item, validate, export, info, loaders, window
+- CLI: new, add-block, add-item, validate, export, info, loaders, window, server
 
 ## The Layers to 1.0
 
@@ -37,7 +40,8 @@ All core export tasks complete. Every modeled type generates correct output for 
 | Event model (14 event types, per-loader codegen for Fabric/Forge/NeoForge/Quilt) | **Done** |
 | Config model (typed entries with ranges, ForgeConfigSpec/ModConfigSpec + JSON config codegen) | **Done** |
 | Advancement model (display, criteria, triggers, requirements, JSON export) | **Done** |
-| Quilt exporter (quilt.mod.json, Fabric API on Quilt Loader, ModContainer initializer) | **Done** |
+| Quilt exporter (quilt.mod.json, QSL on 1.20.4, Fabric API on Quilt Loader for newer versions, ModContainer initializer) | **Done** |
+| QSL for 1.21.3 and later | Waiting for Quilt: QSL's newest version is for 1.21.1. It's one line here once it exists |
 | Resource pack exporter (pack.mcmeta, models, textures, lang, sounds) | **Done** |
 | Networking model (custom packet definitions, serialization schema) | **Done** |
 | Capability/data attachment model | **Done** |
@@ -65,6 +69,10 @@ Build the editor logic as Python APIs that manipulate the model programmatically
 | Item property editor API (food/tool templates, enchantability presets) | Small | **Done** (`mcstudio.visual.ItemEditor`) |
 | GUI editor API (drag with snapping and guides, slot and field binding, button wiring to packets) | Medium | **Done** (`mcstudio.visual.ScreenEditor`) |
 | Particle editor API (shapes, gradient, sliders, preview with the game's own physics) | Medium | **Done** (`mcstudio.visual.ParticleEditor`) |
+| Texture editor with live preview (paint tools, templates, on the block, in the hand, on a mob) | Medium | **Done** (`mcstudio.visual.TextureEditor`) |
+| Seed scrubbing (biome map per seed, teleport to biome transitions) | Medium | **Done** (`mcstudio.visual.SeedScrubber`) |
+| Settings mode for server owners (a mod's config with explanations and limits, no code) | Medium | **Done** (`mcstudio.visual.ServerFolder`, `mcstudio server`) |
+| Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code | Medium | **Done** (`mcstudio.codegen.datagen`, `gradle generateData`) |
 | Validation engine (cross-reference checking: recipes reference valid items, loot tables reference valid blocks, etc.) | Medium | **Done** (`mcstudio.validate`) |
 | Undo/redo system for model mutations | Medium | **Done** (`mcstudio.visual.EditSession`) |
 
@@ -142,7 +150,6 @@ The Python model and export engine remain as the reference implementation and ca
 | World gen editor panel (biome parameter scatter plot, feature placement preview) | Large | High |
 | GUI/screen editor panel (WYSIWYG layout canvas) | Large | Medium |
 | Particle editor panel (sliders with live preview) | Medium | Medium |
-| Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code (exports already have the JSON files they would write) | Medium | High |
 | Bidirectional sync: visual editor changes update code, code changes update visual editor | Large | Critical |
 
 **Exit criteria:** Every visual editor from the ARCHITECTURE.md exists as an interactive panel. Changes in visual editors generate clean Java/Kotlin code. Hand-edits to generated code are preserved where possible.
@@ -210,7 +217,7 @@ Each layer is a usable product on its own:
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
-- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases).
+- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
@@ -234,3 +241,7 @@ One evening covers all three: build one jar, put it in the `mods` folder of a se
 2. **v1.0: Full IDE (Java/Kotlin)** — jlink/jpackage with embedded JRE. Embedded Minecraft viewport, code editor with hot-reload, full visual editors — everything described in Layers 4-8. The bundled JRE handles it all. Users download an installer, run it, and start creating mods. The complete Roblox-Studio-for-Minecraft vision.
 
 The Python CLI remains available as the modular development/testing harness for contributors and CI. Both distribution channels serve different users, and both will be maintained.
+
+---
+
+*Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*

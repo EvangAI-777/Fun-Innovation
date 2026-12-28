@@ -12,6 +12,9 @@ from mcstudio.codegen.block_entity import generate_block_class, generate_block_e
 from mcstudio.codegen.commands import generate_commands_class
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
+from mcstudio.codegen.datagen import (
+    builder_recipes, builder_tables, generate_data_entry, generate_loot_table_provider, generate_recipe_provider,
+)
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
 from mcstudio.codegen.particles import generate_particle_class
@@ -30,7 +33,7 @@ from mcstudio.model.packet import Packet
 from mcstudio.model.recipe import BrewingRecipe
 from mcstudio.model.project import ModProject
 
-from .base import Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
+from .base import _full_name, _tag_table, Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -72,6 +75,7 @@ class JavaModExporter(Exporter):
         self._write_metadata()
 
         self._write_mod_class()
+        self._write_data_generation()
         if project.blocks:
             self._write_blocks()
         if self._entity_blocks():
@@ -157,6 +161,10 @@ class JavaModExporter(Exporter):
         self.root = root
         self.module = root  # the folder that has the src folder
         self.resources = root / "src" / "main" / "resources"
+        # What the Java data generation can make. The JSON files are there either way
+        tables = [self._name_tools(t, project) for t in self._loot_tables(project)]
+        self.taken_tables = {t.table_id for t in tables}
+        self.data_recipes, self.data_tables = builder_recipes(project), builder_tables(tables, project.mod_id)
 
     # --- What each loader does its own way ---
 
@@ -209,6 +217,45 @@ class JavaModExporter(Exporter):
     @abstractmethod
     def _write_biome_changes(self) -> None:
         """Add the project's features and mob spawns to existing biomes."""
+
+    # --- Data generation ---
+
+    @property
+    def _generates_data(self) -> bool:
+        return bool(self.data_recipes or self.data_tables)
+
+    def _write_data_generation(self) -> None:
+        """Java classes that make the recipes and loot tables again, for whoever goes on in Java."""
+        def full(item_id: str) -> str:
+            return full_item_id(self.project, item_id)
+        if self.data_recipes:
+            self._write_java(f"{self.cls}RecipeProvider", generate_recipe_provider(
+                self.project, self.data_recipes, self.pkg, self.cls, self.mc, full), "datagen")
+        if self.data_tables:
+            self._write_java(f"{self.cls}LootTableProvider", generate_loot_table_provider(
+                self.project, self.data_tables, self.pkg, self.cls, self.mc, full,
+                lambda tag: _tag_table(_full_name(tag, self.project.mod_id), self.taken_tables)), "datagen")
+        self._write_data_entry()
+
+    def _write_data_entry(self) -> None:
+        if self._generates_data:
+            self._write_java(f"{self.cls}DataGenerator", generate_data_entry(
+                self.pkg, self.cls, self.loader_name(), self.mc, bool(self.data_recipes), bool(self.data_tables)), "datagen")
+
+    def _data_task(self, run: str, into: str = "src/main/resources") -> str:
+        """The Gradle task that puts the generated files where the mod has its data."""
+        if not self._generates_data:
+            return ""
+        return f"""
+// Makes the recipes and loot tables from the Java classes in the datagen package
+tasks.register('generateData', Copy) {{
+    dependsOn '{run}'
+    from('build/datagen') {{
+        exclude '.cache/**'
+    }}
+    into file('{into}')
+}}
+"""
 
     # --- Shared pieces ---
 

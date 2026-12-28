@@ -1,8 +1,11 @@
 """Quilt mod project exporter -- generates a complete Quilt Loom Gradle project.
 
 The code is the Fabric exporter's. What differs is the Gradle plugin, the loader, quilt.mod.json and an
-initializer that knows its Quilt ModContainer. It uses Fabric API, which runs on Quilt Loader: Quilt's own
-libraries (QSL) stopped at Minecraft 1.21.1.
+initializer that knows its Quilt ModContainer.
+
+Where Quilt's own library (QSL) has a version for the Minecraft version, the mod is built on that, together with Quilted
+Fabric API, which is Fabric's API made out of QSL. For the others it's Fabric API itself, which runs on Quilt Loader. A new
+QSL only needs a ``qfapi`` line below.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ class QuiltExporter(FabricExporter):
     versions = {
         "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.29.2", "loom": "1.11.1"},
         "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.29.2", "loom": "1.11.1"},
-        "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.29.2", "loom": "1.11.1"},
+        "1.20.4": {"qfapi": "9.0.0-alpha.8+0.97.0-1.20.4", "loader": "0.29.2", "loom": "1.11.1"},
     }
 
     loom_plugin = "org.quiltmc.loom"
@@ -25,6 +28,22 @@ class QuiltExporter(FabricExporter):
 
     def loader_name(self) -> str:
         return "quilt"
+
+    @property
+    def _own_library(self) -> bool:
+        """Whether Quilt has its own library for this Minecraft version."""
+        return "qfapi" in self.pins
+
+    def _api_artifact(self) -> str:
+        if self._own_library:
+            return f"org.quiltmc.quilted-fabric-api:quilted-fabric-api:{self.pins['qfapi']}"
+        return super()._api_artifact()
+
+    def _entrypoints(self) -> dict[str, list[str]]:
+        points = super()._entrypoints()
+        if self._own_library:
+            points = {"init" if name == "main" else name: classes for name, classes in points.items()}
+        return points
 
     def _write_metadata(self) -> None:
         project = self.project
@@ -45,7 +64,8 @@ class QuiltExporter(FabricExporter):
                 "entrypoints": self._entrypoints(),
                 "depends": [
                     {"id": "quilt_loader", "versions": f">={self.pins['loader']}"},
-                    {"id": "fabric-api", "versions": "*"},
+                    {"id": "quilted_fabric_api" if self._own_library else "fabric-api", "versions": "*"},
+                    *([{"id": "quilt_base", "versions": "*"}] if self._own_library else []),
                     {"id": "minecraft", "versions": f"~{project.mc_version}"},
                     {"id": "java", "versions": f">={self.mc.java}"},
                 ],
@@ -53,6 +73,16 @@ class QuiltExporter(FabricExporter):
         })
 
     def _write_mod_class(self) -> None:
+        if self._own_library:
+            w = self._writer("org.quiltmc.loader.api.ModContainer", "org.quiltmc.qsl.base.api.entrypoint.ModInitializer")
+            self._start_mod_class(w, f"public class {self.cls} implements ModInitializer")
+            w.annotation("Override")
+            w.open_block("public void onInitialize(ModContainer mod)")
+            self._write_startup(w)
+            w.close_block()
+            w.close_block()
+            self._write_java(self.cls, w.build())
+            return
         w = self._writer(
             "net.fabricmc.api.ModInitializer",
             "org.quiltmc.loader.api.ModContainer",
@@ -69,3 +99,9 @@ class QuiltExporter(FabricExporter):
         w.close_block()
         w.close_block()
         self._write_java(self.cls, w.build())
+
+    def _write_config_reload(self, w) -> None:
+        if not self._own_library:
+            return super()._write_config_reload(w)
+        w.add_import("org.quiltmc.qsl.resource.loader.api.ResourceLoaderEvents")
+        w.line(f"ResourceLoaderEvents.END_DATA_PACK_RELOAD.register(context -> {self.cls}Config.load());")

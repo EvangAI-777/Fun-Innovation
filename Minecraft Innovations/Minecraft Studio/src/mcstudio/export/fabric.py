@@ -34,6 +34,9 @@ class FabricExporter(JavaModExporter):
 
     # --- Gradle and metadata ---
 
+    def _api_artifact(self) -> str:
+        return f"net.fabricmc.fabric-api:fabric-api:{self.pins['fabric_api']}"
+
     def _maven_lines(self, indent: str) -> str:
         return "".join(f"{indent}maven {{ url = '{url}' }}\n" for url in self.mavens)
 
@@ -56,7 +59,7 @@ dependencies {{
     minecraft 'com.mojang:minecraft:{self.project.mc_version}'
     mappings loom.officialMojangMappings()
     modImplementation '{self.loader_artifact}:{self.pins["loader"]}'
-    modImplementation 'net.fabricmc.fabric-api:fabric-api:{self.pins["fabric_api"]}'
+    modImplementation '{self._api_artifact()}'
 }}
 
 java {{
@@ -67,7 +70,26 @@ tasks.withType(JavaCompile).configureEach {{
     options.encoding = 'UTF-8'
     options.release = {self.mc.java}
 }}
-"""
+{self._data_run()}"""
+
+    def _data_run(self, into: str = "src/main/resources") -> str:
+        """The run that generates data, and the task that uses it."""
+        if not self._generates_data:
+            return ""
+        return f"""
+loom {{
+    runs {{
+        datagen {{
+            inherit server
+            name 'Data Generation'
+            vmArg '-Dfabric-api.datagen'
+            vmArg "-Dfabric-api.datagen.output-dir=${{file('build/datagen')}}"
+            vmArg '-Dfabric-api.datagen.modid={self.project.mod_id}'
+            runDir 'build/datagen-run'
+        }}
+    }}
+}}
+""" + self._data_task("runDatagen", into)
 
     def _settings_gradle(self) -> str:
         return f"""pluginManagement {{
@@ -87,6 +109,8 @@ rootProject.name = '{self.project.mod_id}'
         points = {"main": [f"{self.pkg}.{self.cls}"]}
         if self._has_client_class():
             points["client"] = [f"{self.pkg}.client.{self.cls}Client"]
+        if self._generates_data:
+            points["fabric-datagen"] = [f"{self.pkg}.datagen.{self.cls}DataGenerator"]
         return points
 
     def _write_metadata(self) -> None:
@@ -126,13 +150,16 @@ rootProject.name = '{self.project.mod_id}'
         w.close_block()
         self._write_java(self.cls, w.build())
 
+    def _write_config_reload(self, w) -> None:
+        w.add_import("net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents")
+        w.line(f"ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {self.cls}Config.load());")
+
     def _write_startup(self, w) -> None:
         project = self.project
         if project.config:
-            w.add_import("net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents")
             w.line(f"{self.cls}Config.load();")
             w.comment("/reload reads the settings again, so nobody has to restart a server for them")
-            w.line(f"ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {self.cls}Config.load());")
+            self._write_config_reload(w)
         for present, part in (
             (project.blocks, "Blocks"),
             (self._entity_blocks(), "BlockEntities"),
