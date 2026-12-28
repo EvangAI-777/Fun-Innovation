@@ -7,6 +7,7 @@ And we really do it here: every project is copied into an empty folder, and its 
 The same goes for the small things inside a project: every app, every program, and every part with a use of its own.
 """
 
+import gzip
 import os
 import re
 import shutil
@@ -165,9 +166,15 @@ def test_the_studios_small_tools_work_alone(tmp_path):
     assert (packaging / "chicken.ico").read_bytes() == before
 
 
-def test_the_desktop_windows_pictures_are_up_to_date(tmp_path):
-    pytest.importorskip("tkinter")
+def test_what_the_desktop_window_got_from_python_is_up_to_date(tmp_path):
     desktop = pull_out(STUDIO / "desktop", tmp_path)
+    run(desktop, "tools/save_mods.py", tmp_path, python_path=STUDIO / "src")
+
+    def mods(file):  # without what another Python or zlib says in other letters
+        return re.sub(r'"pixels":"[^"]*"|are damaged \([^"]*', "", gzip.decompress(file.read_bytes()).decode())
+    assert mods(tmp_path / "mods.json.gz") == mods(desktop / "shared/src/test/resources/mods.json.gz")
+
+    pytest.importorskip("tkinter")
     run(desktop, "tools/save_pictures.py", tmp_path, python_path=STUDIO / "src")
     saved = desktop / "shared/src/main/resources"
     for name in ("village.json", "sparkles.json"):
