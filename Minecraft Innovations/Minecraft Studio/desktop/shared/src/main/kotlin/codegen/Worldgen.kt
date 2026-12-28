@@ -111,7 +111,7 @@ private fun oreConfig(feature: PlacedFeature, version: McVersion): Thing = mapOf
     "size" to clamp(feature.size, 0, 64), "discard_chance_on_air_exposure" to 0.0,
     "targets" to listOf(
         "stone_ore_replaceables", "deepslate_ore_replaceables",
-    ).map { mapOf("target" to mapOf("predicate_type" to "minecraft:tag_match", "it" to "minecraft:$it"), "state" to mapOf("Name" to feature.block)) },
+    ).map { mapOf("target" to mapOf("predicate_type" to "minecraft:tag_match", "tag" to "minecraft:$it"), "state" to mapOf("Name" to feature.block)) },
 )
 
 /** `block` is the trunk. A log or wood block gets its own leaves, any other block gets oak leaves. */
@@ -348,5 +348,5 @@ fun generateFabricBiomeModifications(
 }
 
 /** Map feature type to GenerationStep.Decoration constant. */
-private fun featureToGenerationStep(featureType: FeatureType): String = FEATURE_STEPS.getValue(featureType)
+internal fun featureToGenerationStep(featureType: FeatureType): String = FEATURE_STEPS.getValue(featureType)
 
