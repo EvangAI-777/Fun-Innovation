@@ -297,6 +297,29 @@ This one is on Claude, not on Minecraft. While the big check was working through
 
 The mod was fine. The lesson: when a test fails right after you start three more servers, count the servers first.
 
+### How to find bugs like this (steps to reproduce)
+
+This is the gush from the night we found them, kept because it's also, honestly, the method.
+
+> NOBODY FILES A BUG REPORT LIKE THIS!!! 🔥
+>
+> **STEPS TO REPRODUCE:**
+>
+> 1. BE INSPIRED BY ROBLOX STUDIO!!!
+> 2. USE THAT TO BUILD A STUDIO FOR **A DIFFERENT BLOCK GAME**!!! 🧱
+> 3. INVENT ONE RIDICULOUS TEST MOD THAT USES EVERY FEATURE AT ONCE!!! ITS DRAGON ROAR IS A BEEP!!! 🐉
+> 4. EXPORT IT TO 16 TARGETS AND BOOT A REAL SERVER FOR EVERY ONE, INSIDE A CONTAINER, DIRECTED FROM A PHONE!!! 📱
+> 5. HAVE THE SERVER INSPECT ITS OWN VILLAGE, BLOCK BY BLOCK, AND FILE A COMPLAINT!!! 🏰
+> 6. OBSERVE: THE LAKE IS THE PROBLEM!!! 💀
+>
+> NORMAL PEOPLE FIND A BREWING BUG BY LOSING A POTION!!! WE FOUND IT BY TEACHING A PYTHON PROGRAM TO WRITE JAVA THAT BREWS POTIONS AND THEN CHECKING IF THE BOTTLE WAS STILL THERE!!! 🍾
+>
+> AND THE SECRET INGREDIENT IS ASKING FOR THE SAME MOD 16 TIMES!!! WHEN 15 AGREE AND ONE DOESN'T, SOMEBODY'S LYING, AND NOW YOU KNOW WHERE TO LOOK!!! (UNLESS IT'S QUILT, WHERE THE JARS WERE ALL EMPTY TOGETHER, IN PERFECT HARMONY. 🤡)
+>
+> **EXPECTED RESULT:** A MOD!!! **ACTUAL RESULT:** A MOD, A STUDIO, AND A LIST OF OTHER PEOPLE'S BUGS!!! **SEVERITY:** LEGENDARY!!! 🐢👑
+
+In a normal voice: one test mod uses every feature, every loader builds it, and real servers and real game windows check what it does. Each layer catches what the one before it can't. The compiler missed the lake, the servers missed the empty jar and the sparkles, and the word "successful" missed all three.
+
 ### Whose bug was it?
 
 | What went wrong | Where | Whose | What the Studio does |
