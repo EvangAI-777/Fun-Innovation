@@ -394,6 +394,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
 | The Quilt server starts and tests nothing | Our server check | Ours: Quilt's own library has its own switch | Presses the right one |
+| 131 "Couldn't load tag" errors when you leave a world on Quilt 1.20.4 | The log of a real game window | Quilt's library: it rebuilds spare tags after the world is gone, so even Minecraft's own fall damage is "missing". Nothing breaks | Our check skips those lines on Quilt, and only after everything has passed |
 | A crafter in a village is air on 1.20.4 | Our server check, on Forge | Ours: the crafter is still an experiment there, and a world without the experiment leaves it out | The test village only has one from 1.21 on |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 

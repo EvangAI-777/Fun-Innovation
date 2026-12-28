@@ -496,7 +496,11 @@ def look(target: str, out: Path) -> str | None:
         log = out / f"{target}{'-' * bool(name)}{name}-client.log"
         gradle(root, log, f":{name}:runClient" if name else "runClient")
         text = log.read_text(errors="replace")
-        rejected = sorted({line.strip()[:300] for line in text.splitlines() if REJECTED.search(line) and "/DEBUG]" not in line})
+        playing, _, leaving = text.partition("CLIENT CHECKS PASSED")
+        if loader == "quilt":  # its library builds spare tags once the world is gone, and misses that world's biomes
+            leaving = "\n".join(line for line in leaving.splitlines() if "Couldn't load tag" not in line)
+        rejected = sorted({line.strip()[:300] for line in (playing + "\n" + leaving).splitlines()
+                           if REJECTED.search(line) and "/DEBUG]" not in line})
         if rejected:
             problems.append("\n     ".join(["the game rejected:", *rejected[:12]]))
         if "CLIENT CHECKS PASSED" not in text:
