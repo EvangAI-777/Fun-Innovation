@@ -30,3 +30,13 @@
 - [ ] Docs and test counts match the code (we don't downgrade from docs)
 - [ ] No new dependencies, or a reason why
 - [ ] No private information
+
+## Before merging
+
+<!-- Do these again at the very end, on the newest commit. Things change while a PR is open. -->
+
+- [ ] New or changed behavior has tests, and out-of-date tests are updated
+- [ ] Test counts match a fresh `make test`, everywhere they are written (CLAUDE.md, README.md)
+- [ ] The docs of every project this touches say what it does now, versions included
+- [ ] This title and description cover everything in the PR, also what was added later
+- [ ] CI is green and Codex is clean on the newest commit
