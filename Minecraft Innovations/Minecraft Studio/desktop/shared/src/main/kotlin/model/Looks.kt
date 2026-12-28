@@ -83,6 +83,9 @@ data class ColorFilter(
         require(Regex("#[0-9a-fA-F]{6}").matches(tint)) { "A tint looks like #ffd0a0, got ${quoted(tint)}" }
     }
 
+    /** How much red, green and blue the tint lets through. */
+    val glass get() = tint.drop(1).chunked(2).map { it.toInt(16) / 255.0 }
+
     fun data() = mapOf("saturation" to saturation, "contrast" to contrast, "brightness" to brightness, "tint" to tint, "steps" to steps)
 
     companion object {
@@ -267,6 +270,8 @@ data class Potion(val potionId: String, val effects: List<PotionEffect>, val nam
         checkId(potionId, "potion")
     }
 
+    val displayName get() = name.orEmpty().ifEmpty { titled(potionId.substringAfterLast('/')) }
+
     fun data() = mapOf("potion_id" to potionId, "effects" to effects.map { it.data() }, "name" to name)
 
     companion object {
@@ -313,6 +318,8 @@ data class Sound(
         checkId(soundId, "sound")
         require(fixedRange == null || fixedRange.d > 0) { "Fixed range must be > 0, got ${fixedRange!!.shown}" }
     }
+
+    val played get() = variants.ifEmpty { listOf(SoundVariant(soundId, false, 1.0, 1.0, 1, false, 16)) }
 
     fun data() = mapOf("sound_id" to soundId, "subtitle" to subtitle, "variants" to variants.map { it.data() }, "fixed_range" to fixedRange)
 

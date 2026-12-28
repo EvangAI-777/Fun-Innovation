@@ -152,6 +152,9 @@ data class Item(
         require(maxStackSize in 1..64) { "Max stack size must be 1-64, got $maxStackSize" }
     }
 
+    val isFood get() = food != null
+    val isTool get() = tool != null
+
     fun data() = mapOf(
         "item_id" to itemId, "max_stack_size" to maxStackSize, "creative_tab" to creativeTab.id, "fireproof" to fireproof,
         "glint" to glint, "tags" to tags,

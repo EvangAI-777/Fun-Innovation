@@ -113,6 +113,11 @@ data class DensityNode(val nodeId: String, val kind: NodeKind, val inputs: Thing
         }
     }
 
+    /** The name of a node, or a number. */
+    fun input(name: String): Any = inputs[name] ?: 0.0
+
+    fun setting(name: String): Any? = if (name in settings) settings[name] else kind.settings.getValue(name)
+
     fun data() = mapOf("node_id" to nodeId, "kind" to kind.id, "inputs" to inputs, "settings" to settings)
 
     companion object {
@@ -146,6 +151,27 @@ data class Terrain(
     val nodes: List<DensityNode>, val output: Any, val noises: List<Noise>, val seaLevel: Int, val block: String, val fluid: String,
     val topBlock: String, val underBlock: String,
 ) {
+    fun node(id: Any?) = nodes.find { it.nodeId == id }
+
+    fun noise(id: Any?) = noises.find { it.noiseId == id }
+
+    /** The names of all nodes that `source` needs, itself included, each after the ones it needs. */
+    fun usedBy(source: Any): List<String> {
+        val order = mutableListOf<String>()
+        val busy = mutableListOf<String>()
+        fun visit(name: Any) {
+            val node = node(name) ?: return
+            if (name in order) return
+            require(name !in busy) { "goes round in a circle: ${(busy.dropWhile { it != name } + name).joinToString(" -> ")}" }
+            busy += node.nodeId
+            node.kind.inputs.forEach { visit(node.input(it)) }
+            busy.removeAt(busy.lastIndex)
+            order += node.nodeId
+        }
+        visit(source)
+        return order
+    }
+
     fun data() = mapOf(
         "nodes" to nodes.map { it.data() }, "output" to output, "noises" to noises.map { it.data() }, "sea_level" to seaLevel,
         "block" to block, "fluid" to fluid, "top_block" to topBlock, "under_block" to underBlock,
@@ -176,6 +202,8 @@ data class Jigsaw(
         require(top in FACINGS.take(4)) { "top must be north, east, south or west, got ${quoted(top)}" }
     }
 
+    val orientation get() = "${facing}_${if (facing in listOf("up", "down")) top else "up"}"
+
     fun data() = mapOf(
         "x" to x, "y" to y, "z" to z, "facing" to facing, "pool" to pool, "name" to name, "target" to target, "turns_into" to turnsInto,
         "top" to top, "rollable" to rollable,
@@ -201,6 +229,8 @@ data class StructurePiece(
     val pieceId: String, val width: Int, val height: Int, val depth: Int, val blocks: Map<String, String>, val blockData: Thing,
     val jigsaws: List<Jigsaw>,
 ) {
+    val size get() = listOf(width, height, depth)
+
     fun data() = mapOf(
         "piece_id" to pieceId, "width" to width, "height" to height, "depth" to depth, "blocks" to blocks, "block_data" to blockData,
         "jigsaws" to jigsaws.map { it.data() },
@@ -214,6 +244,20 @@ data class StructurePiece(
             )
         }
     }
+}
+
+/** How a piece names a place in it. */
+fun spot(x: Int, y: Int, z: Int) = "$x $y $z"
+
+/** Takes `oak_stairs[facing=north,half=top]` apart into the block and its properties. */
+fun parseState(state: String): Pair<String, Map<String, String>> {
+    if ('[' !in state) return state to emptyMap()
+    val rest = state.substringAfter('[')
+    val pairs = rest.removeSuffix("]").split(",").map { it.split("=") }
+    require(rest.endsWith("]") && pairs.all { it.size == 2 && it.all(String::isNotEmpty) }) {
+        "${quoted(state)} isn't a block. Blocks look like minecraft:oak_stairs[facing=north,half=top]"
+    }
+    return state.substringBefore('[') to pairs.associate { (name, value) -> name.trim() to value.trim() }
 }
 
 enum class ProcessorKind {

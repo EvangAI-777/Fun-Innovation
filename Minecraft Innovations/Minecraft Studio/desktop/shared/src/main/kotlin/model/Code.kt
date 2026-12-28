@@ -51,6 +51,8 @@ data class CommandNode(
         require(permission in 0..4) { "Permission must be 0-4, got $permission" }
     }
 
+    val runs get() = reply != null || bodyLines.isNotEmpty()
+
     fun data(): Thing = mapOf("name" to name).with("argument", argument?.id) +
         listOfNotNull(minValue?.let { "min_value" to it }, maxValue?.let { "max_value" to it }, reply?.let { "reply" to it }) +
         mapOf("permission" to permission, "body_lines" to bodyLines, "children" to children.map { it.data() })
@@ -221,20 +223,18 @@ data class Screen(
         checkId(screenId, "screen")
     }
 
+    fun ofType(type: WidgetType) = widgets.filter { it.widgetType == type }
+
     fun data() = mapOf(
         "screen_id" to screenId, "title" to title, "block" to block, "width" to width, "height" to height,
         "widgets" to widgets.map { it.data() }, "show_player_inventory" to showPlayerInventory,
     )
 
     companion object {
-        /** gem_furnace is called Gem Furnace. */
-        private fun titleOf(id: String) =
-            Regex("[a-z]+").replace(id.replace(Regex("[_./-]+"), " ").trim()) { it.value.replaceFirstChar(Char::uppercaseChar) }
-
         fun read(data: Thing) = Fields(data, "a screen").run {
             val id = text("screen_id")
             Screen(
-                id, text("title", "").ifEmpty { titleOf(id) }, textOrNull("block"), whole("width", 176), whole("height", 166),
+                id, text("title", "").ifEmpty { titled(id.replace(Regex("[_./-]+"), " ").trim()) }, textOrNull("block"), whole("width", 176), whole("height", 166),
                 things("widgets", Widget::read), yes("show_player_inventory", true),
             )
         }

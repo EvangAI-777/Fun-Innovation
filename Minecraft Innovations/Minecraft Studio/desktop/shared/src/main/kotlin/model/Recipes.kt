@@ -8,6 +8,8 @@ package mcstudio.model
  */
 sealed interface Recipe {
     val recipeId: String
+    val result: String
+    val resultNbt: String get() = ""
 
     /** What the file calls this kind of recipe. */
     val type: String
@@ -41,8 +43,8 @@ sealed interface Recipe {
 
 /** On a crafting table, with a place for everything. The key says which item each letter of the pattern is. */
 data class ShapedRecipe(
-    override val recipeId: String, val pattern: List<String>, val key: Map<String, String>, val result: String, val count: Int,
-    val resultNbt: String,
+    override val recipeId: String, val pattern: List<String>, val key: Map<String, String>, override val result: String, val count: Int,
+    override val resultNbt: String,
 ) : Recipe {
     override val type get() = "crafting_shaped"
 
@@ -57,7 +59,7 @@ data class ShapedRecipe(
 }
 
 data class ShapelessRecipe(
-    override val recipeId: String, val ingredients: List<String>, val result: String, val count: Int, val resultNbt: String,
+    override val recipeId: String, val ingredients: List<String>, override val result: String, val count: Int, override val resultNbt: String,
 ) : Recipe {
     override val type get() = "crafting_shapeless"
 
@@ -79,8 +81,8 @@ enum class Stove(val experience: Double, val time: Int) {
 }
 
 data class CookingRecipe(
-    override val recipeId: String, val stove: Stove, val ingredient: String, val result: String, val experience: Number, val cookingTime: Int,
-    val resultNbt: String,
+    override val recipeId: String, val stove: Stove, val ingredient: String, override val result: String, val experience: Number, val cookingTime: Int,
+    override val resultNbt: String,
 ) : Recipe {
     override val type get() = stove.id
 
@@ -91,7 +93,7 @@ data class CookingRecipe(
 }
 
 data class StonecuttingRecipe(
-    override val recipeId: String, val ingredient: String, val result: String, val count: Int, val resultNbt: String,
+    override val recipeId: String, val ingredient: String, override val result: String, val count: Int, override val resultNbt: String,
 ) : Recipe {
     override val type get() = "stonecutting"
 
@@ -101,7 +103,7 @@ data class StonecuttingRecipe(
 }
 
 data class SmithingRecipe(
-    override val recipeId: String, val template: String, val base: String, val addition: String, val result: String, val resultNbt: String,
+    override val recipeId: String, val template: String, val base: String, val addition: String, override val result: String, override val resultNbt: String,
 ) : Recipe {
     override val type get() = "smithing_transform"
 
@@ -114,7 +116,7 @@ data class SmithingRecipe(
  * Turns bottles of one potion into another. `base` and `result` are potions, not items: a splash potion of the base becomes
  * a splash potion of the result. Data packs can't have these, only mods.
  */
-data class BrewingRecipe(override val recipeId: String, val ingredient: String, val result: String, val base: String) : Recipe {
+data class BrewingRecipe(override val recipeId: String, val ingredient: String, override val result: String, val base: String) : Recipe {
     override val type get() = "brewing"
 
     override fun data() = mapOf("type" to type, "recipe_id" to recipeId, "ingredient" to ingredient, "result" to result, "base" to base)
@@ -125,8 +127,8 @@ data class BrewingRecipe(override val recipeId: String, val ingredient: String, 
  * last one have to be empty. `values` sets the type's fields, and those left out get their default.
  */
 data class CustomRecipe(
-    override val recipeId: String, val typeId: String, val ingredients: List<String>, val result: String, val count: Int, val values: Thing,
-    val resultNbt: String,
+    override val recipeId: String, val typeId: String, val ingredients: List<String>, override val result: String, val count: Int, val values: Thing,
+    override val resultNbt: String,
 ) : Recipe {
     override val type get() = "custom"
 

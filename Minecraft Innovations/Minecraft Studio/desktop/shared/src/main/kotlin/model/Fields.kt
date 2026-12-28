@@ -107,6 +107,9 @@ internal fun quoted(text: String): String {
     return quote + text.replace("\\", "\\\\").replace("\n", "\\n").replace("'", if (quote == '\'') "\\'" else "'") + quote
 }
 
+/** `gem_furnace` is called Gem Furnace. */
+internal fun titled(id: String) = Regex("[a-z]+").replace(id.replace('_', ' ')) { it.value.replaceFirstChar(Char::uppercaseChar) }
+
 private val ID = Regex("[a-z][a-z0-9_./-]{0,63}")
 
 internal fun checkId(id: String, what: String) = require(ID.matches(id)) {
