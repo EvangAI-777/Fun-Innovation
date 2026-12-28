@@ -278,6 +278,15 @@ def test_everything_comes_back_from_a_file(session, tmp_path):
     assert again.to_dict() == session.project.to_dict() and again.color_filter == FILTERS["comic"]
 
 
+def test_a_new_picture_never_takes_one_that_is_in_use(session):
+    BlockEditor.create(session, "stone_look")
+    BlockEditor.create(session, "bench").set_sides(top="gems:block/stone_look_2", bottom="ruby_log_top")
+    explorer.add_look(session, "minecraft:stone", explorer.NEW_PICTURE)
+    explorer.draw_side(session, "ruby_log", "up")
+    assert session.project.block_looks[0].variants[0].sides == {"all": "stone_look_3"}
+    assert session.project.get_block("ruby_log").sides == {"up": "ruby_log_top_2"}
+
+
 def test_a_new_look_from_the_window(session):
     explorer.add_look(session, "minecraft:stone", explorer.NEW_PICTURE)
     explorer.add_look(session, "minecraft:stone", explorer.NEW_PICTURE)

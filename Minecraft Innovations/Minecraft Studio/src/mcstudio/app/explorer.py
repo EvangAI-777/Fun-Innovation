@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
+from itertools import chain, count
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.model.look import ColorFilter
 from mcstudio.model.loot import LootTable
 from mcstudio.model.project import ModProject
+from mcstudio.texgen import placeholders
 from mcstudio.visual import BlockEditor, ColorEditor, EditSession, ItemEditor, LookEditor, TextureEditor
 
 GROUPS = {
@@ -143,14 +145,18 @@ def look_choices(project: ModProject) -> list[str]:
     return [NEW_PICTURE, *(b.block_id for b in project.blocks)]
 
 
+def _new_picture(project: ModProject, name: str) -> str:
+    """A name for a picture that nothing else uses yet, so that drawing on it changes nothing else."""
+    taken = {t.texture_id for t in project.textures} | placeholders(project).keys()
+    return next(n for n in chain([name], (f"{name}_{i}" for i in count(2))) if f"block/{n}" not in taken)
+
+
 def add_look(session: EditSession, block_id: str, choice: str) -> None:
     """Another look for a block, next to the ones it has by chance."""
     look = LookEditor.open(session, block_id)
     if choice != NEW_PICTURE:
         return look.add(model=choice)
-    name = f"{block_id.rpartition(':')[2]}_look"
-    taken = {t for v in look.variants for t in v.sides.values()}
-    return look.add(sides={"all": next(n for n in (name, *(f"{name}_{i}" for i in range(2, 999))) if n not in taken)})
+    return look.add(sides={"all": _new_picture(session.project, f"{block_id.rpartition(':')[2]}_look")})
 
 
 SIDE_NAMES = {"up": "Top", "down": "Bottom", "north": "North", "south": "South", "west": "West", "east": "East"}
@@ -161,7 +167,7 @@ def draw_side(session: EditSession, block_id: str, side: str) -> None:
     block = BlockEditor(session, block_id)
     if side in block.block.sides:
         return
-    name = f"{block_id}_{SIDE_NAMES[side].lower()}"
+    name = _new_picture(session.project, f"{block_id}_{SIDE_NAMES[side].lower()}")
     usual = TextureEditor.open(session, f"block/{block_id}")
     picture, drawn = usual.png(), usual.drawn
     with session.change(f"Draw side {side} of {block_id}"):
