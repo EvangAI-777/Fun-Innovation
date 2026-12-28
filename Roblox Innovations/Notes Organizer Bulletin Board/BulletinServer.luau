@@ -127,6 +127,20 @@ local function cutText(text: string, most: number): string
     return if length then text else string.sub(text, 1, broken - 1)
 end
 
+-- Filtering can finish in another order than it started. This gives each edit of a text a number,
+-- and tells afterwards whether it is still the newest one
+local editNumbers: { [any]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function startEdit(target, field: string): () -> boolean
+    local numbers = editNumbers[target] or {}
+    editNumbers[target] = numbers
+    local number = (numbers[field] or 0) + 1
+    numbers[field] = number
+    return function()
+        return numbers[field] == number
+    end
+end
+
 ------------------------------------------------------------------------
 -- Data persistence
 ------------------------------------------------------------------------
@@ -358,13 +372,15 @@ updateNoteEvent.OnServerEvent:Connect(function(player, noteId, newTitle, newBody
 
     newTitle = if type(newTitle) == "string" then cutText(newTitle, 100) else nil
     newBody = if type(newBody) == "string" then cutText(newBody, 2000) else nil
+    local newestTitle = newTitle and startEdit(target, "title")
+    local newestBody = newBody and startEdit(target, "body")
     if newTitle then filterText(player, newTitle) end
     if newBody then filterText(player, newBody) end
     -- Gone in the meantime?
     if playerDataCache[player.UserId] ~= data or not table.find(data.notes, target) then return end
 
-    target.title = newTitle or target.title
-    target.body = newBody or target.body
+    if newestTitle and newestTitle() then target.title = newTitle end
+    if newestBody and newestBody() then target.body = newBody end
     target.modified = os.time()
     buildNote(target)
 
@@ -406,7 +422,7 @@ toggleVisibilityEvent.OnServerEvent:Connect(function(player, noteId)
 end)
 
 -- Create a folder (room)
-createFolderEvent.OnServerEvent:Connect(function(player, folderName)
+createFolderEvent.OnServerEvent:Connect(function(player, folderName, request)
     local data = playerDataCache[player.UserId]
     if not data then return end
     if #data.folders >= Config.MaxRooms then return end
@@ -425,7 +441,8 @@ createFolderEvent.OnServerEvent:Connect(function(player, folderName)
 
     buildRoom(player, folder, #data.folders)
 
-    noteUpdatedEvent:FireAllClients("folderCreated", player.Name, folder.id, visibleText(player.UserId, folderName))
+    noteUpdatedEvent:FireAllClients("folderCreated", player.Name, folder.id, visibleText(player.UserId, folderName),
+        if type(request) == "number" then request else nil)
 end)
 
 -- Delete a folder (room) -- notes move to lobby (no folder)

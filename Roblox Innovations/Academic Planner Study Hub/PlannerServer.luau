@@ -165,6 +165,20 @@ local function cutText(text: string, most: number): string
     return if length then text else string.sub(text, 1, broken - 1)
 end
 
+-- Filtering can finish in another order than it started. This gives each edit of a text a number,
+-- and tells afterwards whether it is still the newest one
+local editNumbers: { [any]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function startEdit(target, field: string): () -> boolean
+    local numbers = editNumbers[target] or {}
+    editNumbers[target] = numbers
+    local number = (numbers[field] or 0) + 1
+    numbers[field] = number
+    return function()
+        return numbers[field] == number
+    end
+end
+
 ------------------------------------------------------------------------
 -- Data persistence
 ------------------------------------------------------------------------
@@ -512,27 +526,24 @@ updateAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId, field
         dueDate = 20,
         dueTime = 20,
     }
-    local found = false
+    local target
     for _, a in data.assignments do
-        found = found or a.id == assignmentId
+        if a.id == assignmentId then target = a end
     end
-    if not found then return end
+    if not target then return end
 
     value = cutText(value, maxLens[field] or 100)
     if field == "abbreviation" then
+        local newest = startEdit(target, field)
         filterText(player, value)
-        if playerDataCache[player.UserId] ~= data then return end
+        -- Gone, or changed again in the meantime?
+        if playerDataCache[player.UserId] ~= data or not table.find(data.assignments, target) or not newest() then return end
     end
 
-    for _, a in data.assignments do
-        if a.id == assignmentId then
-            a[field] = value
-            rebuildPlayerDesk(player)
-            updateLibraryBoard()
-            assignmentUpdatedEvent:FireClient(player, "updated", assignmentId)
-            break
-        end
-    end
+    target[field] = value
+    rebuildPlayerDesk(player)
+    updateLibraryBoard()
+    assignmentUpdatedEvent:FireClient(player, "updated", assignmentId)
 end)
 
 deleteAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId)

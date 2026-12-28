@@ -45,7 +45,8 @@ Lighting.OutdoorAmbient = Color3.fromRGB(50, 55, 65)
 
 local placementMode = false
 local placementPreview: Part? = nil
-local myFolders: { { id: string, name: string } } = {}
+local myFolders: { { id: string, name: string, request: number? } } = {}
+local folderRequests = 0
 
 ------------------------------------------------------------------------
 -- GUI Setup
@@ -429,7 +430,7 @@ local function addFeedEntry(text: string)
     end)
 end
 
-noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, noteTitle)
+noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, noteTitle, request)
     if action == "created" then
         addFeedEntry(authorName .. " pinned: " .. noteTitle)
     elseif action == "updated" then
@@ -441,7 +442,7 @@ noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, note
         -- Resolve pending folder ID for the local player
         if authorName == player.Name then
             for _, f in myFolders do
-                if f.id == "pending" then
+                if f.id == "pending" and f.request == request then
                     f.id = noteId
                     f.name = noteTitle  -- the filtered name, like on the door
                     break
@@ -603,8 +604,10 @@ end)
 newFolderBtn.MouseButton1Click:Connect(function()
     -- Simple text input via a popup approach: use the title input temporarily
     local folderName = "Room " .. tostring(#myFolders + 1)
-    createFolderEvent:FireServer(folderName)
-    table.insert(myFolders, { id = "pending", name = folderName })
+    -- The answers can come back in another order, so each room gets a number
+    folderRequests += 1
+    createFolderEvent:FireServer(folderName, folderRequests)
+    table.insert(myFolders, { id = "pending", name = folderName, request = folderRequests })
     addFeedEntry("Created room: " .. folderName)
 end)
 
