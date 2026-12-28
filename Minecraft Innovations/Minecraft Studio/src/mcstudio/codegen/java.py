@@ -62,7 +62,12 @@ USED_CLASSES = set((
     "SpawnPlacementsRegistry SpriteSet StreamCodec String StringArgumentType SubscribeEvent "
     "SuppressWarnings SwordItem System TagKey TagParser TamableAnimal TemptGoal TextureSheetParticle "
     "TickEvent Tiers ToolMaterial Unpooled UnsupportedOperationException UseBlockCallback Vec3 Void "
-    "WaterAnimal WaterAvoidingRandomStrollGoal"
+    "WaterAnimal WaterAvoidingRandomStrollGoal "
+    # Minecraft 1.21.11 and 26.4
+    "BlockSoundSets BooleanArgument BuiltInClientRegistries ChunkSectionLayer CreativeModeTabEvents EntityRenderers EntityTypes "
+    "ExtendedMenuProvider ExtendedMenuType FabricCreativeModeTab FloatArgument GuiGraphicsExtractor GuiPipeline HolderGetter Identifier IntegerArgument "
+    "ItemStackTemplate KeyEvent PermissionCheck Permissions RenderPipelines ServerLevelEvents SingleQuadParticle StringArgument "
+    "TextureAtlasSprite ValueInput ValueOutput WritableRegistry"
 ).split())
 
 
