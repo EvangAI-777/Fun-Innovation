@@ -46,7 +46,7 @@ In **Build** mode, construct transformation sequences step by step. Name an orig
 
 In **Receive & Graph** mode, type or paste an omnidirectional expression and the calculator parses it and graphs the transformation path. Accepts both the formal Unicode notation (`Earth ⟿ ⊕[3]⟲[90°]◬⊠∿ ⟿ Celestial_Realm`) and ASCII shorthand (`Earth -> ascend[3] cw[90] boundary intersect wave -> Celestial_Realm`). Mixed Unicode and ASCII in the same expression is supported. Contextual autocomplete suggests operations as you type -- arrow keys to navigate, Enter/Tab to insert. Ctrl+Enter parses the expression.
 
-Both modes share the state grid (dimension level, angle, polarity, wave state, boundary count) and the visualization canvas that plots the transformation path through dimensional space. See [MATHME.md](../Omniversal%20Mathematics/MATHME.md) for the formal specification.
+Both modes share the state grid (dimension level, angle, polarity, wave state, boundary count) and the visualization canvas that plots the transformation path through dimensional space. See [MATHME.md](https://github.com/EvangAI-777/Fun-Innovation/blob/main/OMNI%20INNOVATIONS/Omniversal%20Mathematics/MATHME.md) for the formal specification.
 
 ## Design
 

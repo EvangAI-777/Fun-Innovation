@@ -185,7 +185,7 @@ class TestStructure:
         assert "omni-writer-stories" in html, "must use the correct storage key"
 
     def test_has_home_link(self, html):
-        assert "index.html" in html, "must have a home link back to landing page"
+        assert 'href="https://evangai-777.github.io/Fun-Innovation/"' in html, "must have a home link back to landing page"
 
     def test_has_aria_labels(self, html):
         assert "aria-label" in html, "must have ARIA labels for accessibility"

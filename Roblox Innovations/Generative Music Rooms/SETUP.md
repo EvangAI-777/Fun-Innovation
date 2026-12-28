@@ -112,7 +112,7 @@ All tuning is in `MusicConfig.luau`:
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Do the walls look like their waves, and do the floors pulse on the beat?
 - [ ] Pick real sounds from the Creator Store (the game comes without any). Do they fade when you walk from room to room?

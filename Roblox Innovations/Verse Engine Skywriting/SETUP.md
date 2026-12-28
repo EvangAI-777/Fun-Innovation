@@ -97,7 +97,7 @@ Shared (PoetryEngine)
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Can you read the poems in the sky, from the ground and from both sides?
 - [ ] Do they fade in, drift and dissolve the way they should?

@@ -132,7 +132,7 @@ All tuning is in `StoryConfig.luau`:
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Talk to all seven people, and finish at the Voice. Does the story hold together?
 - [ ] Leave, come back, and see whether they remember you.

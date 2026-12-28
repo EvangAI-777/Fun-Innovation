@@ -117,7 +117,7 @@ Key values in `EcosystemConfig.luau`:
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Play a herbivore and a predator for 10 minutes each. Is it too easy, or too hard?
 - [ ] Does the ecosystem keep going for half an hour, or does everything die out?

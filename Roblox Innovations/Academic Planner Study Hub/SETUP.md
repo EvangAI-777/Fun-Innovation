@@ -114,7 +114,7 @@ Key values in `PlannerConfig.luau`:
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Paste a real syllabus. Does it find the right assignments and dates?
 - [ ] Can you read the sticky notes on the desk, and the board in the library?

@@ -23,7 +23,7 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
-tests/                    — All test suites (2523 tests across 6 suites)
+tests/                    — All test suites (2568 tests across 7 suites)
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -31,13 +31,14 @@ tests/                    — All test suites (2523 tests across 6 suites)
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2523 tests)
+make test             # Run all 7 test suites (2568 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # Roblox static analysis (119 tests)
 make test-originals   # Original project tests (70 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1413 tests)
 make test-omniversal  # Omniversal suite (405 tests)
+make test-modular     # Every project works when pulled out on its own (45 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -48,6 +49,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
 - **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
 - **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
+- **Every project is a small repo inside this one** — Anybody can pull one folder out and it still works. So nothing in a project points to a file outside of its folder: links to the rest of the repo are full `https://` addresses. `make test-modular` checks it.
 - **Documentation naming** — Each theme has a `*ME.md` file (e.g., `FUNME.md`, `HEARME.md`, `MUSEME.md`). Each Roblox project has a `SETUP.md`.
 - **Roblox project pattern** — Every Roblox project uses a 4-script modular architecture (Server, Client, Config, Shared) documented in its `SETUP.md`.
 - **Roblox rules** — Text that players write goes through Roblox's filter before anybody else sees it, and private text only goes to its writer. A save that can't be read is never overwritten. Nobody has played the games in Studio yet: what needs a person is in `FUNME.md` and in each `SETUP.md`. Tick things off there.
@@ -57,7 +59,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 ## CI & Deployment
 
-- **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, AutoMuse, Minecraft Studio.
+- **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, Modular, AutoMuse, Minecraft Studio.
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
 - **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
 - **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe.

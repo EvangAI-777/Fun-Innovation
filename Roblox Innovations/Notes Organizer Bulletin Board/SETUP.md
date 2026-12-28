@@ -95,7 +95,7 @@ Key values in `BulletinConfig.luau`:
 
 ## What Needs a Person
 
-Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](../FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
+Nobody has played this in Roblox Studio yet. [How the seven games were checked instead](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Roblox%20Innovations/FUNME.md#for-later-what-needs-a-person-and-roblox-studio) is in the theme overview. To try here:
 
 - [ ] Hang a note on a wall, on the floor and on a table. Does it sit right, and can you read it?
 - [ ] With two players: make a note private. Does the other one see only "Private Note", while you still read your own?

@@ -85,16 +85,17 @@ All tests run through pytest and are wired into CI (GitHub Actions) and a top-le
 | **AutoMuse** | Unit + integration tests for the composition engine -- notes, intervals, scales, chords, keys, rhythm, progressions, harmonic analysis, voicings, motifs, melody generation, arrangement, drums, bass, counterpoint, score model, MIDI writer, MusicXML export, and the Muse conversational interface | 427 | `make test-automuse` |
 | **Minecraft Studio** | Unit + integration tests for the mod data model and export engine -- blocks, items, entities, biomes, recipes, loot tables, advancements, events, configs, sounds, commands, block entities, data attachments, packets, screens, project serialization, Java codegen, Fabric/Forge/NeoForge/Quilt/Architectury/Data Pack/Resource Pack export with entity registration, worldgen, lang files, tags, creative tabs, placeholder textures, validation engine | 1413 | `make test-mcstudio` |
 | **Omniversal** | Structural validation + reference math-engine tests for the Omniversal Calculator (all 9 universes, Receive & Graph UI, expression parser, metadegrees, responsive tags, omni operators, no external deps), the Omni Writer (UI elements, AI Mode infrastructure, accessibility, export formats, localStorage, word count, HTML-to-markdown conversion), The Loop of Resolution (structure, accessibility, self-containment, scenario completeness and scoring), and The Kitchen (structure, bundled engine, offline self-containment, shift order, touch handlers, chores, body, people, saving) | 171 + 122 + 50 + 62 | `make test-omniversal` |
+| **Modular** | Every project folder explains itself and points to nothing outside of itself, so it still works when it's pulled out on its own | 45 | `make test-modular` |
 
 Run everything: `make test`
 
 The Roblox suite deserves a note: Luau scripts need Roblox around them to run, so instead of fighting the runtime, the tests parse `.luau` files as text and validate structure and conventions. This catches the same class of bugs the v1.0.3 manual audit found (deprecated `tick()`, missing module references) but automatically on every push.
 
-CI runs all six suites on every push to main and on every pull request.
+CI runs all seven suites on every push to main and on every pull request.
 
 ## Adding New Directories
 
-This repo is organized by project theme. Each directory is its own self-contained initiative with its own markdown file documenting what's inside. To add a new one:
+This repo is organized by project theme. Each directory is its own self-contained initiative with its own markdown file documenting what's inside -- a small repo inside this one. Pull any project folder out and it still works. To add a new one:
 
 1. Create a new directory at the repo root
 2. Add a markdown file inside it describing the projects and how to run them
