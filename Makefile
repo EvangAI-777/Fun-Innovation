@@ -4,6 +4,9 @@ GEOVOX_DIR = Minecraft Innovations/GeoVox
 AUTOMUSE_DIR = Audio Innovations/AutoMuse
 MCSTUDIO_DIR = Minecraft Innovations/Minecraft Studio
 
+# Where install-luau puts Luau, so the tests find it there
+export PATH := $(HOME)/.local/bin:$(PATH)
+
 test: test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular
 
 test-geovox:
@@ -35,9 +38,10 @@ install:
 # Roblox's language, for test-roblox. This is the one for Linux, the same as in CI.
 # Mac and Windows have theirs at https://github.com/luau-lang/luau/releases
 install-luau:
-	curl -sSfL -o /tmp/luau-ubuntu.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
-	python3 -m zipfile -e /tmp/luau-ubuntu.zip /tmp/luau-ubuntu
-	install -m 755 /tmp/luau-ubuntu/luau /usr/local/bin/luau
+	mkdir -p "$(HOME)/.cache/luau" "$(HOME)/.local/bin"
+	curl -sSfL -o "$(HOME)/.cache/luau/luau.zip" https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+	python3 -m zipfile -e "$(HOME)/.cache/luau/luau.zip" "$(HOME)/.cache/luau"
+	install -m 755 "$(HOME)/.cache/luau/luau" "$(HOME)/.local/bin/luau"
 
 clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
