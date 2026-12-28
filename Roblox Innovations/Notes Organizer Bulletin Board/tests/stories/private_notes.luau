@@ -1,0 +1,27 @@
+-- A private note can only be read by its writer
+start()
+local ann, bob = join(1, "Ann"), join(2, "Bob") run(1)
+send(ann, "CreateNote", "My secret", "the treasure is under the tree", "", 1, 2, 3, 0, 0, 1) run(1)
+check(sees("My secret") and sees("treasure"), "public: everybody can read the sign")
+local id = attribute("NoteId")
+send(bob, "ToggleVisibility", id) run(1)
+check(sees("treasure"), "Bob can't switch Ann's note")
+send(ann, "ToggleVisibility", id) run(1)
+check(not sees("secret") and not sees("treasure"), "private: nothing of it is on the sign")
+check(sees("Private Note"), "the sign says that it's private")
+
+mail = {}
+send(ann, "UpdateNote", id, "New secret", nil) run(1)
+check(told("Private Note") and not told("New secret"), "the feed doesn't tell the title")
+local read = ask(bob, "ReadNote", id)
+check(read.title == "Private Note" and not string.find(read.body, "treasure"), "Bob can't read it")
+read = ask(ann, "ReadNote", id)
+check(read.title == "New secret" and string.find(read.body, "treasure") ~= nil, "Ann can")
+
+leave(ann) run(1)
+ann = join(1, "Ann") run(3)
+check(not sees("secret"), "still private after coming back")
+client(bob) run(3)
+check(not sees("secret"), "Bob's own screen doesn't show it")
+find("ReadPrompt").Triggered:Fire(bob) run(1)
+check(find("VisibilityButton").Visible == false and find("ReadTitle").Text == "Private Note", "Bob gets no button")

@@ -275,6 +275,16 @@ local function fillTemplate(state: EngineState, template: string): string
         result = string.gsub(result, key, value, 1)
     end
 
+    -- "{adj} {noun}, {adj} {noun}" asks for the same kind twice, and gets another word for it
+    for key, wordType in { ["{adj}"] = "adjectives", ["{noun}"] = "nouns", ["{verb}"] = "verbs" } do
+        while string.find(result, key, 1, true) do
+            result = string.gsub(result, key, getWord(state, wordType, concept2), 1)
+        end
+    end
+    while string.find(result, "{article}", 1, true) do
+        result = string.gsub(result, "{article}", pick(ARTICLES), 1)
+    end
+
     return result
 end
 
