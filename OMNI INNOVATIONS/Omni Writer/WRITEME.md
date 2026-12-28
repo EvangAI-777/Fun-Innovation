@@ -123,7 +123,7 @@ Your API key stays in your browser's localStorage. It's sent directly to your ch
 
 ### Smart Context Management
 
-When your story grows beyond what the AI can hold in memory, the writer remembers it in layers:
+When your story grows beyond what the AI can hold in memory, the writer automatically generates a summary of the story so far. It remembers the story in layers:
 
 - **The newest part goes to the AI word for word.** That's where the writing goes on.
 - **Layer 1:** every older stretch of the story (about 3,000 words) gets its own summary.
@@ -131,7 +131,7 @@ When your story grows beyond what the AI can hold in memory, the writer remember
 
 Change an old scene, and only the summary of that stretch is made again. The others stay.
 
-A small notification bell appears in the bottom-right corner. Click it to go through the summaries, one by one:
+A small notification bell appears in the bottom-right corner. Click it to review the summaries, one by one, and confirm their accuracy:
 
 - **Yes** -- The summary is marked as verified and used as context for all future AI calls, keeping the AI coherent across long stories. **Yes to all** says it for every one that waits.
 - **No** -- You describe what's wrong, and the AI regenerates that summary with your corrections. Higher layers that were built on it are made again too.
@@ -223,7 +223,7 @@ All notable changes to the Omni Writer are documented here.
 - Summaries only read the first 100,000 characters, and in one-paragraph mode they stopped after one paragraph.
 - Continue in an early chapter used to go on from the end of the last one.
 - Stopping an Enhance before it wrote anything deleted the selected text. Stopping a summary saved half of it.
-- Default models are ones that exist today.
+- Default models are ones that exist today. Before, they were `gemini-2.0-flash` (with `gemini-1.5-flash` to choose) and `claude-sonnet-4-5-20250929`.
 
 ## [v2.1.0] - 2026-03-31
 
