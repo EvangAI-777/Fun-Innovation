@@ -21,12 +21,14 @@ class Personality:
             'honest': 0,       # Tells truth, direct, transparent
             'deceptive': 0,    # Lies, manipulates, hides
         }
+        self.strongest = {trait: 0 for trait in self.traits}  # The biggest single choice for each
         self.memories = []  # Key moments the story remembers
         self.choices_made = 0
 
     def add(self, trait, amount=1):
         if trait in self.traits:
             self.traits[trait] += amount
+            self.strongest[trait] = max(self.strongest[trait], amount)
             self.choices_made += 1
 
     def remember(self, memory):
@@ -35,7 +37,8 @@ class Personality:
     def dominant_trait(self):
         if self.choices_made == 0:
             return None
-        return max(self.traits, key=self.traits.get)
+        # On a tie, one big choice says more about you than a few small ones
+        return max(self.traits, key=lambda trait: (self.traits[trait], self.strongest[trait]))
 
     def has_trait(self, trait, threshold=2):
         return self.traits.get(trait, 0) >= threshold
@@ -91,7 +94,7 @@ def show_choice(options):
             choice = int(input("  > "))
             if 1 <= choice <= len(options):
                 return options[choice - 1]
-        except (ValueError, EOFError):
+        except ValueError:
             pass
         print("  Choose a number from the list.")
 
@@ -181,7 +184,7 @@ class LivingStory:
         slow_print("To the left, darkness. To the right, a faint glow.")
 
         # Callback to earlier choice
-        if self.player.has_trait('cautious'):
+        if "heard the breathing" in self.player.memories:
             slow_print("You remember the breathing. Which direction did it come from?")
 
         divider()
@@ -216,7 +219,7 @@ class LivingStory:
             time.sleep(1)
             slow_print('From somewhere, a reply: "...hello."')
             slow_print("Not an echo. Someone answered.")
-            self.player.remember("someone answered")
+            self.player.remember("called out and someone answered")
 
         pause()
         clear()
@@ -243,7 +246,8 @@ class LivingStory:
             ("Demand to know who they are", "bold", "confront"),
         ])
 
-        self.player.add(choice[1])
+        # Stopping for a stranger, or not, says more about you than which way you turn
+        self.player.add(choice[1], 2 if choice[2] in ("help", "ignore") else 1)
         clear()
 
         if choice[2] == "help":
@@ -268,7 +272,7 @@ class LivingStory:
                 ("Take the key", "curious", "take"),
                 ("Leave it", "detached", "leave"),
             ])
-            self.player.add(key_choice[1])
+            self.player.add(key_choice[1], 2 if key_choice[2] == "leave" else 1)
             if key_choice[2] == "take":
                 self.took_the_key = True
                 slow_print("You pick up the key. It's heavier than it looks.")
@@ -349,7 +353,7 @@ class LivingStory:
             slow_print("Then, slowly, the door opens on its own.")
             slow_print("As if it was waiting for you to ask.")
             self.found_the_door = True
-            self.player.remember("the door answered")
+            self.player.remember("knocked and the door answered")
 
         pause()
         clear()
@@ -404,7 +408,10 @@ class LivingStory:
         elif choice[2] == "confront":
             slow_print('"You came for me."')
             slow_print("The light flickers, almost like laughter.")
-            slow_print('"Bold. You have been bold since you woke."')
+            if "ignored the warning" in self.player.memories:
+                slow_print('"Bold. You have been bold since you woke."')
+            else:
+                slow_print('"Bold. You were not always so, down here."')
             slow_print('"Very well. Here I am. What will you do now?"')
         else:  # lie
             slow_print('"Sent by someone," the voice says.')
@@ -499,5 +506,5 @@ if __name__ == "__main__":
     try:
         story = LivingStory()
         story.run()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         print("\n\nThe story will remember you left.")
