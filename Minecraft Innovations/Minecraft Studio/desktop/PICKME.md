@@ -51,7 +51,7 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 - `shared/src/main/kotlin/model/` is what a mod is made of: blocks, items, mobs, recipes and everything else. It checks every value like the Python side, and saves the same file, letter for letter.
 - `compose/` is the window.
 - The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`.
-- `tools/save_mods.py` asks Python what becomes of 2,665 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 7,510.
+- `tools/save_mods.py` asks Python what becomes of 3,292 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 9,372. The two differ in one thing: Python lets a `null` pass in many places where it means nothing, and Kotlin says which one it is.
 
 Layer 4 goes in four steps:
 

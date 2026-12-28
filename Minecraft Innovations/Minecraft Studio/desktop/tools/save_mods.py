@@ -2,7 +2,8 @@
 
 It takes the example mod apart into its things. Each gets saved as it is, with every value left out once, and with every
 value changed to something else. Next to it goes what Python makes of it, or the words it refuses it with. What a bare mod
-has anyway is left out there. With --all, values that were in another thing of the same kind already get their turn too.
+has anyway is left out there. Python lets a null pass in many places where it means nothing. Kotlin may refuse those, so
+they are marked. With --all, values that were in another thing of the same kind already get their turn too.
 """
 import copy, gzip, json, sys, tempfile
 from pathlib import Path
@@ -27,9 +28,9 @@ def shape(value):
 
 
 def changes(thing, seen):
-    """The thing itself, and then with one change each. ``seen`` has the places that had their turn."""
-    yield thing
-    yield {**thing, "not_a_real_name": 1}
+    """The thing itself, and then with one change each, and whether that is a null. ``seen`` has the places that had their turn."""
+    yield thing, False
+    yield {**thing, "not_a_real_name": 1}, False
     for *way, last in places(thing):
         kinds, inside = [], thing
         for step in (*way, None):
@@ -53,8 +54,10 @@ def changes(thing, seen):
         old = thing
         for step in (*way, last):
             old = old[step]
-        yield put()
-        yield from map(put, [not old] if isinstance(old, bool) else OTHERS.get(type(old), []))
+        yield put(), False
+        yield put(None), True
+        for new in [not old] if isinstance(old, bool) else OTHERS.get(type(old), []):
+            yield put(new), False
 
 
 def result(mod, folder):
@@ -75,19 +78,19 @@ def main(out):
     bare = {"mod_id": "gems", "name": "Gems"}
     seen, cases = set(), []
     with tempfile.TemporaryDirectory() as folder:
-        def add(mod):
+        def add(mod, null=False):
             text = json.dumps(mod)
             if text not in seen:
                 seen.add(text)
-                cases.append({"mod": mod, **result(mod, Path(folder))})
-        for mod in changes({k: v for k, v in example.items() if not isinstance(v, (list, dict))}, set()):
-            add(mod)
+                cases.append({"mod": mod, **({"null": True} if null else {}), **result(mod, Path(folder))})
+        for changed, null in changes({k: v for k, v in example.items() if not isinstance(v, (list, dict))}, set()):
+            add(changed, null)
         add(bare)
         add({**bare, "name": 'Ünï "\\/\b\f\n\r\t\x7f\u2028 🐔', "authors": ["Charlie", "Claude"]})
         for group, things in example.items():
             if isinstance(things, dict):
-                for mod in changes({group: things}, set()):
-                    add({**bare, **mod})
+                for changed, null in changes({group: things}, set()):
+                    add({**bare, **changed}, null)
             elif isinstance(things, list) and group != "authors":
                 add({**bare, group: [things[0], things[0]]})
                 shapes, had = set(), set()
@@ -96,8 +99,8 @@ def main(out):
                         thing = {**thing, "blocks": dict(list(thing["blocks"].items())[:2])}
                     if str(shape(thing)) not in shapes:
                         shapes.add(str(shape(thing)))
-                        for changed in changes(thing, had):
-                            add({**bare, group: [changed]})
+                        for changed, null in changes(thing, had):
+                            add({**bare, group: [changed]}, null)
     text = json.dumps(cases, separators=(",", ":"))
     (out / "mods.json.gz").write_bytes(gzip.compress(text.encode(), mtime=0))
     print(len(cases), "mods,", sum("refused" in c for c in cases), "of them refused")

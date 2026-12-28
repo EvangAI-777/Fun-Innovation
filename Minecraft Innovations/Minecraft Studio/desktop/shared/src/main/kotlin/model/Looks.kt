@@ -240,7 +240,7 @@ data class Particle(
             Particle(
                 text("particle_id"), kind("shape", ParticleShape.POINT), whole("count", 20), number("size", 1.0), number("angle", 25.0),
                 number("spread", 0.0), number("speed", 0.1), whole("min_lifetime", 20), whole("max_lifetime", 40), number("gravity", 0.0),
-                yes("collision", true), if (any("colors") == null) listOf(0xFFFFFF) else wholes("colors"), yes("fade_out"), yes("glowing"),
+                yes("collision", true), wholes("colors", listOf(0xFFFFFF)), yes("fade_out"), yes("glowing"),
                 number("scale", 0.25),
             )
         }

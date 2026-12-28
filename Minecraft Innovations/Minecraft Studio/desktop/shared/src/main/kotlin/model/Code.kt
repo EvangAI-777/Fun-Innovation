@@ -205,7 +205,7 @@ data class Widget(
             val slot = type == WidgetType.SLOT  // always has the same size
             Widget(
                 type, whole("x"), whole("y"), if (slot) type.width else width, if (slot) type.height else height, text("text", ""),
-                whole("color", 0x404040), whole("slot", 0), yes("take_only"), text("field_name", ""), any("max_value") ?: 100,
+                whole("color", 0x404040), whole("slot", 0), yes("take_only"), text("field_name", ""), any("max_value", 100),
                 yes("upward"), text("texture", ""), texts("body_lines"), text("packet", ""), texts("packet_values"),
             )
         }

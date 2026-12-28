@@ -133,7 +133,7 @@ data class Noise(val noiseId: String, val firstOctave: Int, val amplitudes: List
 
     companion object {
         fun read(data: Thing) = Fields(data, "a noise").run {
-            Noise(text("noise_id"), whole("first_octave", -7), if (any("amplitudes") == null) listOf(1.0) else numbers("amplitudes"))
+            Noise(text("noise_id"), whole("first_octave", -7), numbers("amplitudes", listOf(1.0)))
         }
     }
 }
@@ -154,7 +154,7 @@ data class Terrain(
     companion object {
         fun read(data: Thing) = Fields(data, "the terrain").run {
             Terrain(
-                things("nodes", DensityNode::read), any("output") ?: 0.0, things("noises", Noise::read), whole("sea_level", 63),
+                things("nodes", DensityNode::read), any("output", 0.0), things("noises", Noise::read), whole("sea_level", 63),
                 text("block", "minecraft:stone"), text("fluid", "minecraft:water"), text("top_block", "minecraft:grass_block"),
                 text("under_block", "minecraft:dirt"),
             )
