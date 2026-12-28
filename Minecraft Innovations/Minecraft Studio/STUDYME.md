@@ -105,7 +105,7 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
 | **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
 | | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- first window done**, built and tried out on Windows for every change |
-| **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
+| **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | **Started**: the same window in both, to [pick one](./desktop/PICKME.md) |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive JavaFX/Compose panels with drag-and-drop | Planned |
 | **7** | **3D Viewport** | Embedded Minecraft client with classloader isolation and hot-reload | Planned |
@@ -350,10 +350,10 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | Ask for 1 in 10,000, get 1 in 1,001 | The loot table editor | Ours | Bigger weights, down to 1 in 10 million |
 | A mod's own table called `any_of/minecraft/planks` gets overwritten | The export | Ours | The table for the tag moves aside |
 | The map of a biome shows water lakes in rows where we never put them | The world gen preview | Ours | It follows the same rule as the export |
-| Land with a `cache_2d` around something that changes with height comes out different from the preview | Minecraft remembers one height, and which one depends on who asks | The mod | The Studio calls it an error, and suggests a `flat_cache` |
-| The box with the sparkles is empty for two seconds, a few times a minute | Two kinds fall out of the box long before their turn is over | The window | It goes on to the next kind when the last dot is gone |
-| "Export for..." falls off the edge of a small screen | The window was always 1280 wide | The window | It fits the screen, and can't get narrower than its buttons |
-| Windows can't download the repository | A folder called `Misc.`, because no name there may end with a dot | Ours | It's called `Misc` now |
+| Land with a `cache_2d` around something that changes with height comes out different from the preview | The terrain preview | Minecraft remembers one height, and which one depends on who asks | The Studio calls it an error, and suggests a `flat_cache` |
+| The box with the sparkles is empty for two seconds, a few times a minute | The window | Ours: two kinds fall out of the box long before their turn is over | It goes on to the next kind when the last dot is gone |
+| "Export for..." falls off the edge of a small screen | The window | Ours: it was always 1280 wide | It fits the screen, and can't get narrower than its buttons |
+| Windows can't download the repository | A folder called `Misc.` | Ours: no name there may end with a dot | It's called `Misc` now |
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
