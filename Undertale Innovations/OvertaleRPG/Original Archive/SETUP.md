@@ -19,7 +19,7 @@ See [`OVERME.md`](../OVERME.md) for the full backstory and revival plan.
 | `Artwork/Concept Art/Environmental/` | Biomes (3), Dungeons (3), Settlements/Towns (1+) |
 | `Artwork/Concept Art/Gameplay/` | Combat concepts (battle positioning, HUD) |
 | `Artwork/Concept Art/Scenes/` | DEMO, In Snow Dome |
-| `Misc./` | Production artifacts |
+| `Misc/` | Production artifacts |
 | `Music/` | Numbered OST |
 | `Playable Builds/` | Compiled game builds |
 | `Writing & Documents/` | Six design documents |

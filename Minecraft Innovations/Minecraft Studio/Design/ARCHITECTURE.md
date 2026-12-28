@@ -266,7 +266,7 @@ studio_project.db
 
 This architecture document describes the full vision. The project is being built in layers, with each layer fully functional before the next begins.
 
-### Layers 1 and 2: Data Model, Export Engine and Abstraction Layer (v0.4.0)
+### Layers 1 to 3: Data Model, Export Engine, Abstraction Layer and Editor APIs (v0.5.0)
 
 The Python prototype implements the **Project Model** and **Export Engine** subsystems from the diagram above. This is the foundation that proves the cross-loader abstraction works before investing in the full IDE shell.
 
@@ -274,10 +274,12 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 |----------------------|----------------|--------|
 | Project Model -- Block registry | `mcstudio.model.block` -- 14 materials, full property set | Done |
 | Project Model -- Item registry | `mcstudio.model.item` -- food, tool, creative tab support | Done |
-| Project Model -- Recipe registry | `mcstudio.model.recipe` -- all 7 vanilla types | Done |
+| Project Model -- Recipe registry | `mcstudio.model.recipe` -- all 8 vanilla types, brewing, and the mod's own types | Done |
 | Project Model -- Loot table registry | `mcstudio.model.loot` -- pools, conditions, functions | Done |
-| Project Model -- Entity registry | `mcstudio.model.entity` -- 8 base classes, 15 AI goals, spawn rules, per-loader Java codegen | Done |
+| Project Model -- Entity registry | `mcstudio.model.entity` -- 8 base classes, 19 AI goals, spawn rules, per-loader Java codegen | Done |
 | Project Model -- World gen registry | `mcstudio.model.worldgen` -- biomes, features, placement, codegen | Done |
+| Project Model -- Terrain | `mcstudio.model.terrain` -- a graph of 19 kinds of density function nodes, own noises, sea level and blocks | Done |
+| Project Model -- Structures | `mcstudio.model.structure` -- pieces, jigsaws, weighted pools, processors, and where they are built | Done |
 | Project Model -- Advancements | `mcstudio.model.advancement` -- display, criteria, requirements | Done |
 | Project Model -- Events | `mcstudio.model.event` -- 14 event types, per-loader codegen | Done |
 | Project Model -- Configs | `mcstudio.model.config` -- typed entries with ranges, per-loader codegen | Done |
@@ -298,19 +300,21 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | Code Generation | `mcstudio.codegen.java` -- JavaWriter with formatting | Done |
 | Texture Generation | `mcstudio.texgen` -- placeholder PNGs from stdlib | Done |
 | Validation Engine | `mcstudio.validate` -- references, IDs and impossible settings, checked against real servers | Done |
-| CLI | 7 commands: new, add-block, add-item, validate, export, info, loaders | Done |
-| Explorer Panel | -- | Not started (Layer 4) |
+| CLI | 8 commands: new, add-block, add-item, validate, export, info, loaders, window | Done |
+| First window | `mcstudio.app` -- one simple version of the explorer, the pictures and the properties, shipped as `mcstudio.exe` | Done |
+| Explorer Panel | A first version in `mcstudio.app.explorer`; the full one comes with the IDE shell | Started (Layer 4) |
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
-| Visual Editors | -- | Not started (Layers 3+6) |
+| Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
+| Visual Editors -- Panels, Java data generation classes, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
-| IDE Shell | -- | Not started (Layer 4) |
+| IDE Shell | JavaFX and Compose Desktop get compared first | Next (Layer 4) |
 
-Layer 2 is complete. The task table is in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
+Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_1.0.md).
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-969 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
+1412 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/mcstudio/build_exports.py`). Zero external dependencies.
 
 ---
 

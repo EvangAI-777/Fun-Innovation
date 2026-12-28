@@ -14,6 +14,9 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.config import generate_config_class, generate_config_json
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer, is_mob
 from mcstudio.codegen.events import generate_event_handler_class
+from mcstudio.codegen.particles import generate_particle_class
+from mcstudio.codegen.potions import generate_brewing_class
+from mcstudio.codegen.recipes import generate_recipe_class, nbt_serializers, wrap_with_nbt
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
@@ -23,9 +26,10 @@ from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.block import Block
 from mcstudio.model.entity import EntityType
 from mcstudio.model.packet import Packet
+from mcstudio.model.recipe import BrewingRecipe
 from mcstudio.model.project import ModProject
 
-from .base import Exporter, full_item_id, full_sound_id
+from .base import Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
 
@@ -39,6 +43,7 @@ def groovy_string(text: str) -> str:
 class JavaModExporter(Exporter):
     """Base for the four mod loaders. ``versions`` lists the Minecraft versions a loader is pinned for."""
 
+    has_code = True
     versions: dict[str, dict]
     get = ""  # what turns a registry field into the registered thing
     requires: dict[str, str] = {}  # mods the export needs next to its loader, with their oldest version
@@ -74,6 +79,17 @@ class JavaModExporter(Exporter):
             self._write_items()
         if project.sounds:
             self._write_sound_registry()
+        if project.potions:
+            self._write_potion_registry()
+        self._write_brewing()
+        if self._needs_recipe_registry():
+            self._write_recipe_registry()
+        for kind in project.recipe_types:
+            self._write_java(kind.java_class_name, generate_recipe_class(kind, self.pkg, self.cls, self.mc, self.get))
+        if project.particles:
+            self._write_particle_registry()
+            for particle in project.particles:
+                self._write_java(particle.java_class_name, generate_particle_class(particle, self.pkg), "client")
         if project.entities:
             self._write_entities()
         if self._has_client_class():
@@ -96,7 +112,7 @@ class JavaModExporter(Exporter):
             block = block_of(project, screen)
             self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get))
             self._write_java(
-                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc), "client",
+                screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc, self.project.packets), "client",
             )
         if project.screens:
             self._write_screen_registry()
@@ -168,6 +184,15 @@ class JavaModExporter(Exporter):
     def _write_sound_registry(self) -> None: ...
 
     @abstractmethod
+    def _write_particle_registry(self) -> None: ...
+
+    @abstractmethod
+    def _write_potion_registry(self) -> None: ...
+
+    @abstractmethod
+    def _write_recipe_registry(self) -> None: ...
+
+    @abstractmethod
     def _write_screen_registry(self) -> None: ...
 
     @abstractmethod
@@ -185,8 +210,26 @@ class JavaModExporter(Exporter):
 
     # --- Shared pieces ---
 
+    def _needs_recipe_registry(self) -> bool:
+        return bool(self.project.recipe_types or nbt_serializers(self.project, self.mc))
+
+    def _recipe_to_json(self, recipe, project: ModProject, version: McVersion) -> dict:
+        data = super()._recipe_to_json(recipe, project, version)
+        return wrap_with_nbt(project, recipe, data) if recipe.result_nbt and not version.modern else data
+
+    def _brews(self) -> bool:
+        return any(isinstance(r, BrewingRecipe) for r in self.project.recipes)
+
+    def _write_brewing(self, sub_package: str = "") -> None:
+        """Every loader has its own way to add brewing recipes."""
+        if self._brews():
+            package = f"{self.pkg}.{sub_package}" if sub_package else self.pkg
+            self._write_java(f"{self.cls}Brewing", generate_brewing_class(
+                self.project, self.mc, package, f"{self.cls}Brewing", self.loader_name(),
+            ), sub_package)
+
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self.project.screens)
+        return bool(self.project.entities or self.project.screens or self.project.particles)
 
     @property
     def packets(self) -> list[Packet]:
@@ -229,11 +272,14 @@ class JavaModExporter(Exporter):
     def _write_entities(self) -> None:
         for entity in self.project.entities:
             name = entity.java_class_name
+            rules = entity.spawn_rules
             entity = replace(entity, goals=[
-                replace(g, params={**g.params, "item": full_item_id(self.project, g.params["item"])})
-                if "item" in g.params else g
+                replace(g, params={**g.params, **{
+                    setting: full_id(self.project, g.params[setting])
+                    for setting, full_id in (("item", full_item_id), ("target", full_entity_id)) if setting in g.params
+                }})
                 for g in entity.goals
-            ], **{
+            ], spawn_rules=rules and replace(rules, blocks=[full_block_id(self.project, b) for b in rules.blocks]), **{
                 name: full_sound_id(self.project, sound)
                 for name in ("ambient_sound", "hurt_sound", "death_sound") if (sound := getattr(entity, name))
             })

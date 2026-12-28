@@ -14,9 +14,9 @@ from .fabric import FabricExporter
 @_register
 class QuiltExporter(FabricExporter):
     versions = {
-        "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.29.2", "loom": "1.8.5"},
-        "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.29.2", "loom": "1.8.5"},
-        "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.29.2", "loom": "1.8.5"},
+        "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.29.2", "loom": "1.11.1"},
+        "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.29.2", "loom": "1.11.1"},
+        "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.29.2", "loom": "1.11.1"},
     }
 
     loom_plugin = "org.quiltmc.loom"

@@ -1,8 +1,8 @@
 """Architectury exporter -- one project whose shared code builds into a mod for each loader.
 
 The ``common`` module has the content, written against the Architectury API. The ``fabric``, ``neoforge`` and
-``forge`` modules start it, and have what Architectury has no working way to share: data attachments, and the features and
-mobs that go into biomes.
+``forge`` modules start it, and have what Architectury has no working way to share: data attachments, brewing, what draws
+the particles, and the features and mobs that go into biomes.
 """
 
 from __future__ import annotations
@@ -41,6 +41,9 @@ class _LoaderModule(JavaModExporter):
         self._write_metadata()
         self._write_mod_class()
         self._write_biome_changes()
+        self._write_brewing(self.loader_name())
+        if self.project.particles:
+            self._write_particle_class()
         if self.project.attachments:
             self._write_java(f"{self.cls}AttachmentsImpl", generate_attachments_class(
                 self.project.attachments, self.pkg, self.cls, self.loader_name(), self.mc, shared=True,
@@ -93,14 +96,34 @@ remapJar {{
     def _open_mod_class(self, *imports: str) -> JavaWriter:
         return self._writer(f"{self.pkg}.{self.cls}", *imports, sub_package=self.loader_name())
 
+    def _write_particle_class(self) -> None:
+        """What draws the particles. Architectury has a registry for it, but in 15.0.3 (for 1.21.4) that does nothing."""
+        w = self._writer(
+            f"{self.bus_package}.IEventBus", *(f"{self.pkg}.client.{p.java_class_name}" for p in self.project.particles),
+            sub_package=self.loader_name(),
+        )
+        name = f"{self.cls}{self.label}Particles"
+        w.open_block(f"public class {name}")
+        w.open_block("public static void register(IEventBus modEventBus)")
+        w.line(f"modEventBus.addListener({name}::registerParticles);")
+        w.close_block()
+        w.line()
+        self._write_particle_providers(w)
+        w.close_block()
+        self._write_java(name, w.build(), self.loader_name())
+
     def _write_bus_startup(self, w: JavaWriter) -> None:
         """The lines that Forge and NeoForge mods start with."""
         w.line(f"{self.cls}.init();")
         if self.project.attachments:
             w.line(f"{self.cls}AttachmentsImpl.register(modEventBus);")
+        if self._brews():
+            w.line(self._start_brewing())
         if self.shared._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
             w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register();")
+        if self.project.particles:
+            w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}{self.label}Particles.register(modEventBus);")
 
 
 class _FabricModule(_LoaderModule, FabricExporter):
@@ -138,11 +161,16 @@ class _FabricModule(_LoaderModule, FabricExporter):
             lines.append(f"{self.cls}AttachmentsImpl.register();")
         if self._changes_biomes():
             lines.append(f"{self.cls}FabricBiomes.register();")
+        if self._brews():
+            lines.append(f"{self.cls}Brewing.register();")
         parts = [("", "ModInitializer", "onInitialize", f"{self.pkg}.{self.cls}", lines)]
         if self.shared._has_client_class():
             client = f"{self.cls}Client"
+            lines = [f"{client}.register();"]
+            if self.project.particles:
+                lines.append(f"{self.cls}FabricParticles.register();")
             parts.append((
-                "Client", "ClientModInitializer", "onInitializeClient", f"{self.pkg}.client.{client}", [f"{client}.register();"],
+                "Client", "ClientModInitializer", "onInitializeClient", f"{self.pkg}.client.{client}", lines,
             ))
         for suffix, interface, method, starts, body in parts:
             w = self._writer(f"net.fabricmc.api.{interface}", starts, sub_package="fabric")
@@ -156,6 +184,22 @@ class _FabricModule(_LoaderModule, FabricExporter):
             w.close_block()
             self._write_java(name, w.build(), "fabric")
 
+    def _write_particle_class(self) -> None:
+        particles = f"{self.cls}Particles"
+        w = self._writer(
+            "net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry", f"{self.pkg}.{particles}",
+            *(f"{self.pkg}.client.{p.java_class_name}" for p in self.project.particles), sub_package="fabric",
+        )
+        w.open_block(f"public class {self.cls}FabricParticles")
+        w.open_block("public static void register()")
+        for particle in self.project.particles:
+            w.line(
+                f"ParticleFactoryRegistry.getInstance().register({particles}.{particle.java_constant}.get(), "
+                f"{particle.java_class_name}.Provider::new);"
+            )
+        w.close_block()
+        w.close_block()
+        self._write_java(f"{self.cls}FabricParticles", w.build(), "fabric")
 
     def _changes_biomes(self) -> bool:
         return bool(unique_features(self.project.biomes) or self._spawning_mobs())
@@ -378,6 +422,9 @@ dependencies {{
             (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.particles, "Particles"),
+            (project.potions, "Potions"),
+            (self._needs_recipe_registry(), "Recipes"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -478,7 +525,7 @@ dependencies {{
                 w.add_import(attributes_import)
             lines.append(f"EntityAttributeRegistry.register({entity.java_constant}, () -> {attributes});")
         for entity in self._spawning_mobs():
-            placement, rule_import, rule = spawn_placement(entity)
+            placement, rule_import, rule = spawn_placement(entity, self.pkg)
             type_expr, type_import = self.mc.spawn_placement_type(placement)
             w.add_import(
                 "dev.architectury.registry.level.entity.SpawnPlacementsRegistry",
@@ -489,6 +536,9 @@ dependencies {{
                 f"Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, {rule_import.rsplit('.', 1)[-1]}::{rule});"
             )
         return lines
+
+    def _write_brewing(self, sub_package: str = "") -> None:
+        """Left to the loaders' modules, because Architectury has nothing for it."""
 
     def _write_biome_changes(self) -> None:
         """Left to the loaders' modules. Architectury has an API for it, but that does nothing on NeoForge."""

@@ -7,7 +7,7 @@ Minecraft infrastructure tooling. Two projects, each at a different scale of amb
 | Project | Directory | Focus | Status |
 |---------|-----------|-------|--------|
 | GeoVox | `GeoVox/` | Real-world 3D data → Minecraft worlds | v0.3.0 — testing phase |
-| Minecraft Studio | `Minecraft Studio/` | Roblox Studio-style IDE for Minecraft modding | v0.4.0 — testing phase, Layers 1-2 complete |
+| Minecraft Studio | `Minecraft Studio/` | Roblox Studio-style IDE for Minecraft modding | v0.5.1 — testing phase, Layers 1-3 complete, first desktop window |
 
 See [`GeoVox/VOXELME.md`](./GeoVox/VOXELME.md) for the GeoVox project overview and [`GeoVox/Design/ARCHITECTURE.md`](./GeoVox/Design/ARCHITECTURE.md) for the full technical design.
 
@@ -18,7 +18,7 @@ See [`Minecraft Studio/STUDYME.md`](./Minecraft%20Studio/STUDYME.md) for the Min
 Both projects target **x64 Windows desktop application releases** as their primary distribution. Each project's Python CLI is the testing/development phase — building and validating modular components (ingest, palette, export, codegen, etc.) that feed directly into the desktop application. Current roadmap features continue as planned; they're developing modules that slot into the GUI binary. Once a module is tested in CI, it ships inside the application.
 
 - **GeoVox** → `geovox.exe` — desktop terrain editor drawing UI/layout from WorldPainter and similar tools. Map viewport, brush palette, layer management, import/export wizards. Pipeline modules (ingest, palette, export) built and tested in Python CI, then compiled into the GUI application via PyInstaller/Nuitka.
-- **Minecraft Studio** → `mcstudio.exe` — full desktop IDE drawing heavily from Roblox Studio's panel-based UX. Dockable Explorer/Properties panels, visual editors, 3D viewport, code editor. Export engine modules (model, codegen, export) built and tested in Python CI, then compiled into the IDE.
+- **Minecraft Studio** → `mcstudio.exe` — full desktop IDE drawing heavily from Roblox Studio's panel-based UX. Dockable Explorer/Properties panels, visual editors, 3D viewport, code editor. Export engine modules (model, codegen, export) built and tested in Python CI, then compiled into the IDE. A first simple window is here, opening with a village, a hound and a chicken.
 
 GitHub Actions CI builds the binaries on tagged releases. No Python installation required for end users.
 
@@ -32,6 +32,6 @@ Minecraft's modding community has collectively built every piece of tooling it n
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026*
+*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*

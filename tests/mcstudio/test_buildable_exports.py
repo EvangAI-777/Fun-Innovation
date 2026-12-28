@@ -197,6 +197,14 @@ class TestWorldgen:
         assert offset["xz_spread"]["max_inclusive"] == 14
         assert {"type": "minecraft:in_square"} not in modifiers("minecraft:mud")
         assert {"type": "minecraft:in_square"} in modifiers("minecraft:lava")
+        assert {"type": "minecraft:in_square"} in modifiers("lava")
+
+    def test_short_block_names(self):
+        for kind, block in ((FeatureType.LAKE, "lava"), (FeatureType.SPRING, "lava"), (FeatureType.GEODE, "amethyst_block")):
+            short, full = (
+                generate_configured_feature_json(PlacedFeature("f", kind, name), "m") for name in (block, f"minecraft:{block}")
+            )
+            assert short == full
 
     def test_random_numbers_fit_the_version(self, exports):
         """1.20.4 keeps the bounds in "value". There the game won't start with bounds at the top level."""

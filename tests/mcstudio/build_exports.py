@@ -25,6 +25,10 @@ from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import JavaModExporter
+from mcstudio.visual import EditSession, StructureEditor, TerrainPreview
+from mcstudio.visual.particle import fly
+
+TERRAIN_SEED = 20260
 
 TARGETS = [
     f"{name}-{version}"
@@ -105,6 +109,26 @@ def empty_structure() -> bytes:
     return gzip.compress(b"\x0a" + name("") + size + lists + version + b"\x00")
 
 
+def built_structures(project) -> str:
+    """What the editor's preview says about the towers of one seed, for the server to compare with its own."""
+    editor, lines = StructureEditor(EditSession(project)), []
+    for square in ((0, 0), (-1, -1), (3, -7), (-100, 250)):
+        chunk = editor.locate("tower", TERRAIN_SEED)[0] if square == (-1, -1) else editor._assembler(TERRAIN_SEED, 0).chunk_in(
+            editor.structure("tower"), *square)
+        built = editor.preview("tower", TERRAIN_SEED, chunk)
+        lines.append(f"chunk {square[0]} {square[1]} {chunk[0]} {chunk[1]}")
+        lines += [" ".join(map(str, ("piece", p.piece_id, p.turns, *p.at, *p.box.low, *p.box.high))) for p in built.pieces]
+        if square == (0, 0):
+            # A path follows the real land, and that depends on the server's own seed, so only its columns are sure
+            paths = [p.box for p in built.pieces if p.entry.follow_ground]
+            lines += [f"path {x} {z}" for b in paths for x in range(b.low[0], b.high[0] + 1) for z in range(b.low[2], b.high[2] + 1)]
+            lines += [
+                f"block {x} {y} {z} {state}" for (x, y, z), state in built.blocks.items()
+                if not any(b.low[0] <= x <= b.high[0] and b.low[2] <= z <= b.high[2] for b in paths)
+            ]
+    return "\n".join(lines) + "\n"
+
+
 def modules(root: Path) -> list[Path]:
     """The folders that become mods: the project itself, or each loader's module of an Architectury one."""
     return [p.parent for p in sorted(root.glob("*/build.gradle")) if p.parent.name != "common"] or [root]
@@ -142,16 +166,26 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         new io.netty.channel.embedded.EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, player);
         return player;"""
+    land = TerrainPreview(project.terrain, project.mod_id, TERRAIN_SEED)
     fill = {
         "BLOCKS": ids(b.block_id for b in project.blocks),
         "ITEMS": ids([i.item_id for i in project.items] + [b.block_id for b in project.blocks if b.has_block_item]
                      + [f"{e.entity_id}_spawn_egg" for e in project.entities if is_mob(e)]),
-        "RECIPES": ids(r.recipe_id for r in project.recipes),
+        "RECIPES": ids(r.recipe_id for r in project.recipes if r.recipe_type() != "brewing"),
         "LOOT": ids([t.table_id for t in project.loot_tables] + ["blocks/magic_ore", "entities/shadow_beast"]),
         "ADVANCEMENTS": ids(a.advancement_id for a in project.advancements),
         "BIOMES": ids(b.biome_id for b in project.biomes),
         "MOBS": ids(e.entity_id for e in project.entities),
         "SOUNDS": ids(s.sound_id for s in project.sounds),
+        "POTIONS": ids(p.potion_id for p in project.potions),
+        "GET_ITEM": "getValue" if mc.modern else "get",
+        "BOTTLE": "PotionContents.createItemStack(item, BuiltInRegistries.POTION.get(id(potion)).orElseThrow())" if mc.modern
+        else "PotionUtils.setPotion(new ItemStack(item), BuiltInRegistries.POTION.get(id(potion)))",
+        # Forge's own brewing for 1.21.3 and 1.21.4 deletes bottles that no recipe fits, whatever mods there are
+        "KEEPS_BOTTLES": "stand.getItem(2).isEmpty()" if loader == "forge" and mc.modern else 'potionOf(stand.getItem(2)).equals("minecraft:water")',
+        "POTION_OF": "stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().map(p -> p.getRegisteredName()).orElse(\"none\")"
+        if mc.modern else "BuiltInRegistries.POTION.getKey(PotionUtils.getPotion(stack)).toString()",
+        "PARTICLES": ids(p.particle_id for p in project.particles),
         "BLOCK_ENTITIES": ids(b.block_id for b in project.blocks if b.block_entity),
         "REGISTRIES": "helper.getLevel().registryAccess()" if mc.modern else "",
         "AND_REGISTRIES": ", helper.getLevel().registryAccess()" if mc.modern else "",
@@ -163,13 +197,39 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "FEATURES": ids(f.feature_id for f in project.biomes[0].features),
         "PUDDLER": puddler,
         "SPAWN_REASON": ", net.minecraft.world.entity.EntitySpawnReason.COMMAND" if mc.modern else "",
+        "CAN_ENCHANT": "level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)"
+                       ".getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY).value()"
+                       ".canEnchant(new ItemStack(FullmodItems.MAGIC_PICKAXE/*GET*/))" if mc.modern else
+                       "net.minecraft.world.item.enchantment.Enchantments.BLOCK_EFFICIENCY"
+                       ".canEnchant(new ItemStack(FullmodItems.MAGIC_PICKAXE/*GET*/))",
+        "WISE_HOE": "new ItemStack(FullmodItems.WISE_HOE/*GET*/).get(net.minecraft.core.component.DataComponents.ENCHANTABLE).value()"
+                    if mc.modern else "FullmodItems.WISE_HOE/*GET*/.getEnchantmentValue()",
+        "NATURAL": "net.minecraft.world.entity." + ("EntitySpawnReason" if mc.modern else "MobSpawnType") + ".NATURAL",
         "CONFIG_FILE": "fullmod.json" if json_config else "fullmod-common.toml",
         "STATIC": "" if fabric else "static",
         "TEMPLATE": "fullmod:empty" if fabric or new_forge else "empty",
+        "STRUCTURE": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.STRUCTURE)",
+        "STRUCTURE_SET": f"server.registryAccess().{'lookupOrThrow' if mc.modern else 'registryOrThrow'}(Registries.STRUCTURE_SET)",
+        "WHICH": "registry.wrapAsHolder(tower), own.dimension(), " if mc.at_least("1.21.4") else "",
+        "SEED": str(TERRAIN_SEED),
+        "DENSITIES": ", ".join(f"{{{x}, {y}, {z}, {land.value(x, y, z)!r}}}" for x, y, z in (
+            (0, 0, 0), (7, 63, -5), (-133, 80, 250), (1000, 40, 1000), (-29999, -20, 12345), (3, -50, 3), (64, 100, 64), (5000003, 70, -4000001),
+        )),
+        "COLUMNS": ", ".join(f'{{"{x}", "{z}", "{land.column(x, z)}"}}' for x, z in (
+            (0, 0), (5, 3), (-1, -1), (-130, 77), (1001, -2003), (333, 334), (-40000, 90001),
+        )),
+        "SEND_RECIPE": """net.minecraft.network.RegistryFriendlyByteBuf buffer = new net.minecraft.network.RegistryFriendlyByteBuf(
+            Unpooled.buffer(), level.registryAccess());
+        net.minecraft.world.item.crafting.Recipe.STREAM_CODEC.encode(buffer, crush);
+        CrushingRecipe sent = (CrushingRecipe) net.minecraft.world.item.crafting.Recipe.STREAM_CODEC.decode(buffer);""" if mc.modern else
+                       f"""FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new CrushingRecipe.Serializer().toNetwork(buffer, crush);
+        CrushingRecipe sent = new CrushingRecipe.Serializer().fromNetwork({'crush.id, ' if version == '1.20.1' else ''}buffer);""",
         "HAS_RECIPE": "server.getRecipeManager().getRecipes().stream().anyMatch(r -> "
                       + ("r.id().location()" if mc.modern else old_recipe) + ".equals(id(recipe)))",
         "LOOT_TABLE": "server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id(table)))"
                       if mc.modern else "server.getLootData().getLootTable(id(table))",
+        "NBT": "stack." + ("get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)" if mc.modern else "getTag()"),
         "ADVANCEMENT": f"server.getAdvancements().{'getAdvancement' if version == '1.20.1' else 'get'}(id(advancement))",
         "PLAINS": biome("minecraft:plains"),
         "OWN_BIOME": biome("fullmod:crystal_caves"),
@@ -183,6 +243,8 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     code = re.sub(r"(FullmodConfig\.\w+)/\*GET\*/", r"\1" if json_config else r"\1.get()", code)
     code = code.replace("/*GET*/", get)
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
+    alchemy = "net.minecraft.world.item.alchemy"
+    imports += [f"{alchemy}.PotionContents", "net.minecraft.core.component.DataComponents"] if mc.modern else [f"{alchemy}.PotionUtils"]
     if not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
         imports.append(f"{package}.GameTestHolder")
@@ -202,6 +264,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
+    (folder.parent / "expected_structures.txt").write_text(built_structures(project))
     (folder / "empty.nbt").write_bytes(empty_structure())
     # The test server ignores a pack's own dimensions, but it does build its world from this preset
     data = root / "src/main/resources/data"
@@ -289,9 +352,14 @@ def look(target: str, out: Path) -> str | None:
 
     java = (root / "common" if loader == "architectury" else root) / "src/main/java/com/fullmod/fullmod"
     registry = "lookupOrThrow" if mc.modern else "registryOrThrow"
+    spark = project.particles[0]
     fill = {
         "MOBS": ", ".join(f'"fullmod:{e.entity_id}"' for e in [e for e in project.entities if is_mob(e)][:10]),
         "BLOCKS": ", ".join(f'"fullmod:{b.block_id}"' for b in project.blocks[:10]),
+        "FLIGHT": ", ".join(map(str, fly(spark, (0.5, 130, 0.5), (0.1, 0.3, 0), 20))),
+        "LANDING": ", ".join(map(str, fly(spark, (0.5, 131.5, 0.5), (0.02, 0.1, 0), 60, ground=130))),
+        "BURSTS": " ".join(f"FullmodParticles.{p.spawn_method}(level, {i * 3 - 6}, 102, 4);" for i, p in enumerate(project.particles)),
+        "PARTICLE_COUNT": str(sum(p.count for p in project.particles)),
         "GAME_RULES": "WorldDataConfiguration.DEFAULT.enabledFeatures()" if mc.modern else "",
         "FLAT_WORLD": f"{registry}(Registries.WORLD_PRESET).{'getOrThrow' if mc.modern else 'getHolderOrThrow'}(WorldPresets.FLAT)",
         "LAST_SCREEN": "" if version == "1.20.1" else ", client.screen",

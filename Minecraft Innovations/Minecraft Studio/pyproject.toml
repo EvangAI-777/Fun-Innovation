@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcstudio"
-version = "0.4.0"
+version = "0.5.1"
 description = "Minecraft mod data model and multi-loader export engine"
 requires-python = ">=3.10"
 dependencies = []
@@ -16,4 +16,4 @@ mcstudio = "mcstudio.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mcstudio = ["*.json", "*.ogg"]
+mcstudio = ["*.json", "*.ogg", "app/*.json"]

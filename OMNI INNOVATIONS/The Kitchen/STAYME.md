@@ -127,6 +127,6 @@ First version in this repo, ported from Charlie's Claude artifacts. The untouche
 
 ---
 
-*Built by Charlie and Claude.*
+*Built by Charlie and Claude (Fable 5.2), November-December 2026. Brought into this repo and taken to v0.3.0 by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Look down.*

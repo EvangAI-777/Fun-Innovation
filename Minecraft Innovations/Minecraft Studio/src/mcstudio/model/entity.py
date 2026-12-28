@@ -50,6 +50,11 @@ class AIGoalType(Enum):
     LEAP_AT_TARGET = "leap_at_target"
     HURT_BY_TARGET = "hurt_by_target"
     NEAREST_ATTACKABLE_TARGET = "nearest_attackable_target"
+    # Only tamable animals have an owner. A player gets to be one by feeding it
+    FOLLOW_OWNER = "follow_owner"
+    SIT_WHEN_ORDERED = "sit_when_ordered"
+    OWNER_HURT_BY_TARGET = "owner_hurt_by_target"  # attacks whoever hurts the owner
+    OWNER_HURT_TARGET = "owner_hurt_target"  # attacks whoever the owner hurts
 
 
 @dataclass(frozen=True)
@@ -91,14 +96,25 @@ class EntityAttribute:
         return cls(attribute=data["attribute"], value=data["value"])
 
 
+_SPAWN_LIMITS = ("min_light", "max_light", "blocks", "min_y", "max_y")
+
+
 @dataclass(frozen=True)
 class SpawnRules:
-    """Entity spawn rules."""
+    """Entity spawn rules.
+
+    Light, blocks and height are optional. What is left out works like it does for Minecraft's own mobs of that kind.
+    """
     category: MobCategory = MobCategory.CREATURE
     weight: int = 10
     min_group: int = 1
     max_group: int = 3
     biomes: list[str] = field(default_factory=list)
+    min_light: int | None = None  # 0 to 15
+    max_light: int | None = None
+    blocks: list[str] = field(default_factory=list)  # blocks and #tags to stand on
+    min_y: int | None = None
+    max_y: int | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -107,7 +123,7 @@ class SpawnRules:
             "min_group": self.min_group,
             "max_group": self.max_group,
             "biomes": self.biomes,
-        }
+        } | {name: value for name in _SPAWN_LIMITS if (value := getattr(self, name)) not in (None, [])}
 
     @classmethod
     def from_dict(cls, data: dict) -> SpawnRules:
@@ -117,6 +133,7 @@ class SpawnRules:
             min_group=data.get("min_group", 1),
             max_group=data.get("max_group", 3),
             biomes=data.get("biomes", []),
+            **{name: data[name] for name in _SPAWN_LIMITS if name in data},
         )
 
 

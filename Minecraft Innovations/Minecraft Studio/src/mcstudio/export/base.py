@@ -5,14 +5,18 @@ from __future__ import annotations
 import json
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
 
-from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion
+from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
+from mcstudio.codegen.structure import structure_files
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
+from mcstudio.codegen.potions import potion_name
+from mcstudio.model.recipe import BrewingRecipe, CustomRecipe
 from mcstudio.model.block import Block, BlockMaterial
-from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
 from mcstudio.model.sound import Sound, SoundVariant
@@ -41,6 +45,26 @@ def full_item_id(project: ModProject, item_id: str) -> str:
     return f"{project.mod_id}:{item_id}" if item_id in own else item_id
 
 
+def full_potion_id(project: ModProject, potion_id: str) -> str:
+    """Give one of the project's own potions its namespace, and Minecraft's theirs."""
+    if ":" in potion_id:
+        return potion_id
+    return f"{project.mod_id if any(p.potion_id == potion_id for p in project.potions) else 'minecraft'}:{potion_id}"
+
+
+def full_block_id(project: ModProject, block_id: str) -> str:
+    """Give one of the project's own blocks or #tags its namespace. Other IDs stay as they are."""
+    if block_id.startswith("#"):
+        own_tag = f"{project.mod_id}:{block_id[1:]}"
+        return f"#{own_tag}" if any(own_tag in b.tags for b in project.blocks) else block_id
+    return f"{project.mod_id}:{block_id}" if any(b.block_id == block_id for b in project.blocks) else block_id
+
+
+def full_entity_id(project: ModProject, entity_id: str) -> str:
+    """Give one of the project's own entities its namespace. Other IDs stay as they are."""
+    return f"{project.mod_id}:{entity_id}" if any(e.entity_id == entity_id for e in project.entities) else entity_id
+
+
 def full_sound_id(project: ModProject, sound_id: str) -> str:
     """Give one of the project's own sounds its namespace. Other IDs stay as they are."""
     return f"{project.mod_id}:{sound_id}" if any(s.sound_id == sound_id for s in project.sounds) else sound_id
@@ -48,6 +72,19 @@ def full_sound_id(project: ModProject, sound_id: str) -> str:
 
 def subtitle_key(project: ModProject, sound: Sound) -> str:
     return f"subtitles.{project.mod_id}.{sound.sound_id.replace('/', '.')}"
+
+
+def _full_name(name: str, mod_id: str) -> str:
+    name = name.removeprefix("#")
+    return name if ":" in name else f"{mod_id}:{name}"
+
+
+def _tag_table(tag: str, taken: Collection[str]) -> str:
+    """The loot table that gives one random item with a tag. The mod's own tables keep their names."""
+    folder, name = "any_of", tag.replace(":", "/")
+    while f"{folder}/{name}" in taken:
+        folder += "_"
+    return f"{folder}/{name}"
 
 
 def leaves_folder(thing_id: str) -> bool:
@@ -64,7 +101,9 @@ def _check_paths(project: ModProject) -> None:
         *(f.feature_id for b in project.biomes for f in b.features), *(r.recipe_id for r in project.recipes),
         *(t.table_id for t in project.loot_tables), *(a.advancement_id for a in project.advancements),
         *(a.attachment_id for a in project.attachments),
-        *(p.packet_id for p in project.packets), *(s.screen_id for s in project.screens),
+        *(p.piece_id for p in project.structure_pieces), *(p.pool_id for p in project.structure_pools),
+        *(p.list_id for p in project.processor_lists), *(s.structure_id for s in project.structures),
+        *(p.packet_id for p in project.packets), *(p.particle_id for p in project.particles), *(p.potion_id for p in project.potions), *(s.screen_id for s in project.screens),
         *(w.texture for s in project.screens for w in s.of_type(WidgetType.IMAGE)),
         *(s.sound_id for s in project.sounds), *(v.sound for s in project.sounds for v in s.played),
         *(tag for thing in [*project.blocks, *project.items] for tag in thing.tags),
@@ -76,6 +115,8 @@ def _check_paths(project: ModProject) -> None:
 class Exporter(ABC):
     """Base class for all mod project exporters."""
 
+    has_code = False  # whether the export has the mod's Java, and not only its files
+
     @abstractmethod
     def loader_name(self) -> str: ...
 
@@ -84,7 +125,7 @@ class Exporter(ABC):
 
     def _write_file(self, path: Path, content: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8", newline="\n")
 
     def _write_bytes(self, path: Path, content: bytes) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +133,7 @@ class Exporter(ABC):
 
     def _write_json(self, path: Path, data: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2) + "\n")
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     def _generate_lang(self, project: ModProject) -> dict[str, str]:
         """Generate en_us.json translation entries from project content."""
@@ -120,6 +161,10 @@ class Exporter(ABC):
                 lang[subtitle_key(project, sound)] = sound.subtitle
         for screen in project.screens:
             lang[title_key(mid, screen)] = screen.title
+        for potion in project.potions:
+            for item, name in (("potion", "Potion of"), ("splash_potion", "Splash Potion of"),
+                               ("lingering_potion", "Lingering Potion of"), ("tipped_arrow", "Arrow of")):
+                lang[f"item.minecraft.{item}.effect.{potion_name(project, potion)}"] = f"{name} {potion.display_name}"
         if lang:
             tab_label = project.creative_tab_label or project.name
             lang[f"itemGroup.{mid}"] = tab_label
@@ -141,9 +186,13 @@ class Exporter(ABC):
                 add("blocks", tag, block.block_id)
             if block.requires_tool and not _VANILLA_MINING_TAGS & {tag.removeprefix("minecraft:") for tag in block.tags}:
                 add("blocks", f"mineable/{_MINING_TOOLS.get(block.material, 'pickaxe')}", block.block_id)
+            if project.terrain and full_block_id(project, project.terrain.block) == f"{project.mod_id}:{block.block_id}":
+                add("blocks", "stone_ore_replaceables", block.block_id)  # or the ground would have no ores
         for item in project.items:
             for tag in item.tags:
                 add("items", tag, item.item_id)
+            if item.is_tool:
+                add("items", tool_tag(item), item.item_id)
             if item.is_food and item.food.is_meat and version.at_least("1.20.5"):
                 add("items", "meat", item.item_id)
         return tags
@@ -151,12 +200,29 @@ class Exporter(ABC):
     def _write_data(self, data_dir: Path, project: ModProject, version: McVersion) -> None:
         """Write recipes, loot tables, advancements and tags under ``data/``."""
         mod_dir = data_dir / project.mod_id
+        files, pieces = structure_files(project, version)
+        for path, data in files.items():
+            self._write_json(mod_dir / path, data)
+        for path, content in pieces.items():
+            self._write_bytes(mod_dir / path, content)
         for recipe in project.recipes:
+            if isinstance(recipe, BrewingRecipe):
+                continue  # Minecraft has no file for these, so mods add them in Java
+            if isinstance(recipe, CustomRecipe) and not self.has_code:
+                continue  # Only the mod knows this type
             path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
             self._write_json(path, self._recipe_to_json(recipe, project, version))
-        for table in self._loot_tables(project):
+        tables = self._loot_tables(project)
+        taken = {t.table_id for t in tables}
+        for table in tables:
             path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
-            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version))
+            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version, taken))
+            for entry in (e for pool in table.pools for e in pool.entries if e.entry_type == LootEntryType.TAG):
+                tag = _full_name(entry.item_id, project.mod_id)
+                path = mod_dir / version.data_dir("loot_tables") / f"{_tag_table(tag, taken)}.json"
+                self._write_json(path, {"type": "minecraft:generic", "pools": [
+                    {"rolls": 1, "entries": [{"type": "minecraft:tag", "name": tag, "expand": True}]},
+                ]})
         for entity in project.entities:
             # Minecraft looks for a mob's drops under its own ID, so that is where the chosen table is linked from
             own_table = f"entities/{entity.entity_id}"
@@ -178,16 +244,25 @@ class Exporter(ABC):
             self._write_json(data_dir / f"{tag_path}.json", {"replace": False, "values": values})
 
     def _name_tools(self, table: LootTable, project: ModProject) -> LootTable:
-        """The table with full IDs for the tools its match_tool conditions ask for."""
+        """The table with full IDs for the tools and biomes its conditions ask for."""
+        own_biomes = {b.biome_id for b in project.biomes}
+
+        def full_biome(biome: str) -> str:
+            tag, name = "#" * biome.startswith("#"), biome.removeprefix("#")
+            if ":" not in name:
+                name = f"{project.mod_id if name in own_biomes and not tag else 'minecraft'}:{name}"
+            return tag + name
 
         def named(part):
-            params = part.condition_params or {}
-            tool = params.get("match_tool") or {}
-            if "items" not in tool:
-                return part
-            items = [tool["items"]] if isinstance(tool["items"], str) else tool["items"]
-            tool = {**tool, "items": [full_item_id(project, i) for i in items]}
-            return replace(part, condition_params={**params, "match_tool": tool})
+            params = dict(part.condition_params or {})
+            for condition, key, full in (
+                ("match_tool", "items", lambda i: full_item_id(project, i)), ("biome", "biomes", full_biome),
+            ):
+                settings = params.get(condition) or {}
+                if key in settings:
+                    names = [settings[key]] if isinstance(settings[key], str) else settings[key]
+                    params[condition] = {**settings, key: [full(n) for n in names]}
+            return replace(part, condition_params=params)
 
         return replace(table, pools=[
             named(replace(pool, entries=[named(entry) for entry in pool.entries])) for pool in table.pools
@@ -243,6 +318,8 @@ class Exporter(ABC):
 
         generate_project_textures(project, assets_dir)
         self._write_sounds(assets_dir, project)
+        for particle in project.particles:
+            self._write_json(assets_dir / "particles" / f"{particle.particle_id}.json", {"textures": [f"{mid}:{particle.particle_id}"]})
         lang = self._generate_lang(project)
         if lang:
             self._write_json(assets_dir / "lang" / "en_us.json", lang)
@@ -285,7 +362,7 @@ class Exporter(ABC):
         """Convert a recipe model to vanilla Minecraft recipe JSON."""
         from mcstudio.model.recipe import (
             ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
-            SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
+            SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe,
         )
         components = version.at_least("1.20.5")
 
@@ -296,7 +373,10 @@ class Exporter(ABC):
             return version.ingredient(full(item_id))
 
         def result(count: int | None = None) -> dict:
-            return version.item(full(recipe.result)) | ({} if count is None else {"count": count})
+            made = version.item(full(recipe.result)) | ({} if count is None else {"count": count})
+            if recipe.result_nbt and components:
+                made["components"] = {"minecraft:custom_data": recipe.result_nbt}
+            return made
 
         if isinstance(recipe, ShapedRecipe):
             return {
@@ -311,11 +391,12 @@ class Exporter(ABC):
                 "ingredients": [ingredient(i) for i in recipe.ingredients],
                 "result": result(recipe.count),
             }
-        if isinstance(recipe, (SmeltingRecipe, BlastingRecipe, SmokingRecipe)):
+        if isinstance(recipe, (SmeltingRecipe, BlastingRecipe, SmokingRecipe, CampfireRecipe)):
             type_map = {
                 SmeltingRecipe: "minecraft:smelting",
                 BlastingRecipe: "minecraft:blasting",
                 SmokingRecipe: "minecraft:smoking",
+                CampfireRecipe: "minecraft:campfire_cooking",
             }
             return {
                 "type": type_map[type(recipe)],
@@ -337,6 +418,12 @@ class Exporter(ABC):
                 "addition": ingredient(recipe.addition),
                 "result": result(),
             }
+        if isinstance(recipe, CustomRecipe):
+            return {
+                "type": f"{project.mod_id}:{recipe.type_id}",
+                "ingredients": [ingredient(i) for i in recipe.ingredients],
+                "result": result(recipe.count),
+            } | recipe.values
         raise ValueError(f"Unknown recipe type: {type(recipe)}")
 
     def _condition_to_json(self, condition: LootCondition, params: dict | None, version: McVersion) -> dict:
@@ -359,18 +446,51 @@ class Exporter(ABC):
                 else:
                     predicate = {"items": items} if items else {}
                 return {"condition": "minecraft:match_tool", "predicate": predicate}
+            case LootCondition.BIOME:
+                biomes = (params or {}).get("biomes", [])
+                if version.at_least("1.20.5"):
+                    predicate = {"biomes": biomes[0] if len(biomes) == 1 else biomes} if biomes else {}
+                    return {"condition": "minecraft:location_check", "predicate": predicate}
+                # Older versions check a single biome at a time
+                checks = [{"condition": "minecraft:location_check", "predicate": {"biome": b}} for b in biomes]
+                if len(checks) > 1:
+                    return {"condition": "minecraft:any_of", "terms": checks}
+                return checks[0] if checks else {"condition": "minecraft:location_check", "predicate": {}}
+            case LootCondition.RANDOM_CHANCE_WITH_LOOTING:
+                chance = (params or {}).get("chance", 0.025)
+                more = (params or {}).get("looting_multiplier", 0.01)
+                if version.at_least("1.21"):
+                    return {
+                        "condition": "minecraft:random_chance_with_enchanted_bonus", "enchantment": "minecraft:looting",
+                        "unenchanted_chance": chance,
+                        "enchanted_chance": {"type": "minecraft:linear", "base": chance + more, "per_level_above_first": more},
+                    }
+                return {"condition": "minecraft:random_chance_with_looting", "chance": chance, "looting_multiplier": more}
         return {"condition": f"minecraft:{condition.value}"}
 
-    def _function_to_json(self, function: LootFunction, version: McVersion) -> dict:
+    def _function_to_json(self, function: LootFunction, version: McVersion, params: dict | None = None) -> dict:
         """Convert a loot function to Minecraft JSON, with vanilla's usual settings."""
         name = f"minecraft:{function.value}"
+        params = params or {}
         match function:
+            case LootFunction.ENCHANT_RANDOMLY if params.get("enchantments"):
+                return {"function": name, "options" if version.at_least("1.21") else "enchantments": params["enchantments"]}
+            case LootFunction.SET_NBT:
+                if version.at_least("1.20.5"):
+                    name = "minecraft:set_custom_data"
+                return {"function": name, "tag": params.get("nbt", "{}")}
+            case LootFunction.EXPLORATION_MAP:
+                return {
+                    "function": name, "destination": params.get("destination", "minecraft:on_treasure_maps"),
+                    "decoration": params.get("decoration", "red_x"), "zoom": params.get("zoom", 2),
+                    "skip_existing_chunks": params.get("skip_existing_chunks", True),
+                }
             case LootFunction.APPLY_BONUS:
                 return {"function": name, "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"}
             case LootFunction.COPY_NAME:
                 return {"function": name, "source": "block_entity"}
             case LootFunction.LOOTING_ENCHANT:
-                count = {"type": "minecraft:uniform", "min": 0, "max": 1}
+                count = {"type": "minecraft:uniform", "min": params.get("min", 0), "max": params.get("max", 1)}
                 if version.at_least("1.21"):
                     return {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting", "count": count}
                 return {"function": name, "count": count}
@@ -381,19 +501,32 @@ class Exporter(ABC):
         params = condition_params or {}
         return [self._condition_to_json(c, params.get(c.value), version) for c in conditions]
 
-    def _loot_table_to_json(self, loot_table: LootTable, mod_id: str, version: McVersion) -> dict:
+    def _loot_table_to_json(self, loot_table: LootTable, mod_id: str, version: McVersion, taken: Collection[str] = ()) -> dict:
         """Convert a loot table model to vanilla Minecraft loot table JSON."""
         pools = []
         for pool in loot_table.pools:
             entries = []
             for entry in pool.entries:
-                e: dict = {
-                    "type": "minecraft:item",
-                    "name": f"{mod_id}:{entry.item_id}" if ":" not in entry.item_id else entry.item_id,
-                }
+                name = _full_name(entry.item_id, mod_id)
+                table_key = "value" if version.at_least("1.20.5") else "name"
+                e: dict
+                match entry.entry_type:
+                    case LootEntryType.TAG:
+                        # Minecraft gives every item in a tag the full weight, and skips the entry's functions.
+                        # A table of its own for the tag makes both work.
+                        e = {"type": "minecraft:loot_table", table_key: f"{mod_id}:{_tag_table(name, taken)}"}
+                    case LootEntryType.TABLE:
+                        e = {"type": "minecraft:loot_table", table_key: name}
+                    case LootEntryType.EMPTY:
+                        e = {"type": "minecraft:empty"}
+                    case _:
+                        e = {"type": "minecraft:item", "name": name}
                 if entry.weight != 1:
                     e["weight"] = entry.weight
-                functions = [self._function_to_json(f, version) for f in entry.functions if f != LootFunction.SET_COUNT]
+                functions = [
+                    self._function_to_json(f, version, entry.function_params.get(f.value))
+                    for f in entry.functions if f != LootFunction.SET_COUNT
+                ]
                 if entry.count_min != 1 or entry.count_max != 1:
                     functions.insert(0, {
                         "function": "minecraft:set_count",
@@ -433,8 +566,8 @@ def _register(cls: type[Exporter]) -> type[Exporter]:
     return cls
 
 
-def export_project(project: ModProject, loader: str, output_dir: str | Path) -> Path:
-    """Export a project using the named loader."""
+def loader_name(loader: str) -> str:
+    """The name in EXPORTERS for what somebody typed, such as ``DATA_PACK``."""
     loader = loader.lower().strip()
     if loader == "data_pack":
         loader = "datapack"
@@ -442,6 +575,12 @@ def export_project(project: ModProject, loader: str, output_dir: str | Path) -> 
         raise ValueError(
             f"Unknown loader: {loader!r}. Available: {', '.join(sorted(EXPORTERS))}"
         )
+    return loader
+
+
+def export_project(project: ModProject, loader: str, output_dir: str | Path) -> Path:
+    """Export a project using the named loader."""
+    loader = loader_name(loader)
     _check_paths(project)
     exporter = EXPORTERS[loader]()
     return exporter.export(project, Path(output_dir))

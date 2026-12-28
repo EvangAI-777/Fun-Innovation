@@ -14,15 +14,23 @@ from mcstudio.model.entity import (
 )
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import CreativeTab, FoodProperties, Item, ToolProperties, ToolTier
-from mcstudio.model.loot import LootCondition, LootEntry, LootFunction, LootPool, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.packet import Packet, PacketDirection
 from mcstudio.model.project import ModProject
+from mcstudio.model.potion import Potion, PotionEffect
 from mcstudio.model.recipe import (
-    BlastingRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
+    BrewingRecipe,
+    CustomRecipe,
+    CustomRecipeType,
+    BlastingRecipe, CampfireRecipe, ShapedRecipe, ShapelessRecipe, SmeltingRecipe, SmithingRecipe, SmokingRecipe, StonecuttingRecipe,
 )
 from mcstudio.model.screen import Screen, Widget, WidgetType
+from mcstudio.model.particle import Particle, ParticleShape
 from mcstudio.model.sound import Sound, SoundVariant
+from mcstudio.model.structure import Processor, ProcessorKind
+from mcstudio.model.terrain import DensityNode, Noise, NodeKind, Terrain
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
+from mcstudio.visual import EditSession, StructureEditor
 
 FEATURE_BLOCKS = {
     FeatureType.ORE: "fullmod:magic_ore",
@@ -52,9 +60,11 @@ def make_full_project(mc_version: str = "1.21.4") -> ModProject:
     )
     _blocks_and_items(p)
     _sounds(p)
+    _particles(p)
     _entities(p)
     _worldgen(p)
     _data(p)
+    _structures(p)
     p.event_handlers = [
         EventHandler(
             event, f"on{i}", list(EventPriority)[i % 5], [f'LOGGER.info("{event.value} is hooked up");']
@@ -119,6 +129,7 @@ def _blocks_and_items(p: ModProject) -> None:
         p.add_item(Item(f"{tier.value}_magic_sword", tool=ToolProperties(tier, 3.0, -2.4, 99)))
     for kind in ("pickaxe", "axe", "shovel", "hoe"):
         p.add_item(Item(f"magic_{kind}", tool=ToolProperties(durability=77), glint=kind == "axe"))
+    p.add_item(Item("wise_hoe", tool=ToolProperties(ToolTier.STONE, enchantability=30), glint=True))
 
 
 def _commands(p: ModProject) -> None:
@@ -188,8 +199,18 @@ def _screens(p: ModProject) -> None:
     ]))
     p.add_screen(Screen("welcome", "Hello!", width=200, height=80, show_player_inventory=False, widgets=[
         Widget(WidgetType.LABEL, 8, 24, text='A screen with no "block"'),
-        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"]),
+        Widget(WidgetType.BUTTON, 60, 46, 80, text="Heal", body_lines=["player.heal(4);"], packet="cast_spell",
+               packet_values=["true", "7", "8", "1.5", '"clicked"', "minecraft.player.blockPosition()"]),
     ]))
+
+
+def _particles(p: ModProject) -> None:
+    p.add_particle(Particle("gem_spark", count=30, speed=0.2, gravity=0.5, min_lifetime=100, max_lifetime=120, glowing=True))
+    p.add_particle(Particle("magic/puff", ParticleShape.SPHERE, count=40, colors=[0xFF0000, 0x00FF00, 0x0000FF], fade_out=True, spread=0.1,
+                            min_lifetime=80, max_lifetime=80))
+    p.add_particle(Particle("halo", ParticleShape.RING, count=50, speed=0.01, colors=[0xFFD000], collision=False, min_lifetime=80, max_lifetime=80))
+    p.add_particle(Particle("geyser", ParticleShape.CONE, count=60, speed=0.3, gravity=1.0, colors=[0xB0E0FF, 0x3060FF], min_lifetime=60, max_lifetime=80))
+    p.add_particle(Particle("beam", ParticleShape.LINE, count=40, size=4.0, speed=0.0, colors=[0xFF40FF], fade_out=True, min_lifetime=80, max_lifetime=80))
 
 
 def _sounds(p: ModProject) -> None:
@@ -224,6 +245,22 @@ def _entities(p: ModProject) -> None:
         "nibbler", EntityBase.ANIMAL, spawn_rules=SpawnRules(),
         goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": "steak-2", "speed": 1.2})],
     ))
+    p.add_entity(EntityType(
+        "gem_hound", EntityBase.TAMABLE_ANIMAL, attributes=[EntityAttribute("attack_damage", 3.0)],
+        goals=[
+            AIGoal(AIGoalType.SIT_WHEN_ORDERED, 1), AIGoal(AIGoalType.MELEE_ATTACK, 2),
+            AIGoal(AIGoalType.FOLLOW_OWNER, 3, {"speed": 1.2, "start": 8, "stop": 3}),
+            AIGoal(AIGoalType.FLEE_ENTITY, 4, {"target": "shadow_beast"}), AIGoal(AIGoalType.OWNER_HURT_TARGET, 1),
+            AIGoal(AIGoalType.NEAREST_ATTACKABLE_TARGET, 2, {"target": "minecraft:chicken"}),
+            AIGoal(AIGoalType.NEAREST_ATTACKABLE_TARGET, 3, {"target": "nibbler"}),
+        ],
+        spawn_rules=SpawnRules(weight=5, biomes=["minecraft:plains"], min_light=0, max_light=15,
+                               blocks=["#minecraft:planks", "magic_ore"], min_y=-60, max_y=100),
+    ))
+    p.add_entity(EntityType("deep_fish", EntityBase.WATER_ANIMAL, spawn_rules=SpawnRules(MobCategory.WATER_CREATURE, max_y=20)))
+    p.add_entity(EntityType("day_fiend", EntityBase.MONSTER, spawn_rules=SpawnRules(MobCategory.MONSTER, min_light=0, min_y=200)))
+    p.add_entity(EntityType("high_goat", EntityBase.ANIMAL, spawn_rules=SpawnRules(min_y=250)))
+    p.add_entity(EntityType("ore_ghost", EntityBase.FLYING_MOB, spawn_rules=SpawnRules(blocks=["minecraft:bedrock"])))
     for name, food in (("ore_eater", "fullmod:magic_ore"), ("plank_eater", "#minecraft:planks")):
         p.add_entity(EntityType(name, EntityBase.ANIMAL, goals=[AIGoal(AIGoalType.TEMPT, 1, {"item": food})]))
 
@@ -242,6 +279,7 @@ def _worldgen(p: ModProject) -> None:
                       placement=PlacementConfig(4, -32, 64, kind, rarity=2))
         for kind in HeightRangeType
     ]
+    p.terrain = _terrain()
     p.add_biome(Biome("crystal_caves", temperature=0.3, humidity=0.8, grass_color="#00FF00",
                       foliage_color="#11FF11", features=features,
                       spawn_costs={"shadow_beast": {"energy_budget": 0.7, "charge": 0.15}}))
@@ -249,16 +287,112 @@ def _worldgen(p: ModProject) -> None:
     p.add_biome(Biome("dry_twin", temperature=1.8, humidity=0.0, erosion=0.4, features=features[:1]))
 
 
+def _terrain() -> Terrain:
+    """Hills with caves, made with every kind of node there is."""
+    kind = NodeKind
+    return Terrain([
+        DensityNode("height", kind.Y_GRADIENT, settings={"from_y": 0, "to_y": 128, "from_value": 1.0, "to_value": -1.0}),
+        DensityNode("bumps", kind.NOISE, settings={"noise": "minecraft:surface", "xz_scale": 0.5, "y_scale": 0.0}),
+        DensityNode("bumps_once", kind.FLAT_CACHE, {"input": "bumps"}),
+        DensityNode("curve", kind.SPLINE, {"input": "bumps_once"}, {"points": [[-0.6, -0.4, 0.0], [0.0, 0.1, 0.8], [0.5, 0.3, 0.1]]}),
+        DensityNode("curve_once", kind.CACHE_2D, {"input": "curve"}),
+        DensityNode("hills", kind.ADD, {"a": "height", "b": "curve_once"}),
+        DensityNode("lumps", kind.NOISE, settings={"noise": "lump", "xz_scale": 1.0, "y_scale": 1.5}),
+        DensityNode("lumps_once", kind.CACHE_ONCE, {"input": "lumps"}),
+        DensityNode("lumps_cubed", kind.CUBE, {"input": "lumps_once"}),
+        DensityNode("lumps_flat", kind.HALF_NEGATIVE, {"input": "lumps_cubed"}),
+        DensityNode("lumps_flatter", kind.QUARTER_NEGATIVE, {"input": "lumps_flat"}),
+        DensityNode("rough", kind.ADD, {"a": "hills", "b": "lumps_flatter"}),
+        DensityNode("holes", kind.ABS, {"input": "lumps_once"}),
+        DensityNode("holes_wide", kind.SQUARE, {"input": "holes"}),
+        DensityNode("small", kind.CONSTANT, settings={"value": -0.004}),
+        DensityNode("walls", kind.ADD, {"a": "holes_wide", "b": "small"}),
+        DensityNode("strong_walls", kind.MULTIPLY, {"a": "walls", "b": 8}),
+        DensityNode("cut", kind.MIN, {"a": "rough", "b": "strong_walls"}),
+        DensityNode("deep", kind.Y_GRADIENT, settings={"from_y": -64, "to_y": -40, "from_value": 1.0, "to_value": -1.0}),
+        DensityNode("floor", kind.MAX, {"a": "cut", "b": "deep"}),
+        DensityNode("limits", kind.CLAMP, {"input": "floor"}, {"min": -0.9, "max": 0.8}),
+        DensityNode("smooth", kind.SQUEEZE, {"input": "limits"}),
+        DensityNode("land", kind.BLEND, {"input": "smooth"}),
+    ], "land", [Noise("lump", -6, [1.0, 0.0, 0.5])], sea_level=60, block="stone_block", under_block="minecraft:coarse_dirt")
+
+
+def _structures(p: ModProject) -> None:
+    """A village of towers and halls, with stairs up, a path over the land, a chest, and some ruin."""
+    editor = StructureEditor(EditSession(p))
+    editor.set_processors(
+        "ruin", Processor(ProcessorKind.REPLACE, 0.3, "stone_bricks", "mossy_stone_bricks"),
+        Processor(ProcessorKind.REPLACE, 0.2, "minecraft:mossy_stone_bricks", "stone_block"), Processor(ProcessorKind.DECAY, 0.05),
+    )
+    editor.create("tower", 7, 6, 7, spacing=12, separation=4, steps=4)
+    editor.fill("tower", (0, 0, 0), (6, 5, 6), "stone_bricks", hollow=True)
+    editor.set_block("tower", 1, 1, 1, "minecraft:chest[facing=east,type=single,waterlogged=false]")
+    editor.set_loot("tower", 1, 1, 1, "chests/gem")
+    editor.set_block("tower", 5, 1, 1, "minecraft:furnace[facing=south,lit=false]")
+    editor.set_block("tower", 1, 1, 5, "stone_block")
+    editor.create_piece("hall", 3, 4, 9)
+    editor.fill("hall", (0, 0, 0), (2, 3, 8), "minecraft:stripped_oak_log[axis=z]", hollow=True)
+    # These say in ways of their own where they point
+    hall = editor.piece("hall").blocks
+    hall["1 1 3"] = "minecraft:rail[shape=south_east,waterlogged=false]"
+    hall["1 1 5"] = "minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]"
+    if p.mc_version != "1.20.1":
+        hall["1 1 6"] = "minecraft:crafter[crafting=false,orientation=west_up,triggered=false]"
+    editor.create_piece("roof", 5, 3, 5)
+    editor.fill("roof", (0, 0, 0), (4, 0, 4), "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]")
+    editor.set_block("roof", 2, 2, 2, "minecraft:oak_sign[rotation=3,waterlogged=false]")
+    editor.create_piece("path", 3, 1, 6)
+    editor.fill("path", (0, 0, 0), (2, 0, 5), "minecraft:dirt_path")
+    editor.create_piece("altar", 1, 2, 1)
+    editor.fill("altar", (0, 0, 0), (0, 1, 0), "minecraft:gold_block")
+    editor.join("tower", (3, 1, 0, "north"), "hall", (1, 1, 8, "south"), pool="ways")
+    for x, z, facing in ((6, 3, "east"), (3, 6, "south"), (0, 3, "west")):
+        editor.add_jigsaw("tower", x, 1, z, facing, pool="ways", target="fullmod:ways", turns_into="minecraft:air")
+    editor.join("hall", (1, 1, 0, "north"), "tower", (3, 1, 6, "south"), pool="towers")
+    editor.piece("hall").jigsaws[-1].turns_into = "minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]"
+    editor.piece("tower").jigsaws[-1].pool = "ways"
+    editor.piece("tower").jigsaws[-1].target = "fullmod:ways"
+    editor.join("tower", (3, 5, 3, "up"), "roof", (2, 0, 2, "down"), pool="roofs")
+    editor.piece("tower").jigsaws[-1].rollable = False
+    editor.join("tower", (3, 0, 3, "up"), "altar", (0, 0, 0, "down"), pool="altars")
+    editor.join("tower", (5, 0, 0, "north"), "path", (1, 0, 5, "south"), pool="paths")
+    editor.set_entry("paths", "path", follow_ground=True)
+    editor.set_entry("ways", "", weight=1)
+    editor.set_entry("ways", "hall", weight=4)
+    editor.set_entry("towers", "tower", weight=2, processors="ruin")
+    editor.set_entry("tower", "tower", processors="ruin")
+    editor.pool("towers").fallback = "ends"
+    editor.create_piece("end", 3, 3, 1)
+    editor.fill("end", (0, 0, 0), (2, 2, 0), "minecraft:stone_bricks")
+    editor.add_jigsaw("end", 1, 1, 0, "south", name="fullmod:towers", turns_into="minecraft:stone_bricks")
+    editor.create_pool("ends", "end")
+
+
 def _data(p: ModProject) -> None:
     gem, ore = "fullmod:magic_gem", "fullmod:magic_ore"
+    p.add_potion(Potion("focus", [PotionEffect("minecraft:speed", 1200, 1), PotionEffect("night_vision", 600)]))
+    p.add_potion(Potion("deep/focus-2", [PotionEffect("minecraft:regeneration", 200)], "Deep Focus"))
+    p.add_recipe(BrewingRecipe("brew_focus", "magic_gem", "focus"))
+    p.add_recipe(BrewingRecipe("brew_deep", "minecraft:redstone", "fullmod:deep/focus-2", "focus"))
+    p.add_recipe_type(CustomRecipeType("crushing", 3, [
+        DataField("time", DataType.INTEGER, 100), DataField("needs_water", DataType.BOOLEAN), DataField("energy", DataType.LONG, 5_000_000_000),
+        DataField("bonus_chance", DataType.DECIMAL, 0.25), DataField("sound_name", DataType.TEXT, "crunch"), DataField("spot", DataType.BLOCK_POS),
+    ]))
+    p.add_recipe_type(CustomRecipeType("melting"))
+    p.add_recipe(CustomRecipe("crush/ore", "crushing", ["magic_ore", "#minecraft:planks"], gem, 3, {
+        "time": 40, "needs_water": True, "energy": 6_000_000_000, "bonus_chance": 0.5, "sound_name": 'a "loud" one', "spot": [1, 64, -5],
+    }, "{Charge:5}"))
+    p.add_recipe(CustomRecipe("crush/dirt", "crushing", ["minecraft:dirt"], "minecraft:sand"))
+    p.add_recipe(CustomRecipe("melt", "melting", ["minecraft:sand"], "minecraft:glass", 2))
     p.add_recipe(ShapedRecipe("ore_block", ["GG", "PP"], {"G": gem, "P": "#minecraft:planks"}, ore, 2))
-    p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4))
-    p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7))
+    p.add_recipe(ShapelessRecipe("gems", ["magic_ore", "minecraft:stick"], "magic_gem", 4, "{Charge:5}"))
+    p.add_recipe(SmeltingRecipe("smelt", ore, gem, 0.7, result_nbt="{Charge:5}"))
     p.add_recipe(BlastingRecipe("blast", ore, gem))
     p.add_recipe(SmokingRecipe("smoke", "minecraft:beef", "fullmod:steak-2"))
-    p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2))
+    p.add_recipe(CampfireRecipe("campfire", "minecraft:beef", "fullmod:steak-2", 0.35, 300))
+    p.add_recipe(StonecuttingRecipe("cut", ore, gem, 2, "{Charge:5}"))
     p.add_recipe(SmithingRecipe(
-        "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe",
+        "smith", "minecraft:netherite_upgrade_smithing_template", "minecraft:iron_axe", gem, "fullmod:magic_axe", "{Charge:5}",
     ))
 
     p.add_loot_table(LootTable("chests/treasure", "chest", [LootPool(1, 3, 1.0, [
@@ -275,6 +409,30 @@ def _data(p: ModProject) -> None:
         "magic_gem", conditions=[LootCondition.MATCH_TOOL],
         condition_params={"match_tool": {"items": "#minecraft:axes"}},
     )])]))
+
+    # ServerChecks rolls this one: three planks of some kind, a gem and a charged stick, and nothing else
+    def sure(name: str, *rest, **more) -> LootPool:
+        return LootPool(entries=[LootEntry(name, *rest, **more)])
+
+    def in_biomes(*biomes: str) -> dict:
+        charge = {"function_params": {"set_nbt": {"nbt": "{Charge:5}"}}, "functions": [LootFunction.SET_NBT]}
+        return charge | {"conditions": [LootCondition.BIOME], "condition_params": {"biome": {"biomes": list(biomes)}}}
+
+    p.add_loot_table(LootTable("chests/gem", "chest", [sure("magic_gem")]))
+    p.add_loot_table(LootTable("chests/surprise", "chest", [
+        sure("minecraft:planks", 1, 3, 3, entry_type=LootEntryType.TAG),
+        sure("chests/gem", entry_type=LootEntryType.TABLE),
+        sure("", entry_type=LootEntryType.EMPTY),
+        sure("minecraft:stick", **in_biomes("dry_flats", "minecraft:plains")),
+        sure("minecraft:bone", **in_biomes("crystal_caves")),
+    ]))
+    p.add_loot_table(LootTable("chests/maps", "chest", [LootPool(entries=[
+        LootEntry("minecraft:map", functions=[LootFunction.EXPLORATION_MAP], function_params={"exploration_map": {"zoom": 1}}),
+        LootEntry("minecraft:book", functions=[LootFunction.ENCHANT_RANDOMLY],
+                  function_params={"enchant_randomly": {"enchantments": ["minecraft:mending"]}}),
+        LootEntry("minecraft:gold_ingot", functions=[LootFunction.LOOTING_ENCHANT],
+                  function_params={"looting_enchant": {"min": 1, "max": 3}}),
+    ])]))
 
     def show(icon: str, frame: AdvancementFrame) -> AdvancementDisplay:
         return AdvancementDisplay(icon, "Title", "Text", frame)

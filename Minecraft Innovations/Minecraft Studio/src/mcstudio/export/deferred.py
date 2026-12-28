@@ -5,6 +5,9 @@ from __future__ import annotations
 from abc import abstractmethod
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.potions import new_potion, write_effect_lookup
+from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, write_nbt_serializers, write_simple_type
+from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
 from mcstudio.codegen.screens import block_of, write_openers
@@ -76,6 +79,9 @@ class DeferredExporter(JavaModExporter):
             (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.particles, "Particles"),
+            (project.potions, "Potions"),
+            (self._needs_recipe_registry(), "Recipes"),
             (project.attachments, "Attachments"),
             (project.screens, "Screens"),
             (project.entities, "Entities"),
@@ -83,6 +89,8 @@ class DeferredExporter(JavaModExporter):
         ):
             if present:
                 w.line(f"{self.cls}{part}.register(modEventBus);")
+        if self._brews():
+            w.line(self._start_brewing())
         if self.packets:
             w.line(f"{self.cls}Network.register({'modEventBus' if self.loader_name() == 'neoforge' else ''});")
         if self._has_client_class():
@@ -101,6 +109,9 @@ class DeferredExporter(JavaModExporter):
         w.close_block()
         w.close_block()
         self._write_java(self.cls, w.build())
+
+    def _start_brewing(self) -> str:
+        return f"{self.cls}Brewing.register({'' if self.mc.modern else 'modEventBus'});"
 
     # --- Registries ---
 
@@ -214,6 +225,71 @@ class DeferredExporter(JavaModExporter):
             )
         self._close_registry(w, "Sounds", [f"SOUNDS.register({self.bus});"])
 
+    def _write_particle_registry(self) -> None:
+        w = self._writer(
+            "net.minecraft.core.particles.ParticleType",
+            "net.minecraft.core.particles.SimpleParticleType",
+            "net.minecraft.core.registries.Registries",
+        )
+        self._open_registry(w, "Particles")
+        w.field(
+            "public static final", "DeferredRegister<ParticleType<?>>", "PARTICLES",
+            self._create_register("PARTICLE_TYPE"),
+        )
+        w.line()
+        for particle in self.project.particles:
+            w.field(
+                "public static final", self._holder("ParticleType<?>", "SimpleParticleType"), particle.java_constant,
+                f'PARTICLES.register("{particle.particle_id}", () -> {NEW_TYPE})',
+            )
+        write_bursts(w, self.project.particles, ".get()")
+        self._close_registry(w, "Particles", [f"PARTICLES.register({self.bus});"])
+
+    def _write_potion_registry(self) -> None:
+        w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.item.alchemy.Potion")
+        self._open_registry(w, "Potions")
+        w.field("public static final", "DeferredRegister<Potion>", "POTIONS", self._create_register("POTION"))
+        w.line()
+        for potion in self.project.potions:
+            w.field(
+                "public static final", self._holder("Potion", "Potion"), potion.java_constant,
+                f'POTIONS.register("{potion.potion_id}", () -> {new_potion(self.project, potion)})',
+            )
+        write_effect_lookup(w, self.mc)
+        self._close_registry(w, "Potions", [f"POTIONS.register({self.bus});"])
+
+    def _write_recipe_registry(self) -> None:
+        w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.item.crafting.RecipeSerializer")
+        self._open_registry(w, "Recipes")
+        starts = [f"SERIALIZERS.register({self.bus});"]
+        w.field(
+            "public static final", "DeferredRegister<RecipeSerializer<?>>", "SERIALIZERS", self._create_register("RECIPE_SERIALIZER"),
+        )
+        w.line()
+        if self.project.recipe_types:
+            w.add_import("net.minecraft.world.item.crafting.RecipeType")
+            w.field("public static final", "DeferredRegister<RecipeType<?>>", "TYPES", self._create_register("RECIPE_TYPE"))
+            starts.append(f"TYPES.register({self.bus});")
+        for kind in self.project.recipe_types:
+            name, recipe = kind.java_constant, kind.java_class_name
+            w.field(
+                "public static final", self._holder("RecipeType<?>", f"RecipeType<{recipe}>"), name,
+                f'TYPES.register("{kind.type_id}", () -> {new_recipe_type(self.project, kind)})',
+            )
+            w.field(
+                "public static final", self._holder("RecipeSerializer<?>", f"RecipeSerializer<{recipe}>"), f"{name}_SERIALIZER",
+                f'SERIALIZERS.register("{kind.type_id}", {recipe}.Serializer::new)',
+            )
+        if self.project.recipe_types:
+            write_simple_type(w)
+        for name, java_class in nbt_serializers(self.project, self.mc):
+            w.field(
+                "public static final", self._holder("RecipeSerializer<?>", "RecipeSerializer<?>"), name.upper(),
+                f'SERIALIZERS.register("{name}", () -> new {java_class}())',
+            )
+        write_nbt_serializers(w, self.project, self.mc)
+        self._close_registry(w, "Recipes", starts)
+
     def _write_screen_registry(self) -> None:
         w = self._writer("net.minecraft.core.registries.Registries", "net.minecraft.world.inventory.MenuType")
         self._open_registry(w, "Screens")
@@ -300,7 +376,7 @@ class DeferredExporter(JavaModExporter):
         w.line()
         w.open_block(f"private static void registerSpawnPlacements({event_class} event)")
         for entity in self._spawning_mobs():
-            placement, rule_import, rule = spawn_placement(entity)
+            placement, rule_import, rule = spawn_placement(entity, self.pkg)
             type_expr, type_import = self.mc.spawn_placement_type(placement)
             w.add_import(type_import, rule_import)
             w.line(
@@ -313,12 +389,15 @@ class DeferredExporter(JavaModExporter):
     def _write_client_class(self) -> None:
         w = self._writer(f"{self.bus_package}.IEventBus", sub_package="client")
         cls, entities, screens = f"{self.cls}Client", self.project.entities, self.project.screens
+        particles = self.project.particles
         w.open_block(f"public class {cls}")
         w.open_block("public static void register(IEventBus modEventBus)")
         if entities:
             w.line(f"modEventBus.addListener({cls}::registerRenderers);")
         if screens:
             w.line(f"modEventBus.addListener({cls}::registerScreens);")
+        if particles:
+            w.line(f"modEventBus.addListener({cls}::registerParticles);")
         w.close_block()
         if entities:
             w.add_import(f"{self.root_package}.client.event.EntityRenderersEvent", f"{self.pkg}.{self.cls}Entities")
@@ -336,8 +415,21 @@ class DeferredExporter(JavaModExporter):
             self._write_screen_factories(w, [
                 f"register({self.cls}Screens.{s.java_constant}.get(), {s.screen_class_name}::new);" for s in screens
             ])
+        if particles:
+            w.line()
+            self._write_particle_providers(w)
         w.close_block()
         self._write_java(cls, w.build(), "client")
+
+    def _write_particle_providers(self, w: JavaWriter) -> None:
+        w.add_import(f"{self.root_package}.client.event.RegisterParticleProvidersEvent", f"{self.pkg}.{self.cls}Particles")
+        w.open_block("private static void registerParticles(RegisterParticleProvidersEvent event)")
+        for particle in self.project.particles:
+            w.line(
+                f"event.registerSpriteSet({self.cls}Particles.{particle.java_constant}.get(), "
+                f"{particle.java_class_name}.Provider::new);"
+            )
+        w.close_block()
 
     def _tab_builder(self, w: JavaWriter) -> tuple[str, str]:
         """What comes before and after the settings of a creative tab."""

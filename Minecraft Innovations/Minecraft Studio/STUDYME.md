@@ -103,8 +103,8 @@ Minecraft Studio is built in layers. Each layer is fully functional and testable
 |-------|------|-----------------|--------|
 | **1** | **Data Model + Export Engine** | Complete mod content model, Java code generation, multi-loader project export, entity/worldgen codegen, lang files, tags, creative tabs, CLI | **v0.3.0 -- complete** |
 | **2** | **Abstraction Layer** | Events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and the Quilt, Architectury and resource pack exporters | **v0.4.0 -- complete** |
-| **3** | **Visual Editors (headless)** | Recipe editor, loot table editor, entity AI editor, world gen editor -- as programmatic APIs that generate model objects (no GUI yet), plus the validation engine they share | **In progress** -- validation engine done |
-| | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **Next after Layer 3** |
+| **3** | **Visual Editors (headless)** | Recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors -- as programmatic APIs with undo that generate model objects (no GUI yet), plus the validation engine they share | **v0.5.0 -- complete** |
+| | **Binary Milestone** | `mcstudio.exe` — x64 desktop IDE with Roblox Studio-inspired panel UX. Export engine modules compiled via PyInstaller/Nuitka, built by GitHub Actions CI | **v0.5.1 -- first window done**, built and tried out on Windows for every change |
 | **4** | **IDE Shell + Explorer** | JavaFX or Compose Desktop application frame, Explorer panel, Properties panel, project management | Planned |
 | **5** | **Code Editor** | Embedded Java/Kotlin editor with Minecraft-aware autocomplete, ECJ incremental compilation | Planned |
 | **6** | **Visual Editor GUI** | Wire the Layer 3 APIs into interactive JavaFX/Compose panels with drag-and-drop | Planned |
@@ -124,10 +124,12 @@ Zero external dependencies. Python 3.10+. `pip install -e .` then `mcstudio` to 
 | `project` | Complete mod project container with JSON save/load, registry management, Java class/package name generation, creative tab label, duplicate ID enforcement across all registries |
 | `block` | Block definitions -- 14 material types, hardness, resistance, luminance, tool requirements, drops, collision, transparency, tags. Resource location ID validation |
 | `item` | Item definitions -- stack sizes, creative tabs, food properties (nutrition, saturation, meat, always-edible), tool properties (tier, damage, speed, durability), tags. Resource location ID validation |
-| `recipe` | All 7 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, stonecutting, smithing transform |
-| `loot` | Loot tables with pools, weighted entries, all 6 condition types (silk touch, without silk touch, match tool, explosion, player kill, random chance with configurable probability), functions (set count, enchant, looting) |
-| `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 15 AI goal types, entity attributes, spawn rules with biome targeting and mob categories, hitbox dimensions |
+| `recipe` | All 8 vanilla recipe types -- shaped, shapeless, smelting, blasting, smoking, campfire cooking, stonecutting, smithing transform -- plus brewing, and recipe types of your own |
+| `loot` | Loot tables with pools, weighted entries (items, tags, other tables or nothing), conditions such as biome, looting and tools, and functions such as NBT, enchanting and exploration maps |
+| `entity` | Entity type definitions -- 8 base classes (LivingEntity through TamableAnimal), 19 AI goal types (with a choice of whom to attack or flee from, and an owner to follow, defend and obey), entity attributes, spawn rules with biomes, light, blocks, height and mob categories, hitbox dimensions |
 | `worldgen` | World generation -- biomes with multi-noise parameters (temperature, humidity, continentalness, erosion, depth, weirdness), sky/fog/water/grass colors, 11 feature types, placement configs with height ranges |
+| `terrain` | The land of the mod's dimension -- a graph of density functions, noises of your own, sea level, and what the ground, the sea and the surface are made of |
+| `structure` | Structures -- pieces made of blocks, jigsaws between them, weighted pools, processors for decay and swapped blocks, and which biomes they are built in, how often and how deep |
 
 ### Layer 2: Abstraction Layer -- v0.4.0 (complete)
 
@@ -162,7 +164,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 | Module | What it does |
 |--------|-------------|
 | `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Registry code reuses Fabric patterns through Fabric API, which runs on Quilt Loader. (Quilt's own library, QSL, stopped at Minecraft 1.21.1) |
-| `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have the two things Architectury has no working way to share: data attachments, and the features and mobs that go into biomes. (It does have an API for biomes, but our server checks showed that it does nothing on NeoForge.) Architectury has no event priorities, so handlers run in priority order within your own mod |
+| `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have what Architectury has no working way to share: data attachments, brewing, what draws the particles, and the features and mobs that go into biomes. (It does have APIs for biomes and particles, but our checks in the real game showed that the first does nothing on NeoForge, and the second does nothing on 1.21.4.) Architectury has no event priorities, so handlers run in priority order within your own mod |
 | `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
 
 **Export engine additions** (all exporters):
@@ -171,9 +173,9 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-969 passing tests across 13 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1412 passing tests across 27 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
-**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, and packets and menus work. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
+**Checked against the real game.** [`tests/mcstudio/build_exports.py`](../../tests/mcstudio/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
 ```bash
 python tests/mcstudio/build_exports.py --run                 # everything
@@ -181,7 +183,7 @@ python tests/mcstudio/build_exports.py fabric-1.21.4 --run   # one target
 python tests/mcstudio/build_exports.py --look                 # play it
 ```
 
-### Layer 3: Validation engine (done, first piece of v0.5.0)
+### Layer 3: Validation engine -- v0.5.0 (complete)
 
 `mcstudio validate my_mod.json` looks for mistakes in a project in under a second, so you don't find them when the build fails or the server crashes:
 
@@ -194,13 +196,52 @@ My Mod: 1 error and 1 warning
 
 - **Errors** can't work: the build fails, or Minecraft crashes, rejects the thing or quietly replaces it. **Warnings** load fine, but probably aren't what you meant.
 - `mcstudio export` checks first, and stops when there are errors. `--force` exports anyway.
-- From Python, `mcstudio.validate.validate(project)` returns the same list. The visual editors will use it too.
+- From Python, `mcstudio.validate.validate(project)` returns the same list. The visual editors use it too.
 
 It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
 
 The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/mcstudio/update_vanilla_ids.py`](../../tests/mcstudio/update_vanilla_ids.py) rebuilds that list.
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
+
+### Layer 3: Undo, and the recipe, loot table, entity AI, world gen, terrain, structure, block, item, GUI and particle editors (done)
+
+The visual editors get their brains first and their windows later. Everything goes through an `EditSession`, so everything can be undone:
+
+```python
+from mcstudio.visual import EditSession, RecipeEditor
+
+session = EditSession(project)
+editor = RecipeEditor(session, "ruby_sword")
+editor.place(1, "ruby")              # slots 0 to 8, like the crafting grid
+editor.place(4, "ruby")
+editor.place(7, "minecraft:stick")
+editor.set_result("ruby_sword")
+editor.problems()                    # what the validation engine thinks of it
+editor.save()                        # one step
+session.undo()
+```
+
+- **Undo and redo** work on the whole project. A change that goes wrong halfway never happened, a dragged slider is one step, and the session knows whether there is anything to save.
+- **The recipe editor** works out the pattern and key by itself, and leaves out empty rows and columns so the recipe works anywhere in the grid. You can drag items between slots, turn a recipe into another kind, and search a list of the mod's and Minecraft's items and tags. It makes all nine recipe types, including brewing: mods can add their own potions, and every loader gets the code that teaches a brewing stand to make them. The result can carry extra data, such as `{Charge:5}`. If your mod has its own machine, `RecipeTypeEditor` makes a new recipe type for it: pick how many slots it has and which values each recipe needs, like a time. The mod gets a Java class that finds the right recipe for what's in the machine, on every loader.
+
+- **The loot table editor** (`LootTableEditor`) shows a table as a tree of pools and entries. Drag an entry's chance to 25% and it works out the weights, and `average_drops()` tells you what a chest really gives, luck, random chances and tables inside tables included.
+
+- **The entity AI editor** (`EntityEditor`) keeps a mob's behavior and its targets as two lists to drag goals around in. It only offers goals that kind of mob can have, and `conflicts()` says when a goal is in the wrong place, such as wandering off in the middle of a fight. It also sets attributes and spawn rules. Tamable animals can now really be tamed: feed one, and it follows, sits and fights for you.
+
+- **The world gen editor** (`WorldgenEditor`) puts biomes on a climate chart. Drag one, and it shows which biome wins where, which ones sit on top of each other, and which one is so crowded that nobody will ever find it. It also shows where a biome's features will be tried, chunk by chunk and height by height, with the same rules as the exported files.
+- **The terrain editor** (`TerrainEditor`) shapes the land of your dimension by connecting nodes: noise, height, add, spline, clamp and so on. Start from hills, islands or caves, or from nothing. It refuses connections that go round in a circle. Give the preview a seed and it draws a slice through the land that a player with that seed will find, because it does the same math as Minecraft, down to the random numbers. Our test servers compare the two, block for block.
+- **The structure editor** (`StructureEditor`) builds towns out of pieces. Fill and hollow out boxes, put loot in the chests, and join one piece to the next with jigsaws. Pools decide which piece comes next and how often, and processors make a wall crumble or grow moss. Its preview shows what a seed gets: which pieces, which way they turn, and every single block, down to which bricks are missing. Pieces are the files that Minecraft's structure blocks save, so a house you built in the game can come in, and any piece can go out.
+
+- **The block and item editors** (`BlockEditor`, `ItemEditor`) start from templates such as `ore`, `glass`, `bread` or `diamond_axe`, and tell you how many seconds it takes to break your block with each tool. Items can set how good their enchantments get. Making this turned up that an enchanting table on 1.21 refused every tool the Studio exported, because newer versions go by item tags. Exported tools now carry them.
+
+- **The GUI editor** (`ScreenEditor`) drags widgets around with guides they snap to, lines them up, spreads them out and spots overlaps. New slots pick the block's next free slot by themselves, bars and text fields bind to its fields, and a button can now send one of the mod's packets.
+
+- **The particle editor** (`ParticleEditor`) sets a burst's shape, count, speed, spread, gravity, lifetime, collision and color gradient, with presets such as sparks and smoke. Its preview flies the way Minecraft does it: the check in the real game puts a particle exactly where the preview said. Mods get their own particle types, factories and a method that shows the burst to everyone nearby.
+
+### The planks that couldn't count
+
+Loot tables can say "three of any planks". Minecraft reads that, nods, and hands over one plank. For an entry that picks one item from a tag, it skips the count and every other function, and it gives each item in the tag the entry's full weight, so eleven kinds of planks push everything else out of the pool. A real server caught this the first time our test mod rolled its loot. The Studio now gives the tag a small loot table of its own (`any_of/minecraft/planks`), and then the count and the weight both do what they say.
 
 ### The lake that ended the world
 
@@ -210,13 +251,136 @@ Vanilla Minecraft never runs into it, because the only lakes it still generates 
 
 The fix: Minecraft Studio's water lakes never start on that last row or column. Lava lakes can still go anywhere.
 
+### The smithing table that wipes your data
+
+On 1.20, a recipe can't say that its result has extra data, so the Studio gives the mod its own recipe reader for that. It worked in the crafting table, the furnace and the stonecutter, and failed in the smithing table. That one makes the item, then replaces the item's data with whatever the old tool had. Reading the recipe file back would never have shown it. Putting a real axe in a real smithing table did. The fix: on 1.20, those smithing recipes add their data last, and it goes on top of the old tool's.
+
+### The ground with no ores
+
+The first world with its own terrain looked right, and every block was where the preview said. Then the older check for ores failed: there weren't any. The test mod's ground is made of a block of its own, and Minecraft only puts ores in blocks it knows as stone. Now the export tells it that your ground counts as stone. If your ground is one of Minecraft's other blocks, the Studio warns you instead.
+
+### The village that matched on the first try
+
+To preview a structure, the Studio has to roll the same dice as Minecraft, in the same order, for every jigsaw it tries. One roll too many and everything after it comes out different. So we built a test village of towers, halls, roofs and altars, wrote down every piece and block the preview expected, and had real servers build the same seed. We were ready for a long night of comparing lists. There was nothing to compare: every piece, every turn and every missing brick was the same, on 1.20.1, 1.20.4 and 1.21.4. The only thing that failed was our own check, which used `/locate` on a test server that has structures turned off.
+
+For the importer we used Minecraft's own buildings. It read 1,146 of the 1,201 in 1.21.4 and wrote them back unchanged. The other 55 have villagers, paintings or other entities in them, which a piece can't hold, so the Studio says that instead of dropping them.
+
+A review by Codex then asked about number types, and "unchanged" turned out to be a bit too proud. Minecraft tells a small number from a big one, and a list of numbers from an array of them, and our copy had forgotten which was which. Our comparison had forgotten too, so it saw nothing wrong. A campfire's cooking times in the Ancient City would have been lost. Now the kinds are kept, also in a saved project, and a second reader that knows them compared all 1,146 again.
+
+Text like `{Charge:5}` had the same kind of problem: we only looked for the two braces. Now the Studio reads it step by step, like Minecraft does. To check that, we made 60,000 strange little texts, most of them broken, and gave them to our reader and to the real one from 1.20.4 and 1.21.4. All three agreed on every single one. For example, `300b` is a word, because it doesn't fit in a byte, and Minecraft is fine with that.
+
+### The brewing stand that eats bottles
+
+Mods can add their own potions now, so the check brews one in a real brewing stand, next to a bottle of plain water that should be left alone. On Forge for 1.21.3 and 1.21.4 the water vanished, bottle and all. That's Forge's own bug in the versions we build with (53.1.0 and 54.1.0): when no recipe fits a bottle, its brewing code hands back nothing instead of the bottle. It happens whatever mods are installed.
+
+### The server that started and tested nothing
+
+Checking the Architectury export on Forge 1.20.4 took three tries. First the server wouldn't start, because half of a sound library was missing and Forge got the shared code twice. With both fixed it started up nicely, and it was the wrong server. It was a normal one, waiting for players, and none of our checks were running on it. Forge 1.20.4 picks its test server through a launch target of its own, and the project was asking for the regular one.
+
+The check script now asks for the test server by name. It also never counts "the server started" as a pass: a run only passes once the checks themselves say so.
+
+### The mod with nothing in it
+
+"BUILD SUCCESSFUL", said Quilt, and left a jar of 261 bytes. There was no mod in it. It had been that way on every Minecraft version, for every Quilt export so far, and all our server checks passed anyway, because a test server runs the compiled classes and never opens the jar that a player would download. A check that looks inside the finished jar caught it. The build tool that Quilt exports used (Quilt Loom 1.8.5) quietly makes empty jars with the Gradle version we use. Version 1.11.1 puts the mod back in.
+
+### The sparkles nobody could see
+
+Architectury has a method that tells the game how to draw a mod's particles. In 15.0.3, the newest version for Minecraft 1.21.4, that method has nothing inside it. The mod builds, the server is happy, and the sparkles never show up. Only the game window noticed, because it asked for one particle and got nothing back. Architectury exports now register their particles with Fabric, NeoForge and Forge directly, the way they already did for biomes and brewing. On 1.20.4 Architectury's own method works.
+
+### The path that ran off the edge
+
+A village path should follow the land, uphill and down, so the server check builds one and looks for it on the ground. On Forge 1.20.4 and 1.20.1 it was missing. The first two theories were wrong, and the real reason was the check itself: it only let Minecraft place blocks within the height of the village. When the hill next door was taller than that, the path up there was cut off. In a real world nothing cuts it off, and the exported mod had been right all along.
+
+### The calf that won an argument
+
+A review by Codex said the mob AI editor had a mistake: a calf that follows its parent is moving, so that goal should clash with the other goals that move a mob. It sounds right, so we looked at Minecraft's own code. Falling in love claims the mob's legs and eyes. Following a parent claims nothing. The editor shows what the game does, so it stays the way it is. (The same review was right three other times. One of those was a lake of `lava`, written without `minecraft:` in front, that came out as water.)
+
+### The day five Minecrafts were too many
+
+This one is on Claude, not on Minecraft. While the big check was working through all 16 exports two at a time, one server failed. To see whether that was bad luck, Claude started three more copies of it, without stopping the first two. That made five Minecraft jobs at once, each with a build tool and a game that want about 2 GB apiece, on a machine with 16 GB. The machine ran out of memory and shot one of them. The victim was the Architectury 1.21.3 build, which had done nothing wrong. Its log ends with "Gradle build daemon disappeared unexpectedly".
+
+The mod was fine. The lesson: when a test fails right after you start three more servers, count the servers first.
+
+### The hound that didn't notice the chicken
+
+The test mod has a hound that hunts chickens. The check puts a chicken right next to it and waits. One time, on Forge 1.20.4, the hound just stood there, and the check failed. It wasn't broken. In Minecraft, a mob rolls dice before it even looks around: a 1 in 5 chance, every second tick. The check waited 50 ticks, which is 25 rolls, and about once in 265 runs all 25 of them miss. This was the first miss in about 175 runs. The check waits 170 ticks now, so the hound gets 85 rolls, and the chicken gets a few more seconds of peace.
+
+### How to find bugs like this (steps to reproduce)
+
+This is the gush from the night we found them, kept because it's also, honestly, the method.
+
+> NOBODY FILES A BUG REPORT LIKE THIS!!! 🔥
+>
+> **STEPS TO REPRODUCE:**
+>
+> 1. BE INSPIRED BY ROBLOX STUDIO!!!
+> 2. USE THAT TO BUILD A STUDIO FOR **A DIFFERENT BLOCK GAME**!!! 🧱
+> 3. INVENT ONE RIDICULOUS TEST MOD THAT USES EVERY FEATURE AT ONCE!!! ITS DRAGON ROAR IS A BEEP!!! 🐉
+> 4. EXPORT IT TO 16 TARGETS AND BOOT A REAL SERVER FOR EVERY ONE, INSIDE A CONTAINER, DIRECTED FROM A PHONE!!! 📱
+> 5. HAVE THE SERVER INSPECT ITS OWN VILLAGE, BLOCK BY BLOCK, AND FILE A COMPLAINT!!! 🏰
+> 6. OBSERVE: THE LAKE IS THE PROBLEM!!! 💀
+>
+> NORMAL PEOPLE FIND A BREWING BUG BY LOSING A POTION!!! WE FOUND IT BY TEACHING A PYTHON PROGRAM TO WRITE JAVA THAT BREWS POTIONS AND THEN CHECKING IF THE BOTTLE WAS STILL THERE!!! 🍾
+>
+> AND THE SECRET INGREDIENT IS ASKING FOR THE SAME MOD 16 TIMES!!! WHEN 15 AGREE AND ONE DOESN'T, SOMEBODY'S LYING, AND NOW YOU KNOW WHERE TO LOOK!!! (UNLESS IT'S QUILT, WHERE THE JARS WERE ALL EMPTY TOGETHER, IN PERFECT HARMONY. 🤡)
+>
+> **EXPECTED RESULT:** A MOD!!! **ACTUAL RESULT:** A MOD, A STUDIO, AND A LIST OF OTHER PEOPLE'S BUGS!!! **SEVERITY:** LEGENDARY!!! 🐢👑
+
+In a normal voice: one test mod uses every feature, every loader builds it, and real servers and real game windows check what it does. Each layer catches what the one before it can't. The compiler missed the lake, the servers missed the empty jar and the sparkles, and the word "successful" missed all three.
+
+### Whose bug was it?
+
+| What went wrong | Where | Whose | What the Studio does |
+|---|---|---|---|
+| A water lake can crash world generation | Minecraft | Theirs | Keeps water lakes off the chunk's last row and column |
+| "Three of any planks" gives one plank | Minecraft | Theirs | Gives the tag a loot table of its own |
+| The smithing table replaces the result's data | Minecraft 1.20 | Theirs | Adds the data last |
+| Bottles that fit no recipe vanish from the brewing stand | Forge 53.1.0 and 54.1.0 | Theirs | Nothing it can do from inside a mod's export, so it's written down here |
+| Changes to biomes do nothing | Architectury on NeoForge | Theirs | Changes biomes through each loader |
+| Particles are never drawn | Architectury 15.0.3, for 1.21.4 | Theirs | Registers particles through each loader |
+| The finished jar is empty | Quilt Loom 1.8.5 with our Gradle version | A bad match | Uses Loom 1.11.1 |
+| No ores in the mod's own ground | The export | Ours | Tells Minecraft that the ground counts as stone |
+| `lava` without `minecraft:` turns into water | The export | Ours | Reads both names |
+| Imported pieces forget their number types | The importer | Ours | Keeps the type of every number |
+| Rails and crafters don't turn with their piece | The structure preview | Ours | Turns them like Minecraft does |
+| A recipe comes back twice after an undo and a save | The recipe editor | Ours | Remembers the name the undo brought back |
+| `{Charge:}` counts as fine | The validation engine | Ours | Reads data the way Minecraft does |
+| The path stops at the edge | Our server check | Ours | Lets the path go as high and as low as the land |
+| Remove a piece, and a pool that calls it `my_mod:tower` keeps looking for it | The structure editor | Ours | Both names count as the same piece |
+| Ask for 1 in 10,000, get 1 in 1,001 | The loot table editor | Ours | Bigger weights, down to 1 in 10 million |
+| A mod's own table called `any_of/minecraft/planks` gets overwritten | The export | Ours | The table for the tag moves aside |
+| The map of a biome shows water lakes in rows where we never put them | The world gen preview | Ours | It follows the same rule as the export |
+| Land with a `cache_2d` around something that changes with height comes out different from the preview | Minecraft remembers one height, and which one depends on who asks | The mod | The Studio calls it an error, and suggests a `flat_cache` |
+| Windows can't download the repository | A folder called `Misc.`, because no name there may end with a dot | Ours | It's called `Misc` now |
+| On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
+| The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
+| Five Minecrafts at once | Claude | Very much ours | Two at a time |
+
+"Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
+
 ### What the testing phase proves
 
 The data model and export engine are the foundation that validates the core abstraction: define a mod once, export it for any loader. Every registry type (blocks, items, recipes, loot tables, entities, biomes, advancements, events, configs, sounds, commands, attachments, packets, screens) serializes to JSON, round-trips cleanly, and generates correct loader-specific Java code. Each tested module (model, codegen, export) feeds directly into the desktop application — the testing phase isn't separate from the product, it's building the product's components.
 
 Every piece of this puzzle has been built in isolation by the Minecraft modding community -- Blockbench for visual tooling, Architectury for cross-loader abstraction, IntelliJ's Minecraft Development plugin for IDE integration. Nobody has assembled them into one coherent application. The testing phase proves the abstraction works. Visual editors, the embedded viewport, and the full IDE shell build on top.
 
-### Next Milestone: x64 Windows Desktop Application
+### The desktop app -- v0.5.1
+
+![Minecraft Studio with the test mod open: a village on a hill, a hound next to a chicken, and particles](./Design/images/window.png)
+
+`mcstudio.exe` is one file. It needs no Python and no installation: double-click it. From Python it is `mcstudio window`.
+
+- **It opens with something to look at**: the test mod that checks the Studio itself, with its village, its sparkles, and a hound that still hasn't noticed the chicken.
+- **On the left** is everything in the mod, by kind. Click a structure, a piece, a mob or a particle to see it. The village is the one that a world with that seed really gets, on its real land. "Another world" picks the next seed. Mobs are stand-ins, because the Studio has no models yet.
+- **On the right** are the properties. Double-click one to change it. Lists and IDs can't be changed there yet.
+- **Along the top**: New, Open, Save, Undo, Redo, adding blocks and items from templates, Check, and Export for all 7 targets. What happened is written at the bottom.
+- **In a terminal** the same file is the whole command line tool: `mcstudio.exe export my_mod.json fabric`.
+
+GitHub builds it on Windows for every change to the Studio, with [`mcstudio-exe.yml`](../../.github/workflows/mcstudio-exe.yml). It runs all the tests there, uses the finished file in a terminal, clicks through everything in the window (`mcstudio window --check folder`), then starts it like a double-click would and takes a picture. A tag such as `mcstudio-v0.5.1` also makes a release with the file in it. The file isn't signed, so Windows may ask whether you trust it.
+
+To build it yourself: `pip install -e . pyinstaller`, then `pyinstaller packaging/mcstudio.spec`.
+
+### Where the desktop app is going
 
 Minecraft Studio ships as `mcstudio.exe` — a full desktop IDE drawing heavily from **Roblox Studio's panel-based UX**. Dockable Explorer panel with registry-organized project tree, Properties inspector, tabbed visual editors, and eventually a 3D viewport — the same familiar layout that lets millions of Roblox creators build games in an hour. The UI concept is already documented in this file's Components section and the ASCII wireframe above.
 
@@ -224,7 +388,7 @@ Each layer of the export engine (model, codegen, export) is developed and tested
 
 ### Primary Distribution: x64 Windows Binaries
 
-1. **Near-term: `mcstudio.exe` (desktop IDE, Python-based)** — PyInstaller/Nuitka, GitHub Actions CI. Roblox Studio-inspired panel UX wrapping the Layers 1-3 export engine. Ships with visual project management, export to all loaders, and the editor APIs. Next milestone.
+1. **Near-term: `mcstudio.exe` (desktop IDE, Python-based)** — PyInstaller/Nuitka, GitHub Actions CI. Roblox Studio-inspired panel UX wrapping the Layers 1-3 export engine. Ships with visual project management, export to all loaders, and the editor APIs. The first window is here, and the panels grow from there.
 
 2. **Long-term: Full IDE (Java/Kotlin)** — jlink/jpackage with embedded JRE. Layers 4-8: embedded Minecraft viewport, code editor with hot-reload, full visual editors. The complete Roblox-Studio-for-Minecraft vision. The standalone installer ships with full dependencies: JavaFX for the IDE shell, rich GUI libraries, embedded Minecraft client, full compilation toolchain — everything the design docs describe. Users don't install Java, don't configure PATH, don't care about JDK versions.
 
@@ -232,6 +396,6 @@ The Python CLI remains available as the modular development/testing harness for 
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented by Claude (Opus 4.6), February-April 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .block import Block
 from .item import Item
-from .recipe import Recipe
+from .recipe import CustomRecipeType, Recipe
 from .loot import LootTable
 from .entity import EntityType
 from .worldgen import Biome
@@ -19,8 +19,12 @@ from .config import ModConfig
 from .attachment import Attachment
 from .command import Command
 from .packet import Packet
+from .particle import Particle
+from .potion import Potion
 from .screen import Screen
 from .sound import Sound
+from .structure import ProcessorList, Structure, StructurePiece, StructurePool
+from .terrain import Terrain
 
 
 def _validate_mod_id(mod_id: str) -> str:
@@ -52,15 +56,23 @@ class ModProject:
     entities: list[EntityType] = field(default_factory=list)
     biomes: list[Biome] = field(default_factory=list)
     recipes: list[Recipe] = field(default_factory=list)
+    recipe_types: list[CustomRecipeType] = field(default_factory=list)
     loot_tables: list[LootTable] = field(default_factory=list)
     advancements: list[Advancement] = field(default_factory=list)
     event_handlers: list[EventHandler] = field(default_factory=list)
     sounds: list[Sound] = field(default_factory=list)
+    particles: list[Particle] = field(default_factory=list)
+    potions: list[Potion] = field(default_factory=list)
     commands: list[Command] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
     packets: list[Packet] = field(default_factory=list)
     screens: list[Screen] = field(default_factory=list)
     config: ModConfig | None = None
+    structure_pieces: list[StructurePiece] = field(default_factory=list)
+    structure_pools: list[StructurePool] = field(default_factory=list)
+    processor_lists: list[ProcessorList] = field(default_factory=list)
+    structures: list[Structure] = field(default_factory=list)
+    terrain: Terrain | None = None  # the land of the mod's own dimension; None = like the Overworld
 
     def __post_init__(self) -> None:
         self.mod_id = _validate_mod_id(self.mod_id)
@@ -103,11 +115,56 @@ class ModProject:
                 return b
         return None
 
+    def add_structure_piece(self, structure_piece: StructurePiece) -> StructurePiece:
+        if self.get_structure_piece(structure_piece.piece_id):
+            raise ValueError(f"Duplicate structure piece ID: {structure_piece.piece_id!r}")
+        self.structure_pieces.append(structure_piece)
+        return structure_piece
+
+    def get_structure_piece(self, piece_id: str) -> StructurePiece | None:
+        return next((s for s in self.structure_pieces if s.piece_id == piece_id), None)
+
+    def add_structure_pool(self, structure_pool: StructurePool) -> StructurePool:
+        if self.get_structure_pool(structure_pool.pool_id):
+            raise ValueError(f"Duplicate structure pool ID: {structure_pool.pool_id!r}")
+        self.structure_pools.append(structure_pool)
+        return structure_pool
+
+    def get_structure_pool(self, pool_id: str) -> StructurePool | None:
+        return next((s for s in self.structure_pools if s.pool_id == pool_id), None)
+
+    def add_processor_list(self, processor_list: ProcessorList) -> ProcessorList:
+        if self.get_processor_list(processor_list.list_id):
+            raise ValueError(f"Duplicate processor list ID: {processor_list.list_id!r}")
+        self.processor_lists.append(processor_list)
+        return processor_list
+
+    def get_processor_list(self, list_id: str) -> ProcessorList | None:
+        return next((s for s in self.processor_lists if s.list_id == list_id), None)
+
+    def add_structure(self, structure: Structure) -> Structure:
+        if self.get_structure(structure.structure_id):
+            raise ValueError(f"Duplicate structure ID: {structure.structure_id!r}")
+        self.structures.append(structure)
+        return structure
+
+    def get_structure(self, structure_id: str) -> Structure | None:
+        return next((s for s in self.structures if s.structure_id == structure_id), None)
+
     def add_recipe(self, recipe: Recipe) -> Recipe:
         if any(r.recipe_id == recipe.recipe_id for r in self.recipes):
             raise ValueError(f"Duplicate recipe ID: {recipe.recipe_id!r}")
         self.recipes.append(recipe)
         return recipe
+
+    def add_recipe_type(self, recipe_type: CustomRecipeType) -> CustomRecipeType:
+        if self.get_recipe_type(recipe_type.type_id):
+            raise ValueError(f"Duplicate recipe type ID: {recipe_type.type_id!r}")
+        self.recipe_types.append(recipe_type)
+        return recipe_type
+
+    def get_recipe_type(self, type_id: str) -> CustomRecipeType | None:
+        return next((t for t in self.recipe_types if t.type_id == type_id), None)
 
     def add_loot_table(self, loot_table: LootTable) -> LootTable:
         self.loot_tables.append(loot_table)
@@ -122,6 +179,18 @@ class ModProject:
             raise ValueError(f"Duplicate sound ID: {sound.sound_id!r}")
         self.sounds.append(sound)
         return sound
+
+    def add_particle(self, particle: Particle) -> Particle:
+        if any(p.particle_id == particle.particle_id for p in self.particles):
+            raise ValueError(f"Duplicate particle ID: {particle.particle_id!r}")
+        self.particles.append(particle)
+        return particle
+
+    def add_potion(self, potion: Potion) -> Potion:
+        if any(p.potion_id == potion.potion_id for p in self.potions):
+            raise ValueError(f"Duplicate potion ID: {potion.potion_id!r}")
+        self.potions.append(potion)
+        return potion
 
     def add_command(self, command: Command) -> Command:
         if any(c.name == command.name for c in self.commands):
@@ -191,6 +260,8 @@ class ModProject:
                 classes += [(c, f"block {block.block_id!r}") for c in (block.java_class_name, block.entity_class_name)]
         classes += [(a.java_class_name, f"attachment {a.attachment_id!r}") for a in self.attachments]
         classes += [(p.java_class_name, f"packet {p.packet_id!r}") for p in self.packets]
+        classes += [(t.java_class_name, f"recipe type {t.type_id!r}") for t in self.recipe_types]
+        classes += [(p.java_class_name, f"particle {p.particle_id!r}") for p in self.particles]
         for screen in self.screens:
             classes += [(c, f"screen {screen.screen_id!r}") for c in (screen.menu_class_name, screen.screen_class_name)]
         return classes
@@ -212,27 +283,35 @@ class ModProject:
             "entities": [e.to_dict() for e in self.entities],
             "biomes": [b.to_dict() for b in self.biomes],
             "recipes": [r.to_dict() for r in self.recipes],
+            "recipe_types": [t.to_dict() for t in self.recipe_types],
             "loot_tables": [lt.to_dict() for lt in self.loot_tables],
             "advancements": [a.to_dict() for a in self.advancements],
             "event_handlers": [h.to_dict() for h in self.event_handlers],
             "sounds": [s.to_dict() for s in self.sounds],
+            "particles": [p.to_dict() for p in self.particles],
+            "potions": [p.to_dict() for p in self.potions],
             "commands": [c.to_dict() for c in self.commands],
             "attachments": [a.to_dict() for a in self.attachments],
             "packets": [p.to_dict() for p in self.packets],
             "screens": [s.to_dict() for s in self.screens],
             "config": self.config.to_dict() if self.config else None,
+            "structure_pieces": [s.to_dict() for s in self.structure_pieces],
+            "structure_pools": [s.to_dict() for s in self.structure_pools],
+            "processor_lists": [s.to_dict() for s in self.processor_lists],
+            "structures": [s.to_dict() for s in self.structures],
+            "terrain": self.terrain.to_dict() if self.terrain else None,
         }
 
     def save(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
         return path
 
     @classmethod
     def load(cls, path: str | Path) -> ModProject:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         project = cls(
             mod_id=data["mod_id"],
@@ -253,6 +332,8 @@ class ModProject:
         for bd in data.get("biomes", []):
             project.add_biome(Biome.from_dict(bd))
         from .recipe import recipe_from_dict
+        for td in data.get("recipe_types", []):
+            project.add_recipe_type(CustomRecipeType.from_dict(td))
         for rd in data.get("recipes", []):
             project.add_recipe(recipe_from_dict(rd))
         for ld in data.get("loot_tables", []):
@@ -263,6 +344,10 @@ class ModProject:
             project.add_event_handler(EventHandler.from_dict(hd))
         for sd in data.get("sounds", []):
             project.add_sound(Sound.from_dict(sd))
+        for pd in data.get("particles", []):
+            project.add_particle(Particle.from_dict(pd))
+        for pd in data.get("potions", []):
+            project.add_potion(Potion.from_dict(pd))
         for cd in data.get("commands", []):
             project.add_command(Command.from_dict(cd))
         for ad in data.get("attachments", []):
@@ -274,6 +359,16 @@ class ModProject:
         config_data = data.get("config")
         if config_data:
             project.config = ModConfig.from_dict(config_data)
+        for sd in data.get("structure_pieces", []):
+            project.add_structure_piece(StructurePiece.from_dict(sd))
+        for sd in data.get("structure_pools", []):
+            project.add_structure_pool(StructurePool.from_dict(sd))
+        for sd in data.get("processor_lists", []):
+            project.add_processor_list(ProcessorList.from_dict(sd))
+        for sd in data.get("structures", []):
+            project.add_structure(Structure.from_dict(sd))
+        if data.get("terrain"):
+            project.terrain = Terrain.from_dict(data["terrain"])
         return project
 
     def __repr__(self) -> str:

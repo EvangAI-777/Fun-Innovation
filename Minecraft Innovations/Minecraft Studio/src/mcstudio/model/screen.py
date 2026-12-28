@@ -44,6 +44,8 @@ class Widget:
     upward: bool = False  # a bar that fills from the bottom instead of from the left
     texture: str = ""  # an image's file in textures/gui, without .png
     body_lines: list[str] = field(default_factory=list)  # Java a button runs on the server, with player and entity
+    packet: str = ""  # a packet of the mod that a button sends to the server
+    packet_values: list[str] = field(default_factory=list)  # Java for each of its fields, with menu and minecraft
 
     def __post_init__(self) -> None:
         width, height = _SIZES[self.widget_type]
@@ -63,7 +65,7 @@ class Widget:
                 "x", "y", "width", "height", "text", "color", "slot", "take_only", "field_name", "max_value", "upward",
                 "texture", "body_lines",
             )},
-        }
+        } | ({"packet": self.packet, "packet_values": self.packet_values} if self.packet else {})
 
     @classmethod
     def from_dict(cls, data: dict) -> Widget:

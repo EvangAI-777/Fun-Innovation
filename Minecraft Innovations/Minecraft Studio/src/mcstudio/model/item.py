@@ -63,14 +63,18 @@ class ToolProperties:
     attack_damage: float = 1.0
     attack_speed: float = -2.8
     durability: int = 250
+    enchantability: int | None = None  # how good the enchantments get. None = like the tier's own tools
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "tier": self.tier.value,
             "attack_damage": self.attack_damage,
             "attack_speed": self.attack_speed,
             "durability": self.durability,
         }
+        if self.enchantability is not None:
+            d["enchantability"] = self.enchantability
+        return d
 
     @classmethod
     def from_dict(cls, data: dict) -> ToolProperties:
@@ -79,6 +83,7 @@ class ToolProperties:
             attack_damage=data.get("attack_damage", 1.0),
             attack_speed=data.get("attack_speed", -2.8),
             durability=data.get("durability", 250),
+            enchantability=data.get("enchantability"),
         )
 
 

@@ -1,18 +1,25 @@
 from .packet import Packet, PacketDirection
+from .particle import Particle, ParticleShape
+from .potion import Potion, PotionEffect
 from .project import ModProject
 from .block import Block, BlockEntity, BlockMaterial, BlockDrop
 from .data import DataField, DataType
 from .item import Item, FoodProperties, ToolProperties, ToolTier, CreativeTab
 from .recipe import (
     ShapedRecipe, ShapelessRecipe, SmeltingRecipe, BlastingRecipe,
-    SmokingRecipe, StonecuttingRecipe, SmithingRecipe,
+    SmokingRecipe, CampfireRecipe, StonecuttingRecipe, SmithingRecipe, BrewingRecipe,
+    CustomRecipe, CustomRecipeType,
 )
-from .loot import LootTable, LootPool, LootEntry, LootCondition, LootFunction
+from .loot import LootTable, LootPool, LootEntry, LootEntryType, LootCondition, LootFunction
 from .entity import EntityType, EntityBase, AIGoal, AIGoalType, EntityAttribute, SpawnRules, MobCategory
 from .attachment import Attachment, AttachmentTarget
 from .command import ArgumentType, Command, CommandNode
 from .screen import Screen, Widget, WidgetType
 from .sound import Sound, SoundVariant
+from .structure import (
+    Jigsaw, PoolEntry, Processor, ProcessorKind, ProcessorList, Structure, StructurePiece, StructurePool,
+)
+from .terrain import DensityNode, Noise, NodeKind, Terrain
 from .worldgen import Biome, PlacedFeature, PlacementConfig, FeatureType, HeightRangeType
 
 __all__ = [
@@ -25,8 +32,13 @@ __all__ = [
     "Screen", "Widget", "WidgetType",
     "Command", "CommandNode", "ArgumentType",
     "Sound", "SoundVariant",
+    "Particle", "ParticleShape",
+    "Jigsaw", "PoolEntry", "Processor", "ProcessorKind", "ProcessorList", "Structure", "StructurePiece", "StructurePool",
+    "DensityNode", "Noise", "NodeKind", "Terrain",
     "Biome", "PlacedFeature", "PlacementConfig", "FeatureType", "HeightRangeType",
     "ShapedRecipe", "ShapelessRecipe", "SmeltingRecipe", "BlastingRecipe",
-    "SmokingRecipe", "StonecuttingRecipe", "SmithingRecipe",
-    "LootTable", "LootPool", "LootEntry", "LootCondition", "LootFunction",
+    "SmokingRecipe", "CampfireRecipe", "StonecuttingRecipe", "SmithingRecipe", "BrewingRecipe",
+    "CustomRecipe", "CustomRecipeType",
+    "Potion", "PotionEffect",
+    "LootTable", "LootPool", "LootEntry", "LootEntryType", "LootCondition", "LootFunction",
 ]

@@ -1,9 +1,16 @@
-"""Recipe definitions covering all vanilla recipe types."""
+"""Recipe definitions covering all vanilla recipe types.
+
+Recipes that make items have ``result_nbt``: extra data on what they make, such as ``{Charge:5}``. On 1.21 it ends up in
+the item's custom data, and on 1.20 it is the item's tag.
+"""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Protocol
+
+from .data import DataField
 
 
 class Recipe(Protocol):
@@ -11,6 +18,10 @@ class Recipe(Protocol):
     recipe_id: str
     def recipe_type(self) -> str: ...
     def to_dict(self) -> dict: ...
+
+
+def _nbt_part(recipe) -> dict:
+    return {"result_nbt": recipe.result_nbt} if recipe.result_nbt else {}
 
 
 @dataclass
@@ -21,6 +32,7 @@ class ShapedRecipe:
     key: dict[str, str]  # symbol -> item ID
     result: str
     count: int = 1
+    result_nbt: str = ""
 
     def __post_init__(self) -> None:
         if not (1 <= len(self.pattern) <= 3):
@@ -40,7 +52,7 @@ class ShapedRecipe:
             "key": self.key,
             "result": self.result,
             "count": self.count,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> ShapedRecipe:
@@ -50,6 +62,7 @@ class ShapedRecipe:
             key=data["key"],
             result=data["result"],
             count=data.get("count", 1),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -60,6 +73,7 @@ class ShapelessRecipe:
     ingredients: list[str]  # list of item IDs
     result: str
     count: int = 1
+    result_nbt: str = ""
 
     def __post_init__(self) -> None:
         if not (1 <= len(self.ingredients) <= 9):
@@ -75,7 +89,7 @@ class ShapelessRecipe:
             "ingredients": self.ingredients,
             "result": self.result,
             "count": self.count,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> ShapelessRecipe:
@@ -84,6 +98,7 @@ class ShapelessRecipe:
             ingredients=data["ingredients"],
             result=data["result"],
             count=data.get("count", 1),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -95,6 +110,7 @@ class SmeltingRecipe:
     result: str
     experience: float = 0.1
     cooking_time: int = 200
+    result_nbt: str = ""
 
     def recipe_type(self) -> str:
         return "smelting"
@@ -107,7 +123,7 @@ class SmeltingRecipe:
             "result": self.result,
             "experience": self.experience,
             "cooking_time": self.cooking_time,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> SmeltingRecipe:
@@ -117,6 +133,7 @@ class SmeltingRecipe:
             result=data["result"],
             experience=data.get("experience", 0.1),
             cooking_time=data.get("cooking_time", 200),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -128,6 +145,7 @@ class BlastingRecipe:
     result: str
     experience: float = 0.1
     cooking_time: int = 100
+    result_nbt: str = ""
 
     def recipe_type(self) -> str:
         return "blasting"
@@ -140,7 +158,7 @@ class BlastingRecipe:
             "result": self.result,
             "experience": self.experience,
             "cooking_time": self.cooking_time,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> BlastingRecipe:
@@ -150,6 +168,7 @@ class BlastingRecipe:
             result=data["result"],
             experience=data.get("experience", 0.1),
             cooking_time=data.get("cooking_time", 100),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -161,6 +180,7 @@ class SmokingRecipe:
     result: str
     experience: float = 0.1
     cooking_time: int = 100
+    result_nbt: str = ""
 
     def recipe_type(self) -> str:
         return "smoking"
@@ -173,7 +193,7 @@ class SmokingRecipe:
             "result": self.result,
             "experience": self.experience,
             "cooking_time": self.cooking_time,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> SmokingRecipe:
@@ -183,6 +203,42 @@ class SmokingRecipe:
             result=data["result"],
             experience=data.get("experience", 0.1),
             cooking_time=data.get("cooking_time", 100),
+            result_nbt=data.get("result_nbt", ""),
+        )
+
+
+@dataclass
+class CampfireRecipe:
+    """A campfire recipe. Campfires are slow and give no experience, but Minecraft wants the number anyway."""
+    recipe_id: str
+    ingredient: str
+    result: str
+    experience: float = 0.0
+    cooking_time: int = 600
+    result_nbt: str = ""
+
+    def recipe_type(self) -> str:
+        return "campfire_cooking"
+
+    def to_dict(self) -> dict:
+        return {
+            "type": self.recipe_type(),
+            "recipe_id": self.recipe_id,
+            "ingredient": self.ingredient,
+            "result": self.result,
+            "experience": self.experience,
+            "cooking_time": self.cooking_time,
+        } | _nbt_part(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CampfireRecipe:
+        return cls(
+            recipe_id=data["recipe_id"],
+            ingredient=data["ingredient"],
+            result=data["result"],
+            experience=data.get("experience", 0.0),
+            cooking_time=data.get("cooking_time", 600),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -193,6 +249,7 @@ class StonecuttingRecipe:
     ingredient: str
     result: str
     count: int = 1
+    result_nbt: str = ""
 
     def recipe_type(self) -> str:
         return "stonecutting"
@@ -204,7 +261,7 @@ class StonecuttingRecipe:
             "ingredient": self.ingredient,
             "result": self.result,
             "count": self.count,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> StonecuttingRecipe:
@@ -213,6 +270,7 @@ class StonecuttingRecipe:
             ingredient=data["ingredient"],
             result=data["result"],
             count=data.get("count", 1),
+            result_nbt=data.get("result_nbt", ""),
         )
 
 
@@ -224,6 +282,7 @@ class SmithingRecipe:
     base: str
     addition: str
     result: str
+    result_nbt: str = ""
 
     def recipe_type(self) -> str:
         return "smithing_transform"
@@ -236,7 +295,7 @@ class SmithingRecipe:
             "base": self.base,
             "addition": self.addition,
             "result": self.result,
-        }
+        } | _nbt_part(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> SmithingRecipe:
@@ -246,6 +305,111 @@ class SmithingRecipe:
             base=data["base"],
             addition=data["addition"],
             result=data["result"],
+            result_nbt=data.get("result_nbt", ""),
+        )
+
+
+@dataclass
+class BrewingRecipe:
+    """A brewing stand recipe, which turns bottles of one potion into another.
+
+    ``base`` and ``result`` are potions, not items: a splash potion of the base becomes a splash potion of the result.
+    Data packs can't have these, only mods.
+    """
+    recipe_id: str
+    ingredient: str
+    result: str
+    base: str = "minecraft:awkward"
+
+    def recipe_type(self) -> str:
+        return "brewing"
+
+    def to_dict(self) -> dict:
+        return {
+            "type": self.recipe_type(),
+            "recipe_id": self.recipe_id,
+            "ingredient": self.ingredient,
+            "result": self.result,
+            "base": self.base,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> BrewingRecipe:
+        return cls(data["recipe_id"], data["ingredient"], data["result"], data.get("base", "minecraft:awkward"))
+
+
+@dataclass
+class CustomRecipeType:
+    """A new kind of recipe, for a machine the mod adds.
+
+    ``inputs`` is how many slots the machine takes ingredients from. ``fields`` are the values each recipe has besides its
+    ingredients and result, such as how long it takes::
+
+        CustomRecipeType("crushing", inputs=1, fields=[DataField("time", DataType.INTEGER, 100)])
+
+    The export gets a Java class for it, here ``CrushingRecipe``. The machine's own code asks it what to make::
+
+        CrushingRecipe.find(level, stack).ifPresent(recipe -> ...recipe.result, recipe.time...)
+    """
+    type_id: str
+    inputs: int = 1
+    fields: list[DataField] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.type_id):
+            raise ValueError(f"Invalid recipe type ID: {self.type_id!r}. Use a-z, 0-9 and underscore, starting with a letter")
+
+    @property
+    def java_class_name(self) -> str:
+        from mcstudio.codegen.java import to_pascal_case
+        return f"{to_pascal_case(self.type_id)}Recipe"
+
+    @property
+    def java_constant(self) -> str:
+        return self.type_id.upper()
+
+    def to_dict(self) -> dict:
+        return {"type_id": self.type_id, "inputs": self.inputs, "fields": [f.to_dict() for f in self.fields]}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CustomRecipeType:
+        return cls(data["type_id"], data.get("inputs", 1), [DataField.from_dict(f) for f in data.get("fields", [])])
+
+
+@dataclass
+class CustomRecipe:
+    """A recipe of one of the mod's own types.
+
+    Each ingredient belongs to the slot with the same number. The slots after the last ingredient have to be empty.
+    ``values`` sets the type's fields, and those left out get their default. A block position is written ``[x, y, z]``.
+    """
+    recipe_id: str
+    type_id: str
+    ingredients: list[str]
+    result: str
+    count: int = 1
+    values: dict[str, bool | int | float | str | list] = field(default_factory=dict)
+    result_nbt: str = ""
+
+    def recipe_type(self) -> str:
+        return "custom"
+
+    def to_dict(self) -> dict:
+        return {
+            "type": self.recipe_type(),
+            "recipe_id": self.recipe_id,
+            "type_id": self.type_id,
+            "ingredients": self.ingredients,
+            "result": self.result,
+            "count": self.count,
+            "values": self.values,
+        } | _nbt_part(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CustomRecipe:
+        return cls(
+            data["recipe_id"], data["type_id"], data["ingredients"], data["result"], data.get("count", 1),
+            data.get("values", {}), data.get("result_nbt", ""),
         )
 
 
@@ -255,8 +419,11 @@ RECIPE_TYPES = {
     "smelting": SmeltingRecipe,
     "blasting": BlastingRecipe,
     "smoking": SmokingRecipe,
+    "campfire_cooking": CampfireRecipe,
     "stonecutting": StonecuttingRecipe,
     "smithing_transform": SmithingRecipe,
+    "brewing": BrewingRecipe,
+    "custom": CustomRecipe,
 }
 
 

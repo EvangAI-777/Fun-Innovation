@@ -119,6 +119,6 @@ First version in this repo, repaired from the original Google Antigravity draft,
 
 ---
 
-*Built by Charlie and Claude.*
+*Built by Charlie and Claude, from a Google Antigravity draft. Repaired and brought into this repo by Claude (Opus 5.6), December 2026.*
 
 *Stay in the loop until resolution is real.*

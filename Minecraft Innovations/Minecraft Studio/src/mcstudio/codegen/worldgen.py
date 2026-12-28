@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
+from mcstudio.codegen.terrain import terrain_files
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
 
@@ -95,7 +96,7 @@ def _climate_points(biomes: list[Biome]) -> list[dict[str, float]]:
     return points
 
 
-def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
+def generate_dimension_json(biomes: list[Biome], mod_id: str, settings: str = "minecraft:overworld") -> dict:
     """An overworld-like dimension made of the mod's biomes, laid out by their climate values.
 
     A biome only generates where a dimension uses it. This is that place: ``/execute in <mod>:<mod>``.
@@ -105,7 +106,7 @@ def generate_dimension_json(biomes: list[Biome], mod_id: str) -> dict:
         "type": "minecraft:overworld",
         "generator": {
             "type": "minecraft:noise",
-            "settings": "minecraft:overworld",
+            "settings": settings,
             "biome_source": {
                 "type": "minecraft:multi_noise",
                 "biomes": [
@@ -144,6 +145,10 @@ def _patch_config(feature: PlacedFeature, version: McVersion) -> dict:
             }],
         },
     }
+
+
+def _full_id(block: str) -> str:
+    return block if ":" in block else f"minecraft:{block}"
 
 
 def _ore_config(feature: PlacedFeature, version: McVersion) -> dict:
@@ -298,7 +303,29 @@ def generate_configured_feature_json(
 ) -> dict:
     """Generate a configured_feature JSON."""
     name, config = _CONFIGURED[feature.feature_type]
+    feature = replace(feature, block=_full_id(feature.block))
     return {"type": f"minecraft:{name}", "config": config(feature, version)}
+
+
+def height_choice(feature: PlacedFeature) -> tuple[int, int, int | None] | None:
+    """Lowest and highest place, and the width of a trapezoid's flat top (None = all heights alike). None = the surface."""
+    placement, default = feature.placement, PlacementConfig()
+    default_height = all(
+        getattr(placement, name) == getattr(default, name) for name in ("height_min", "height_max", "height_range_type")
+    )
+    if feature.feature_type in _SURFACE_FEATURES and default_height:
+        return None
+    low, high = placement.height_min, placement.height_max
+    # A triangle is a trapezoid without its flat top
+    plateau = {HeightRangeType.UNIFORM: None, HeightRangeType.TRIANGLE: 0}.get(placement.height_range_type, (high - low) // 2)
+    return low, high, plateau
+
+
+def chunk_width(feature: PlacedFeature) -> int:
+    """How many of a chunk's 16 rows and columns a feature can start on."""
+    # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
+    # that isn't there yet and crashes the game, so stay off that column
+    return 15 if feature.feature_type == FeatureType.LAKE and _full_id(feature.block) != "minecraft:lava" else 16
 
 
 def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: McVersion = DEFAULT_VERSION) -> dict:
@@ -308,31 +335,22 @@ def generate_placed_feature_json(feature: PlacedFeature, mod_id: str, version: M
     if placement.rarity is not None:
         modifiers.append({"type": "minecraft:rarity_filter", "chance": placement.rarity})
     modifiers.append({"type": "minecraft:count", "count": placement.count})
-    if feature.feature_type == FeatureType.LAKE and feature.block != "minecraft:lava":
-        # In a water lake Minecraft checks for frost. From the chunk's last column that check reaches a chunk
-        # that isn't there yet and crashes the game, so stay off that column
-        spread = version.uniform_int(0, 14)
+    if (width := chunk_width(feature)) < 16:
+        spread = version.uniform_int(0, width - 1)
         modifiers.append({"type": "minecraft:random_offset", "xz_spread": spread, "y_spread": 0})
     else:
         modifiers.append({"type": "minecraft:in_square"})
 
-    default = PlacementConfig()
-    default_height = all(
-        getattr(placement, name) == getattr(default, name) for name in ("height_min", "height_max", "height_range_type")
-    )
-    if feature.feature_type in _SURFACE_FEATURES and default_height:
+    choice = height_choice(feature)
+    if choice is None:
         modifiers.append({"type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE_WG"})
     else:
+        low, high, plateau = choice
         height: dict = {
-            "type": "minecraft:uniform",
-            "min_inclusive": {"absolute": placement.height_min},
-            "max_inclusive": {"absolute": placement.height_max},
+            "type": "minecraft:uniform", "min_inclusive": {"absolute": low}, "max_inclusive": {"absolute": high},
         }
-        if placement.height_range_type != HeightRangeType.UNIFORM:
-            # A triangle is a trapezoid without its flat top
-            flat_top = placement.height_range_type == HeightRangeType.TRAPEZOID
-            height["type"] = "minecraft:trapezoid"
-            height["plateau"] = (placement.height_max - placement.height_min) // 2 if flat_top else 0
+        if plateau is not None:
+            height |= {"type": "minecraft:trapezoid", "plateau": plateau}
         modifiers.append({"type": "minecraft:height_range", "height": height})
 
     if feature.feature_type == FeatureType.TREE:
@@ -370,7 +388,12 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
         files[f"worldgen/placed_feature/{feature.feature_id}.json"] = generate_placed_feature_json(
             feature, project.mod_id, version,
         )
-    files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id)
+    settings = "minecraft:overworld"
+    if project.terrain:
+        settings = f"{project.mod_id}:{project.mod_id}"
+        made = terrain_files(project.terrain, project.mod_id, lambda b: f"{project.mod_id}:{b}" if b in own_blocks else b)
+        files |= {f"worldgen/{path}": data for path, data in made.items()}
+    files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id, settings)
     return files
 
 

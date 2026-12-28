@@ -212,8 +212,8 @@ class TestEntityCodegen:
 
     def test_all_goal_types_generate(self):
         for goal_type in AIGoalType:
-            # An animal can take every goal, breeding included
-            entity = self._make_entity(base_class=EntityBase.ANIMAL, goals=[AIGoal(goal_type, priority=0)])
+            # A tamable animal can take every goal, breeding and obeying included
+            entity = self._make_entity(base_class=EntityBase.TAMABLE_ANIMAL, goals=[AIGoal(goal_type, priority=0)])
             code = generate_entity_class(entity, "com.test.mod")
             assert "addGoal(0," in code
 

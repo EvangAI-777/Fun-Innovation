@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
+from mcstudio.codegen.potions import new_potion, write_effect_lookup
+from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, write_nbt_serializers, write_simple_type
+from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
 from mcstudio.codegen.network import split
@@ -78,7 +81,7 @@ rootProject.name = '{self.project.mod_id}'
 """
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self._transparent_blocks() or self.project.screens or split(self.packets)[1])
+        return bool(self.project.entities or self._transparent_blocks() or self.project.screens or self.project.particles or split(self.packets)[1])
 
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
@@ -132,6 +135,10 @@ rootProject.name = '{self.project.mod_id}'
             (self._entity_blocks(), "BlockEntities"),
             (project.items, "Items"),
             (project.sounds, "Sounds"),
+            (project.particles, "Particles"),
+            (project.potions, "Potions"),
+            (self._brews(), "Brewing"),
+            (self._needs_recipe_registry(), "Recipes"),
             (project.attachments, "Attachments"),
             (self.packets, "Network"),
             (project.screens, "Screens"),
@@ -228,6 +235,52 @@ rootProject.name = '{self.project.mod_id}'
         w.close_block()
         self._write_java(f"{self.cls}Sounds", w.build())
 
+    def _write_particle_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.core.particles.SimpleParticleType")
+        w.open_block(f"public class {self.cls}Particles")
+        for particle in self.project.particles:
+            w.field(
+                "public static final", "SimpleParticleType", particle.java_constant,
+                self._register_expr("PARTICLE_TYPE", particle.particle_id, NEW_TYPE),
+            )
+        write_bursts(w, self.project.particles, "")
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Particles", w.build())
+
+    def _write_potion_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.item.alchemy.Potion")
+        w.open_block(f"public class {self.cls}Potions")
+        for potion in self.project.potions:
+            w.field(
+                "public static final", "Potion", potion.java_constant,
+                self._register_expr("POTION", potion.potion_id, new_potion(self.project, potion)),
+            )
+        write_effect_lookup(w, self.mc)
+        self._empty_register(w)
+        w.close_block()
+        self._write_java(f"{self.cls}Potions", w.build())
+
+    def _write_recipe_registry(self) -> None:
+        w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.item.crafting.RecipeSerializer")
+        w.open_block(f"public class {self.cls}Recipes")
+        for kind in self.project.recipe_types:
+            w.add_import("net.minecraft.world.item.crafting.RecipeType")
+            name, recipe = kind.java_constant, kind.java_class_name
+            w.field("public static final", f"RecipeType<{recipe}>", name,
+                    self._register_expr("RECIPE_TYPE", kind.type_id, new_recipe_type(self.project, kind)))
+            w.field("public static final", f"RecipeSerializer<{recipe}>", f"{name}_SERIALIZER",
+                    self._register_expr("RECIPE_SERIALIZER", kind.type_id, f"new {recipe}.Serializer()"))
+        for name, java_class in nbt_serializers(self.project, self.mc):
+            value = self._register_expr("RECIPE_SERIALIZER", name, f"new {java_class}()")
+            w.field("public static final", "RecipeSerializer<?>", name.upper(), value)
+        self._empty_register(w)
+        if self.project.recipe_types:
+            write_simple_type(w)
+        write_nbt_serializers(w, self.project, self.mc)
+        w.close_block()
+        self._write_java(f"{self.cls}Recipes", w.build())
+
     def _write_screen_registry(self) -> None:
         w = self._writer(*self._REGISTRY_IMPORTS, "net.minecraft.world.inventory.MenuType")
         w.open_block(f"public class {self.cls}Screens")
@@ -288,7 +341,7 @@ rootProject.name = '{self.project.mod_id}'
         self._write_java(f"{self.cls}Entities", w.build())
 
     def _write_spawning(self, w, entity: EntityType) -> None:
-        placement, rule_import, rule = spawn_placement(entity)
+        placement, rule_import, rule = spawn_placement(entity, self.pkg)
         type_expr, type_import = self.mc.spawn_placement_type(placement)
         w.add_import(
             "net.minecraft.world.entity.SpawnPlacements", "net.minecraft.world.level.levelgen.Heightmap",
@@ -346,6 +399,12 @@ rootProject.name = '{self.project.mod_id}'
             w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
             w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
+        for particle in self.project.particles:
+            w.add_import("net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry", f"{self.pkg}.{self.cls}Particles")
+            w.line(
+                f"ParticleFactoryRegistry.getInstance().register({self.cls}Particles.{particle.java_constant}, "
+                f"{particle.java_class_name}.Provider::new);"
+            )
         for screen in self.project.screens:
             w.add_import("net.minecraft.client.gui.screens.MenuScreens", f"{self.pkg}.{self.cls}Screens")
             w.line(f"MenuScreens.register({self.cls}Screens.{screen.java_constant}, {screen.screen_class_name}::new);")

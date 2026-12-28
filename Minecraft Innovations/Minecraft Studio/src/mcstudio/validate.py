@@ -18,21 +18,28 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
-from mcstudio.codegen import attachments, network, screens
+from mcstudio.codegen import attachments, network, recipes, screens
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.nbt import check_snbt, write_nbt
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
-from mcstudio.export.base import EXPORTERS, leaves_folder
+from mcstudio.export.base import EXPORTERS, full_potion_id, leaves_folder
 from mcstudio.model.attachment import AttachmentTarget
 from mcstudio.model.block import BlockEntity
 from mcstudio.model.command import ArgumentType, CommandNode
 from mcstudio.model.data import DataField, DataType
-from mcstudio.model.entity import AIGoalType, EntityType, MobCategory
-from mcstudio.model.loot import LootCondition, LootTable
+from mcstudio.model.structure import OPPOSITE, ProcessorKind, Structure, StructurePiece, parse_state
+from mcstudio.model.terrain import DensityNode, NodeKind
+from mcstudio.model.worldgen import FeatureType
+from mcstudio.model.entity import AIGoalType, EntityBase, EntityType, MobCategory
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootTable
 from mcstudio.model.project import ModProject
-from mcstudio.model.recipe import RECIPE_TYPES, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe
+from mcstudio.model.recipe import (
+    RECIPE_TYPES, BrewingRecipe, CustomRecipe, Recipe, ShapedRecipe, ShapelessRecipe, SmithingRecipe, StonecuttingRecipe,
+)
+from mcstudio.model.packet import PacketDirection
 from mcstudio.model.screen import Screen, Widget, WidgetType
 
 ERROR, WARNING = "error", "warning"
@@ -57,7 +64,9 @@ _GOAL_PARAMS = {
     AIGoalType.RANGED_ATTACK: {"speed", "interval", "range"},
     AIGoalType.WANDER_RANDOMLY: {"speed"},
     AIGoalType.LOOK_AT_PLAYER: {"distance"},
-    AIGoalType.FLEE_ENTITY: {"distance", "speed"},
+    AIGoalType.FLEE_ENTITY: {"distance", "speed", "target"},
+    AIGoalType.NEAREST_ATTACKABLE_TARGET: {"target"},
+    AIGoalType.FOLLOW_OWNER: {"speed", "start", "stop"},
     AIGoalType.PANIC: {"speed"},
     AIGoalType.BREED: {"speed"},
     AIGoalType.TEMPT: {"speed", "item"},
@@ -101,9 +110,34 @@ def validate(project: ModProject) -> list[Problem]:
     return sorted(_Validator(project).run(), key=lambda p: p.severity != ERROR)
 
 
+def left_out(project: ModProject, loader: str) -> list[Problem]:
+    """What an export can't hold, because it needs the mod's own code. Only data packs leave out recipes or parts of them."""
+    if loader != "datapack":
+        return []
+    old = not McVersion(project.mc_version).at_least("1.20.5")
+    found = []
+    for recipe in project.recipes:
+        where = f"recipe {recipe.recipe_id!r}"
+        if isinstance(recipe, (BrewingRecipe, CustomRecipe)):
+            found.append(Problem(WARNING, where, "isn't in the data pack, because this kind of recipe only works in a mod"))
+        elif old and recipe.result_nbt:
+            found.append(Problem(
+                WARNING, where, f"makes a plain {recipe.result} in a data pack, because extra data needs a mod before Minecraft 1.20.5"))
+    return found
+
+
 @lru_cache
 def _vanilla_groups() -> dict[str, dict[str, str]]:
-    return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text())
+    return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text("utf-8"))
+
+
+_ORE_GROUND = {"stone", "granite", "diorite", "andesite", "deepslate", "tuff"}
+
+
+@lru_cache
+def vanilla_noises() -> dict[str, list]:
+    """Minecraft's own noises: the first octave and the amplitudes of each. They are the same in every version we know."""
+    return json.loads(Path(__file__).with_name("vanilla_noises.json").read_text("utf-8"))
 
 
 @lru_cache
@@ -146,6 +180,16 @@ def _is_whole_number(value) -> bool:
     """A number that fits in a Java int."""
     return isinstance(value, int) and not isinstance(value, bool) and -(2**31) <= value < 2**31
 
+
+# What each type of data field accepts, and what to call it
+_VALUES = {
+    DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
+    DataType.INTEGER: (_is_whole_number, "a whole number"),
+    DataType.LONG: (lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
+    DataType.DECIMAL: (_is_java_float, "a number"),
+    DataType.TEXT: (lambda v: isinstance(v, str), "text"),
+    DataType.BLOCK_POS: (lambda v: isinstance(v, (list, tuple)) and len(v) == 3 and all(map(_is_whole_number, v)), "a position like [1, 64, 5]"),
+}
 
 # What each type in the model accepts, and what to call it
 _PLAIN_TYPES = {
@@ -244,6 +288,11 @@ class _Validator:
             "item_tag": self._own_tags(project.items),
             "block_tag": self._own_tags(project.blocks),
             "sound": {s.sound_id for s in project.sounds},
+            "potion": {p.potion_id for p in project.potions},
+            "loot table": {t.table_id for t in project.loot_tables},
+            "structure piece": {p.piece_id for p in project.structure_pieces},
+            "structure pool": {p.pool_id for p in project.structure_pools},
+            "processor list": {p.list_id for p in project.processor_lists},
         }
 
     def _own_tags(self, things: list) -> set[str]:
@@ -255,8 +304,8 @@ class _Validator:
         self._ids()
         self._java_names()
         for check in (
-            self._blocks, self._items, self._entities, self._biomes, self._recipes, self._loot_tables,
-            self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
+            self._blocks, self._items, self._entities, self._biomes, self._terrain, self._structures, self._recipes, self._recipe_types, self._loot_tables,
+            self._potions, self._advancements, self._sounds, self._events, self._commands, self._attachments, self._packets, self._screens,
             self._config,
         ):
             check()
@@ -355,10 +404,17 @@ class _Validator:
             "item": [i.item_id for i in project.items],
             "entity": [e.entity_id for e in project.entities],
             "biome": [b.biome_id for b in project.biomes],
+            "structure": [s.structure_id for s in project.structures],
+            "structure piece": [p.piece_id for p in project.structure_pieces],
+            "structure pool": [p.pool_id for p in project.structure_pools],
+            "processor list": [p.list_id for p in project.processor_lists],
             "recipe": [r.recipe_id for r in project.recipes],
+            "recipe type": [t.type_id for t in project.recipe_types],
             "loot table": [t.table_id for t in project.loot_tables],
             "advancement": [a.advancement_id for a in project.advancements],
             "sound": [s.sound_id for s in project.sounds],
+            "particle": [p.particle_id for p in project.particles],
+            "potion": [p.potion_id for p in project.potions],
             "attachment": [a.attachment_id for a in project.attachments],
             "packet": [p.packet_id for p in project.packets],
             "screen": [s.screen_id for s in project.screens],
@@ -395,6 +451,10 @@ class _Validator:
             + [(e.java_constant, e.entity_id) for e in project.entities]
             + [(f"{e.java_constant}_SPAWN_EGG", e.entity_id) for e in project.entities if is_mob(e)],
             "sound": [("SOUNDS", "")] + [(s.java_constant, s.sound_id) for s in project.sounds],
+            "particle": [("PARTICLES", "")] + [(p.java_constant, p.particle_id) for p in project.particles],
+            "potion": [("POTIONS", "")] + [(p.java_constant, p.potion_id) for p in project.potions],
+            "recipe type": [("SERIALIZERS", ""), ("TYPES", ""), ("WITH_NBT", ""), ("SMITHING_WITH_NBT", "")]
+            + [(n, t.type_id) for t in project.recipe_types for n in (t.java_constant, f"{t.java_constant}_SERIALIZER")],
             "attachment": [("ATTACHMENTS", "")] + [(a.java_constant, a.attachment_id) for a in project.attachments],
             "screen": [("MENUS", "")] + [(s.java_constant, s.screen_id) for s in project.screens],
             "biome": [(to_pascal_case(b.biome_id), b.biome_id) for b in project.biomes],
@@ -426,15 +486,9 @@ class _Validator:
             name = f"field {field.name!r}"
             if field.java_name in _JAVA_KEYWORDS or field.java_name in reserved:
                 self.error(where, f"{name} has a name that Java or Minecraft already uses here. Pick another one")
-            fits, kind = {
-                DataType.BOOLEAN: (lambda v: isinstance(v, bool), "true or false"),
-                DataType.INTEGER: (_is_whole_number, "a whole number"),
-                DataType.LONG: (
-                    lambda v: isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63, "a whole number"),
-                DataType.DECIMAL: (_is_java_float, "a number"),
-                DataType.TEXT: (lambda v: isinstance(v, str), "text"),
-                DataType.BLOCK_POS: (lambda v: False, "left out, as a position always starts at 0 0 0"),
-            }[field.data_type]
+            fits, kind = _VALUES[field.data_type]
+            if field.data_type == DataType.BLOCK_POS:
+                fits, kind = (lambda v: False), "left out, as a position always starts at 0 0 0"
             if field.default is not None and not fits(field.default):
                 self.error(where, f"the default of {name} must be {kind}, got {field.default!r}")
 
@@ -473,6 +527,8 @@ class _Validator:
             self._tags(where, item.tags, "item")
             if item.is_tool and item.tool.durability < 1:
                 self.warn(where, f"durability should be at least 1, got {item.tool.durability}")
+            if item.is_tool and item.tool.enchantability is not None and item.tool.enchantability < 0:
+                self.error(where, f"enchantability can't be negative, got {item.tool.enchantability}")
             if item.is_food:
                 if item.food.nutrition < 0:
                     self.warn(where, f"nutrition shouldn't be negative, got {item.food.nutrition}")
@@ -520,6 +576,8 @@ class _Validator:
                     self.warn(where, f"the {name} goal doesn't know {param!r}. {reads}")
                 elif param == "item":
                     self._reference(where, value, "item", what="tempt item", tag=True, air=False)
+                elif param == "target":
+                    self._reference(where, value, "entity", what=f"target of the {name} goal")
                 elif not _is_number(value):
                     self.error(where, f"{param} of the {name} goal must be a number, got {value!r}")
                 elif param == "interval" and not (_is_whole_number(value) and value > 0):
@@ -543,6 +601,18 @@ class _Validator:
             self.error(where, f"spawn group minimum {rules.min_group} is above its maximum {rules.max_group}")
         for biome in rules.biomes:
             self._reference(where, biome, "biome", what="spawn biome", tag=True)
+        for block in rules.blocks:
+            self._reference(where, block, "block", what="spawn block", tag=True)
+        if rules.blocks and entity.base_class == EntityBase.WATER_ANIMAL:
+            self.warn(where, "spawns in water, so there is never one of its spawn blocks below it")
+        for name, low, high, lowest, highest in (
+            ("light", rules.min_light, rules.max_light, 0, 15), ("height", rules.min_y, rules.max_y, -64, 319),
+        ):
+            low, high = lowest if low is None else low, highest if high is None else high
+            if low > high:
+                self.error(where, f"spawns at a {name} from {low} to {high}, which is never")
+            elif name == "light" and not lowest <= low <= high <= highest:
+                self.error(where, f"spawn {name} must be {lowest} to {highest}, got {low} to {high}")
         return None
 
     # --- World generation ---
@@ -578,6 +648,221 @@ class _Validator:
                         f"feature {feature.feature_id!r}",
                         f"biomes {owner!r} and {biome.biome_id!r} define it differently. Give one of them another ID",
                     )
+
+    def _terrain(self) -> None:
+        terrain, where = self.project.terrain, "terrain"
+        if terrain is None:
+            return
+        if not self.project.biomes:
+            self.warn(where, "does nothing yet. The mod only gets a dimension of its own once it has a biome")
+        for kind, names in (("node", [n.node_id for n in terrain.nodes]), ("noise", [n.noise_id for n in terrain.noises])):
+            for repeat in _repeated(names):
+                self.error(where, f"has more than one {kind} called {repeat!r}")
+        if not -64 <= terrain.sea_level <= 320:
+            self.error(where, f"sea_level must be -64 to 320, got {terrain.sea_level}")
+        for what in ("block", "fluid", "top_block", "under_block"):
+            self._reference(where, getattr(terrain, what), "block", what=what)
+        if terrain.fluid not in ("minecraft:water", "minecraft:lava", "minecraft:air", "water", "lava", "air"):
+            self.warn(where, f"fluid is {terrain.fluid!r}, which isn't a fluid, so the sea is solid")
+        for noise in terrain.noises:
+            if not noise.amplitudes or not all(map(_is_number, noise.amplitudes)):
+                self.error(where, f"noise {noise.noise_id!r} needs a list of numbers as its amplitudes")
+            if not -32 <= noise.first_octave <= 32:
+                self.error(where, f"first_octave of noise {noise.noise_id!r} must be -32 to 32, got {noise.first_octave}")
+        for source, user in [(terrain.output, "output"), *((n.input(i), f"node {n.node_id!r}") for n in terrain.nodes for i in n.kind.inputs)]:
+            if isinstance(source, str) and terrain.get_node(source) is None:
+                self.error(where, f"{user} is connected to {source!r}, which doesn't exist")
+            elif not isinstance(source, str) and not (_is_number(source) and abs(source) <= 1_000_000):
+                self.error(where, f"{user} needs a node or a number from -1000000 to 1000000, got {_show(source)}")
+        circles = set()
+        for node in terrain.nodes:
+            try:
+                terrain.used_by(node.node_id)
+            except ValueError as error:
+                circle = str(error).removeprefix("goes round in a circle: ").split(" -> ")
+                if frozenset(circle) not in circles:
+                    circles.add(frozenset(circle))
+                    self.error(where, str(error))
+            self._density_node(f"terrain node {node.node_id!r}", node)
+        if circles:
+            return
+        used = terrain.used_by(terrain.output)
+        for node in terrain.nodes:
+            if node.node_id not in used:
+                self.warn(where, f"node {node.node_id!r} isn't connected to the output, so it does nothing")
+            if node.kind in (NodeKind.FLAT_CACHE, NodeKind.CACHE_2D) and (tall := terrain.changes_with_height(node.input("input"))):
+                message = f"node {node.node_id!r} remembers one value for all heights, but {tall!r} changes with height"
+                if node.kind == NodeKind.FLAT_CACHE:
+                    self.warn(where, message)
+                else:  # which height it remembers depends on what uses it, and sometimes it doesn't remember at all
+                    self.error(where, f"{message}. Use a flat_cache, which always takes the value at height 0, or no cache")
+        ground = terrain.block.removeprefix("minecraft:")
+        if ground in vanilla_names("block", self.project.mc_version) - _ORE_GROUND and terrain.get_node(terrain.output):
+            if any(f.feature_type == FeatureType.ORE for b in self.project.biomes for f in b.features):
+                self.warn(where, f"Minecraft only puts ores in stone, so there won't be any in ground made of {terrain.block!r}")
+        if _is_number(terrain.output):
+            self.warn(where, f"the output is the plain number {terrain.output}, so the world is all {'ground' if terrain.output > 0 else 'air or sea'}")
+
+    def _density_node(self, where: str, node: DensityNode) -> None:
+        for name in node.kind.settings:
+            value = node.setting(name)
+            if name == "noise":
+                mod = f"{self.project.mod_id}:"
+                own = isinstance(value, str) and self.project.terrain.get_noise(value.removeprefix(mod))
+                known = {f"minecraft:{n}" for n in vanilla_noises()}
+                if not isinstance(value, str) or not own and f"minecraft:{value.removeprefix('minecraft:')}" not in known and (
+                    ":" not in value or value.startswith(("minecraft:", mod))
+                ):
+                    self.error(where, f"there is no noise {value!r}")
+            elif name == "points":
+                self._spline(where, value)
+            elif name in ("from_y", "to_y"):
+                if not _is_whole_number(value) or not -4064 <= value <= 4062:
+                    self.error(where, f"{name} must be a whole number from -4064 to 4062, got {_show(value)}")
+            elif not _is_number(value) or abs(value) > 1_000_000:
+                self.error(where, f"{name} must be a number from -1000000 to 1000000, got {_show(value)}")
+        if node.kind == NodeKind.Y_GRADIENT and node.setting("from_y") == node.setting("to_y"):
+            self.error(where, "from_y and to_y are the same, so there is nothing between them")
+        if node.kind == NodeKind.CLAMP and all(_is_number(node.setting(n)) for n in ("min", "max")) and node.setting("min") > node.setting("max"):
+            self.error(where, "min is above max")
+
+    def _spline(self, where: str, points) -> None:
+        if not isinstance(points, (list, tuple)) or not points or not all(
+            isinstance(p, (list, tuple)) and len(p) == 3 and all(map(_is_java_float, p)) for p in points
+        ):
+            self.error(where, "points must be a list of [input, output, slope], all numbers")
+        elif any(a[0] >= b[0] for a, b in zip(points, points[1:])):
+            self.error(where, "the points must go from the lowest input to the highest")
+
+    def _structures(self) -> None:
+        project = self.project
+        for listed in project.processor_lists:
+            where = f"processor list {listed.list_id!r}"
+            for processor in listed.processors:
+                if not 0 <= processor.chance <= 1:
+                    self.error(where, f"chance must be 0 to 1, got {processor.chance}")
+                if processor.kind == ProcessorKind.REPLACE:
+                    self._reference(where, processor.block, "block", what="block")
+                    self._state(where, processor.into)
+        for piece in project.structure_pieces:
+            self._piece(piece)
+        for pool in project.structure_pools:
+            where = f"structure pool {pool.pool_id!r}"
+            if not pool.entries:
+                self.warn(where, "has no pieces, so nothing is ever built from it")
+            self._part(where, pool.fallback, "structure pool", "fallback")
+            for entry in pool.entries:
+                if not 1 <= entry.weight <= 150:
+                    self.error(where, f"the weight of {entry.piece or 'nothing'!r} must be 1 to 150, got {entry.weight}")
+                if entry.piece:
+                    self._part(where, entry.piece, "structure piece", "piece")
+                if entry.processors:
+                    self._part(where, entry.processors, "processor list", "processors")
+        for structure in project.structures:
+            self._structure(structure)
+
+    def _part(self, where: str, name: str, kind: str, what: str) -> None:
+        """One of Minecraft's own or another mod's pools and pieces can't be looked up, so only the short names can."""
+        path = name.removeprefix(f"{self.project.mod_id}:")
+        if ":" in path or path in self.own[kind] or kind == "structure pool" and path == "empty":
+            if not _FULL_ID.fullmatch(name):
+                self.error(where, f"{what} {name!r} isn't a valid ID")
+            return
+        self.error(where, f"{what} {name!r} isn't a {kind} in this mod.{self._suggest(path, self.own[kind], frozenset())}")
+
+    def _state(self, where: str, state: str) -> None:
+        try:
+            block = parse_state(state)[0]
+        except ValueError as error:
+            self.error(where, str(error))
+        else:
+            self._reference(where, block, "block", what="block")
+
+    def _piece(self, piece: StructurePiece) -> None:
+        where = f"structure piece {piece.piece_id!r}"
+        if not all(1 <= side <= 128 for side in piece.size):
+            return self.error(where, f"every side has to be 1 to 128 blocks, and it is {' by '.join(map(str, piece.size))}")
+        for place in dict.fromkeys([*piece.blocks, *piece.block_data]):
+            if not re.fullmatch(r"\d{1,3} \d{1,3} \d{1,3}", place):
+                self.error(where, f"{place!r} isn't a place. Places look like '0 1 2'")
+            elif not piece.contains(*map(int, place.split())):
+                self.error(where, f"the block at {place} is outside of the piece")
+        for state in dict.fromkeys(piece.blocks.values()):
+            self._state(where, state)
+        for place, data in piece.block_data.items():
+            if place not in piece.blocks:
+                self.warn(where, f"has saved data at {place}, where there is no block")
+            table = data.get("LootTable")
+            if table is not None and (not isinstance(table, str) or not _FULL_ID.fullmatch(table)):
+                self.error(where, f"the loot table at {place} isn't a valid ID: {_show(table)}")
+            elif table is not None:
+                self._part(where, table if ":" in table else f"{self.project.mod_id}:{table}", "loot table", "loot table")
+            try:
+                write_nbt(data)
+            except (ValueError, TypeError, AttributeError) as error:
+                self.error(where, f"Minecraft can't save the data at {place}: {error}")
+        for repeat in _repeated((j.x, j.y, j.z) for j in piece.jigsaws):
+            self.error(where, f"has two jigsaws at {' '.join(map(str, repeat))}")
+        for jigsaw in piece.jigsaws:
+            at = f"{jigsaw.x} {jigsaw.y} {jigsaw.z}"
+            if not piece.contains(jigsaw.x, jigsaw.y, jigsaw.z):
+                self.error(where, f"the jigsaw at {at} is outside of the piece")
+            for what in ("name", "target"):
+                if not _FULL_ID.fullmatch(getattr(jigsaw, what)):
+                    self.error(where, f"the {what} of the jigsaw at {at} isn't a valid ID: {getattr(jigsaw, what)!r}")
+            self._state(where, jigsaw.turns_into)
+            self._part(where, jigsaw.pool, "structure pool", f"the jigsaw at {at} has pool")
+            self._can_connect(where, at, jigsaw)
+        return None
+
+    def _can_connect(self, where: str, at: str, jigsaw) -> None:
+        pools = {p.pool_id: p for p in self.project.structure_pools}
+        pieces = {p.piece_id: p for p in self.project.structure_pieces}
+        prefix = f"{self.project.mod_id}:"
+        pool = pools.get(jigsaw.pool.removeprefix(prefix))
+        if pool is None or not any(e.piece for e in pool.entries):
+            return
+        options = [pieces.get(e.piece.removeprefix(prefix)) for e in pool.entries if e.piece]
+        if None in options:
+            return  # one that can't be looked up, or that is reported already
+
+        def fits(other) -> bool:
+            # Pieces turn, so a jigsaw facing sideways can meet any other that does
+            upright = {"up", "down"} & {jigsaw.facing, other.facing}
+            same = jigsaw.target.removeprefix("minecraft:") == other.name.removeprefix("minecraft:")
+            return same and (not upright or jigsaw.facing == OPPOSITE[other.facing])
+
+        if not any(fits(j) for piece in options for j in piece.jigsaws):
+            self.warn(where, f"no piece in {jigsaw.pool!r} has a jigsaw named {jigsaw.target!r} that fits the one at {at}, "
+                             "so nothing is ever built there")
+
+    def _structure(self, structure: Structure) -> None:
+        where = f"structure {structure.structure_id!r}"
+        self._part(where, structure.start_pool, "structure pool", "start_pool")
+        biomes = structure.biomes or [b.biome_id for b in self.project.biomes]
+        if not biomes:
+            self.warn(where, "is in no biome, so it is never built. Give it biomes, such as '#minecraft:is_forest'")
+        for biome in structure.biomes:
+            self._reference(where, biome, "biome", what="biome", tag=True)
+            if biome.startswith("#") and len(structure.biomes) > 1:
+                self.error(where, f"has the tag {biome!r} next to other biomes. A tag has to stand alone")
+        steps = 20 if self.mc.at_least("1.20.3") else 7
+        if not 0 <= structure.steps <= steps:
+            self.error(where, f"steps must be 0 to {steps}, got {structure.steps}")
+        if not 0 <= structure.separation < structure.spacing <= 4096:
+            self.error(where, f"spacing must be above separation and at most 4096, got {structure.spacing} and {structure.separation}")
+        elif structure.spacing < 4:
+            self.warn(where, f"with a spacing of {structure.spacing} there is one almost everywhere, which makes worlds slow to load")
+        # Room for the land around it comes on top
+        reach = 128 if structure.terrain == "none" else 116
+        if not 1 <= structure.max_distance <= reach:
+            self.error(where, f"max_distance must be 1 to {reach}, got {structure.max_distance}")
+        if structure.terrain == "encapsulate" and not self.mc.at_least("1.21"):
+            self.error(where, "terrain 'encapsulate' needs Minecraft 1.21 or newer")
+        if not -2032 <= structure.height <= 2031:
+            self.error(where, f"height must be -2032 to 2031, got {structure.height}")
+        elif structure.underground and not -64 <= structure.height < 320:
+            self.warn(where, f"height {structure.height} is outside of the world, which goes from -64 to 319")
 
     def _feature(self, feature) -> None:
         where, placement = f"feature {feature.feature_id!r}", feature.placement
@@ -622,6 +907,12 @@ class _Validator:
                 ingredients = recipe.ingredients
             elif isinstance(recipe, SmithingRecipe):
                 ingredients = [recipe.template, recipe.base, recipe.addition]
+            elif isinstance(recipe, CustomRecipe):
+                ingredients = recipe.ingredients
+                self._custom_recipe(where, recipe)
+            elif isinstance(recipe, BrewingRecipe):
+                self._brewing(where, recipe, makes)
+                continue
             else:
                 ingredients = [recipe.ingredient]
             for ingredient in dict.fromkeys(ingredients):
@@ -632,6 +923,8 @@ class _Validator:
             if not 1 <= count <= most:
                 report = self.error if count < 1 or self.mc.at_least("1.20.5") else self.warn
                 report(where, f"makes {count} of {recipe.result!r}, but it should be 1 to {most}, the size of a stack")
+            if recipe.result_nbt:
+                self._nbt(where, "the nbt of the result", recipe.result_nbt)
             if getattr(recipe, "cooking_time", 1) < 1:
                 self.warn(where, f"cooking_time should be at least 1, got {recipe.cooking_time}")
             if getattr(recipe, "experience", 0) < 0:
@@ -643,9 +936,59 @@ class _Validator:
                 uses = tuple(sorted(uses))
             elif isinstance(recipe, StonecuttingRecipe):
                 uses += (self._full_id(recipe.result),)
-            other = makes.setdefault((recipe.recipe_type(), uses), recipe.recipe_id)
+            kind = recipe.type_id if isinstance(recipe, CustomRecipe) else recipe.recipe_type()
+            other = makes.setdefault((kind, uses), recipe.recipe_id)
             if other != recipe.recipe_id:
                 self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _custom_recipe(self, where: str, recipe: CustomRecipe) -> None:
+        kind = self.project.get_recipe_type(recipe.type_id)
+        if kind is None:
+            self.error(where, f"the project has no recipe type {recipe.type_id!r}")
+            return
+        if not 1 <= len(recipe.ingredients) <= kind.inputs:
+            self.error(where, f"has {len(recipe.ingredients)} ingredients, but {kind.type_id!r} takes 1 to {kind.inputs}")
+        fields = {f.name: f for f in kind.fields}
+        for name, value in recipe.values.items():
+            if name not in fields:
+                self.error(where, f"sets {name!r}, but recipe type {kind.type_id!r} has no field with that name")
+            elif not (check := _VALUES[fields[name].data_type])[0](value):
+                self.error(where, f"{name!r} must be {check[1]}, got {_show(value)}")
+
+    def _recipe_types(self) -> None:
+        used = {r.type_id for r in self.project.recipes if isinstance(r, CustomRecipe)}
+        for kind in self.project.recipe_types:
+            where = f"recipe type {kind.type_id!r}"
+            self._data_fields(where, kind.fields, recipes.RESERVED_FIELDS)
+            if kind.inputs < 1:
+                self.error(where, f"needs at least 1 input, got {kind.inputs}")
+            if len(kind.fields) > recipes.MAX_FIELDS:
+                self.error(where, f"has {len(kind.fields)} fields, but Minecraft can read at most {recipes.MAX_FIELDS}")
+            if kind.type_id not in used:
+                self.warn(where, "no recipe uses it, so its machine can't make anything")
+
+    def _brewing(self, where: str, recipe: BrewingRecipe, makes: dict) -> None:
+        self._reference(where, recipe.ingredient, "item", what="ingredient", air=False)
+        for what in ("base", "result"):
+            self._reference(where, getattr(recipe, what), "potion", what=what)
+        base, item, result = (full_potion_id(self.project, recipe.base), self._full_id(recipe.ingredient),
+                              full_potion_id(self.project, recipe.result))
+        if base == result:
+            self.warn(where, "brews a potion into itself")
+        other = makes.setdefault(("brewing", base, item), recipe.recipe_id)
+        if other != recipe.recipe_id:
+            self.warn(where, f"uses the same ingredients as recipe {other!r}, so only one of them works")
+
+    def _potions(self) -> None:
+        brewed = {full_potion_id(self.project, r.result) for r in self.project.recipes if isinstance(r, BrewingRecipe)}
+        for potion in self.project.potions:
+            where = f"potion {potion.potion_id!r}"
+            for effect in potion.effects:
+                self._reference(where, effect.effect, "effect", what="effect")
+            for repeat in _repeated(e.effect.removeprefix("minecraft:") for e in potion.effects):
+                self.warn(where, f"has effect {repeat!r} more than once, and players only get the strongest one")
+            if f"{self.project.mod_id}:{potion.potion_id}" not in brewed:
+                self.warn(where, "no brewing recipe makes it, so players only find it in creative mode or by commands")
 
     def _pattern(self, where: str, recipe: ShapedRecipe) -> None:
         used = set("".join(recipe.pattern)) - {" "}
@@ -690,11 +1033,81 @@ class _Validator:
                     self.warn(where, f"pool {number} is empty, so it gives nothing")
                 self._conditions(where, table, f"pool {number}", pool)
                 for entry in pool.entries:
-                    self._reference(where, entry.item_id, "item", own_only=True)
-                    self._amount(where, f"the count of {entry.item_id!r}", entry.count_min, entry.count_max)
+                    empty = entry.entry_type == LootEntryType.EMPTY
+                    what = "an empty entry" if empty else repr(entry.item_id)
+                    self._loot_entry(where, table, entry)
+                    if not empty:
+                        self._amount(where, f"the count of {what}", entry.count_min, entry.count_max)
                     if entry.weight < 1:
-                        self.warn(where, f"{entry.item_id!r} has weight {entry.weight}, so it is never picked")
-                    self._conditions(where, table, repr(entry.item_id), entry)
+                        self.warn(where, f"{what} has weight {entry.weight}, so it is never picked")
+                    self._conditions(where, table, what, entry)
+                    self._functions(where, what, entry)
+
+    def _loot_entry(self, where: str, table: LootTable, entry: LootEntry) -> None:
+        name = entry.item_id.removeprefix("#")
+        full = name if ":" in name else f"{self.project.mod_id}:{name}"
+        match entry.entry_type:
+            case LootEntryType.ITEM:
+                self._reference(where, entry.item_id, "item", own_only=True)
+            case LootEntryType.TAG:
+                self._reference(where, f"#{full}", "item", what="tag", tag=True)
+            case LootEntryType.TABLE:
+                namespace, _, path = full.rpartition(":")
+                own = {t.table_id for t in self.project.loot_tables}
+                own |= {f"blocks/{b.block_id}" for b in self.project.blocks if b.drops}
+                if not _FULL_ID.fullmatch(name):
+                    self.error(where, f"loot table {entry.item_id!r} isn't a valid ID")
+                elif namespace == self.project.mod_id and path not in own:
+                    self.error(where, f"loot table {entry.item_id!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+                elif path in self._loops_back(table) and namespace == self.project.mod_id:
+                    self.error(where, f"uses loot table {entry.item_id!r}, which leads back to this one and never ends")
+
+    def _loops_back(self, table: LootTable) -> set[str]:
+        """The tables from which you get back to this one, itself included."""
+        prefix = f"{self.project.mod_id}:"
+        uses = {
+            t.table_id: {
+                e.item_id.removeprefix(prefix) for p in t.pools for e in p.entries if e.entry_type == LootEntryType.TABLE
+            } for t in self.project.loot_tables
+        }
+        found = {table.table_id}
+        while more := {t for t, used in uses.items() if used & found} - found:
+            found |= more
+        return found
+
+    def _nbt(self, where: str, what: str, nbt) -> None:
+        try:
+            if not isinstance(nbt, str):
+                raise ValueError("it isn't text")
+            check_snbt(nbt)
+        except ValueError as e:
+            self.error(where, f"{what} must be text like {{Charge:5}}, got {nbt!r}: {e}")
+
+    def _functions(self, where: str, what: str, entry: LootEntry) -> None:
+        used = {f.value for f in entry.functions}
+        for name in entry.function_params:
+            if name not in used:
+                self.warn(where, f"{what} has settings for {name!r}, but doesn't have that function")
+        for function in dict.fromkeys(entry.functions):
+            settings = entry.function_params.get(function.value) or {}
+            if function == LootFunction.SET_NBT:
+                self._nbt(where, f"the nbt of {what}", settings.get("nbt", "{}"))
+            elif function == LootFunction.EXPLORATION_MAP:
+                if entry.entry_type == LootEntryType.ITEM and entry.item_id != "minecraft:map":
+                    self.warn(where, f"{what} has exploration_map, but only minecraft:map can become a map")
+                zoom = settings.get("zoom", 2)
+                if not _is_whole_number(zoom) or not 0 <= zoom <= 4:
+                    self.error(where, f"the zoom of the map must be 0 to 4, got {zoom!r}")
+            elif function == LootFunction.LOOTING_ENCHANT:
+                low, high = settings.get("min", 0), settings.get("max", 1)
+                if not _is_number(low) or not _is_number(high):
+                    self.error(where, f"looting_enchant of {what} needs numbers for min and max, got {low!r} and {high!r}")
+                elif low > high:
+                    self.warn(where, f"looting_enchant of {what} has a min of {low} above its max of {high}")
+            elif function == LootFunction.ENCHANT_RANDOMLY:
+                enchantments = settings.get("enchantments", [])
+                if not isinstance(enchantments, (list, tuple)) or not all(isinstance(e, str) for e in enchantments):
+                    self.error(where, f"the enchantments of {what} must be a list of IDs, got {enchantments!r}")
 
     def _conditions(self, where: str, table: LootTable, what: str, part) -> None:
         params, used = part.condition_params or {}, {c.value for c in part.conditions}
@@ -713,6 +1126,23 @@ class _Validator:
                     self.error(where, f"the chance of {what} must be a number, got {chance!r}")
                 elif not 0 < chance <= 1:
                     self.warn(where, f"the chance of {what} is {chance}, but it goes from 0 (never) to 1 (always)")
+            elif condition == LootCondition.RANDOM_CHANCE_WITH_LOOTING:
+                for name, default in (("chance", 0.025), ("looting_multiplier", 0.01)):
+                    if not _is_number(value := settings.get(name, default)):
+                        self.error(where, f"the {name} of {what} must be a number, got {value!r}")
+                if table.table_type not in _LOOT_WITH_KILLER:
+                    self.warn(where, f"{what} looks at the killer's looting, but a {table.table_type} table has no kill")
+            elif condition == LootCondition.BIOME:
+                biomes = settings.get("biomes", [])
+                if not isinstance(biomes, (list, tuple)):
+                    self.error(where, f"the biomes of {what} must be a list of IDs, got {biomes!r}")
+                    continue
+                if not biomes:
+                    self.warn(where, f"{what} has a biome condition without biomes, so it works everywhere")
+                for biome in biomes:
+                    # A tag stands alone, and older versions can't check one at all
+                    tag = len(biomes) == 1 and self.mc.at_least("1.20.5")
+                    self._reference(where, biome, "biome", what="biome", tag=tag)
             elif condition == LootCondition.MATCH_TOOL:
                 items = settings.get("items", [])
                 if not isinstance(items, (str, list, tuple)):
@@ -882,8 +1312,17 @@ class _Validator:
             has = f"has {entity.inventory_size} slots, counted from 0" if entity.inventory_size else "has no inventory"
             self.error(where, f"{name} shows slot {widget.slot}, but its block {has}")
         if kind == WidgetType.BUTTON:
-            if not widget.body_lines:
-                self.warn(where, f"{name} does nothing. Give it body_lines")
+            if not widget.body_lines and not widget.packet:
+                self.warn(where, f"{name} does nothing. Give it body_lines or a packet")
+            if widget.packet:
+                packet = next((p for p in self.project.packets if p.packet_id == widget.packet), None)
+                if packet is None:
+                    self.error(where, f"{name} sends {widget.packet!r}, which isn't one of the mod's packets")
+                elif packet.direction != PacketDirection.TO_SERVER:
+                    self.error(where, f"{name} sends {widget.packet!r}, but that packet goes to players, not to the server")
+                elif len(packet.fields) != len(widget.packet_values):
+                    self.error(where, f"{name} needs a value for each field of {widget.packet!r}: "
+                                      f"{', '.join(f.name for f in packet.fields) or 'none'}")
             if not widget.text:
                 self.warn(where, f"{name} has no text")
         if kind == WidgetType.LABEL:

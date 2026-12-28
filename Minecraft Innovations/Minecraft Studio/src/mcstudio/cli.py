@@ -7,12 +7,13 @@ import sys
 from pathlib import Path
 
 from mcstudio.model.project import ModProject
+from mcstudio import __version__
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.item import Item, FoodProperties, CreativeTab
 from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmeltingRecipe
 from mcstudio.model.loot import LootTable
-from mcstudio.export.base import export_project, EXPORTERS
-from mcstudio.validate import ERROR, Problem, validate
+from mcstudio.export.base import EXPORTERS, export_project, loader_name
+from mcstudio.validate import ERROR, Problem, left_out, validate
 
 
 def _load(path: str) -> ModProject:
@@ -92,18 +93,40 @@ def cmd_validate(args: argparse.Namespace) -> None:
 def cmd_export(args: argparse.Namespace) -> None:
     """Export a project to a modloader-specific Gradle project."""
     project = _load(args.project)
+    try:
+        loader = loader_name(args.loader)
+    except ValueError as error:
+        sys.exit(f"mcstudio: {error}")
     problems = validate(project)
-    for problem in problems:
+    for problem in problems + left_out(project, loader):
         print(problem, file=sys.stderr)
     if any(p.severity == ERROR for p in problems) and not args.force:
         sys.exit(f"mcstudio: {project.name} has {_count(problems)}. Fix the errors, or export anyway with --force")
     output_dir = Path(args.output or ".")
-    loader = args.loader
     try:
         path = export_project(project, loader, output_dir)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         sys.exit(f"mcstudio: {error}")
     print(f"Exported {project.name} for {loader}: {path}")
+
+
+def cmd_window(args: argparse.Namespace) -> None:
+    """Open the desktop app."""
+    try:
+        from mcstudio.app.window import StudioWindow, check_window
+    except ImportError as error:
+        sys.exit(f"mcstudio: this Python has no windows ({error}). On Linux, install python3-tk")
+    if args.check:
+        folder = Path(args.check)
+        folder.mkdir(parents=True, exist_ok=True)
+        wrong = check_window(folder)
+        report = "\n".join(wrong) if wrong else "WINDOW CHECK PASSED"
+        (folder / "report.txt").write_text(report + "\n", encoding="utf-8")
+        print(report)
+        sys.exit(1 if wrong else 0)
+    if args.project:
+        _load(args.project)  # says what is wrong with it, if anything
+    StudioWindow(args.project).run()
 
 
 def cmd_info(args: argparse.Namespace) -> None:
@@ -142,6 +165,8 @@ def main() -> None:
         description="Minecraft Studio -- mod data model and export engine",
     )
     sub = parser.add_subparsers(dest="command")
+
+    parser.add_argument("--version", action="version", version=f"mcstudio {__version__}")
 
     # new
     p_new = sub.add_parser("new", help="Create a new mod project")
@@ -185,6 +210,11 @@ def main() -> None:
     p_info = sub.add_parser("info", help="Show project information")
     p_info.add_argument("project", help="Project JSON file")
 
+    # window
+    p_window = sub.add_parser("window", help="Open the desktop app")
+    p_window.add_argument("project", nargs="?", help="Project JSON file (default: the test mod)")
+    p_window.add_argument("--check", metavar="FOLDER", help="Try out the whole window, write a report to FOLDER, and close it again")
+
     # loaders
     sub.add_parser("loaders", help="List available export loaders")
 
@@ -200,6 +230,7 @@ def main() -> None:
         "export": cmd_export,
         "validate": cmd_validate,
         "info": cmd_info,
+        "window": cmd_window,
         "loaders": cmd_loaders,
     }
     commands[args.command](args)

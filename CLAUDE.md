@@ -11,7 +11,7 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.4.0)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.1)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
@@ -22,20 +22,20 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (2039 tests across 6 suites)
-.github/workflows/        — CI (ci.yml) and GitHub Pages deployment (pages.yml)
+tests/                    — All test suites (2482 tests across 6 suites)
+.github/workflows/        — CI (ci.yml), the Windows app (mcstudio-exe.yml) and GitHub Pages (pages.yml)
 ```
 
 ## Build & Test Commands
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2039 tests)
+make test             # Run all 6 test suites (2482 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # Roblox static analysis (102 tests)
 make test-originals   # Original project tests (48 tests)
 make test-automuse    # AutoMuse tests (426 tests)
-make test-mcstudio    # Minecraft Studio tests (969 tests)
+make test-mcstudio    # Minecraft Studio tests (1412 tests)
 make test-omniversal  # Omniversal suite (405 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
@@ -44,6 +44,9 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 - **Zero/minimal dependencies** — This is intentional. AutoMuse and Minecraft Studio have zero deps. GeoVox uses only numpy + Pillow. Don't add dependencies unless absolutely necessary.
 - **WE DON'T DOWNGRADE FROM DOCS** — When the docs promise something the code doesn't do yet, fix the code so it does. Don't water the docs down to match the code. We upgrade everything so it goes up to that.
+- **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
+- **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
+- **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
 - **Documentation naming** — Each theme has a `*ME.md` file (e.g., `FUNME.md`, `HEARME.md`, `MUSEME.md`). Each Roblox project has a `SETUP.md`.
 - **Roblox project pattern** — Every Roblox project uses a 4-script modular architecture (Server, Client, Config, Shared) documented in its `SETUP.md`.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).
@@ -52,7 +55,17 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## CI & Deployment
 
 - **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, AutoMuse, Minecraft Studio.
+- **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
 - **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen, OvertaleRPG) are accessible via Pages.
+
+## Checking Things for Real
+
+- **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
+- **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
+- **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
+- **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. A push starts Codex over, so save small extras for the next PR while it's reading.
+- **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
 
 ## Commit & Push Strategy
 
@@ -169,3 +182,4 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - No linter, formatter, or type checker is configured. Don't add one unless asked.
 - Respect the experimental, creative tone. Don't impose enterprise patterns.
 - Projects are organized by creative theme — keep it that way.
+- When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.

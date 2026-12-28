@@ -1,15 +1,15 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.4.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.5.1 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.4.0)
+## Where We Are (v0.5.1)
 
-Layers 1-2 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 969 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1412 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
-- Full data model: blocks (with tags), items (with tags), recipes (all 7 types), loot tables, entities (8 base classes, 15 AI goals), biomes/world gen (11 feature types), advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
+- Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
 - Java code generation: JavaWriter, entity class generator, worldgen codegen, per-loader event handler codegen, per-loader config class codegen
 - Fabric export: ModInitializer, Registry.register, entity registry, BiomeModifications API, FabricItemGroup creative tab, event callbacks, JSON config loader, advancements, lang file, tag JSONs
 - Forge export: @Mod, DeferredRegister, @SubscribeEvent events, ForgeConfigSpec config, advancements, lang file, tag JSONs
@@ -21,6 +21,7 @@ Layers 1-2 are complete. The Python testing phase proves the core abstraction: d
 - Placeholder texture generation (stdlib-only PNG writer)
 - Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
+- Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders
 
 ## The Layers to 1.0
@@ -48,22 +49,26 @@ All core export tasks complete. Every modeled type generates correct output for 
 
 **Exit criteria (met):** A mod using events and configs can be defined in the model and exported. The abstraction layer is thin enough that generated code is readable.
 
-### Layer 3 (v0.5.0) -- Visual Editor APIs (headless)
+### Layer 3 (v0.5.0) -- Visual Editor APIs (headless) ✓ DONE
 
 Build the editor logic as Python APIs that manipulate the model programmatically. No GUI yet -- these are the "brains" that the visual editors will use.
 
 | Task | Effort | Priority |
 |------|--------|----------|
-| Recipe editor API (place items in grid, validate patterns, generate model objects) | Small | High |
-| Loot table editor API (add/remove pools, entries, conditions, set probabilities) | Small | High |
-| Entity AI editor API (goal ordering, parameter validation, goal compatibility checks) | Medium | High |
-| World gen editor API (biome parameter conflict detection, feature preview data) | Medium | High |
-| Block property editor API (material presets, property templates) | Small | Medium |
-| Item property editor API (food/tool templates, enchantability presets) | Small | Medium |
+| Recipe editor API (place items in grid, validate patterns, generate model objects) | Small | **Done** (`mcstudio.visual.RecipeEditor`, and `RecipeTypeEditor` for custom recipe types) |
+| Loot table editor API (add/remove pools, entries, conditions, set probabilities) | Small | **Done** (`mcstudio.visual.LootTableEditor`) |
+| Entity AI editor API (goal ordering, parameter validation, goal compatibility checks) | Medium | **Done** (`mcstudio.visual.EntityEditor`) |
+| World gen editor API (biome parameter conflict detection, feature preview data) | Medium | **Done** (`mcstudio.visual.WorldgenEditor`) |
+| Terrain editor API (density function graph, cross-section preview with the game's own noise) | Large | **Done** (`mcstudio.visual.TerrainEditor`) |
+| Structure editor API (pieces, jigsaws, pool weights, processors, template files in and out, exact preview) | Large | **Done** (`mcstudio.visual.StructureEditor`) |
+| Block property editor API (material presets, property templates) | Small | **Done** (`mcstudio.visual.BlockEditor`) |
+| Item property editor API (food/tool templates, enchantability presets) | Small | **Done** (`mcstudio.visual.ItemEditor`) |
+| GUI editor API (drag with snapping and guides, slot and field binding, button wiring to packets) | Medium | **Done** (`mcstudio.visual.ScreenEditor`) |
+| Particle editor API (shapes, gradient, sliders, preview with the game's own physics) | Medium | **Done** (`mcstudio.visual.ParticleEditor`) |
 | Validation engine (cross-reference checking: recipes reference valid items, loot tables reference valid blocks, etc.) | Medium | **Done** (`mcstudio.validate`) |
-| Undo/redo system for model mutations | Medium | High |
+| Undo/redo system for model mutations | Medium | **Done** (`mcstudio.visual.EditSession`) |
 
-**Exit criteria:** Every visual editor described in ARCHITECTURE.md has a programmatic API that can be driven from tests. A comprehensive validation pass catches dangling references, invalid IDs, and impossible configurations.
+**Exit criteria (met):** Every visual editor described in ARCHITECTURE.md has a programmatic API that can be driven from tests. A comprehensive validation pass catches dangling references, invalid IDs, and impossible configurations.
 
 ### Binary Milestone: x64 Desktop IDE
 
@@ -71,10 +76,23 @@ Before the Java/Kotlin transition, the Python export engine ships as `mcstudio.e
 
 | Task | Effort | Priority |
 |------|--------|----------|
-| PyInstaller/Nuitka build configuration | Small | Critical |
-| GitHub Actions workflow: build + upload release artifact | Small | Critical |
-| GitHub Release automation on tag push | Small | High |
-| Smoke tests for the built binary | Small | High |
+| A first window: project tree, pictures, properties, new/open/save, undo, check and export | Medium | ✓ Done |
+| PyInstaller/Nuitka build configuration | Small | ✓ Done (PyInstaller) |
+| GitHub Actions workflow: build + upload release artifact | Small | ✓ Done |
+| GitHub Release automation on tag push | Small | ✓ Done, waiting for the first `mcstudio-v*` tag |
+| Smoke tests for the built binary | Small | ✓ Done: the terminal, the whole window, and a double-click |
+
+What the first window already covers of Layer 4, and what is left:
+
+| Layer 4 wants | The first window has |
+|---|---|
+| Explorer panel | Everything in the mod, sorted by kind |
+| Properties panel | Simple values can be changed. Lists and IDs can't yet |
+| New, open, save | Done |
+| Adding things | Blocks and items. Recipes, mobs and the rest are missing |
+| Dockable panels | Panels can be resized, not moved |
+| Light and dark theme | Dark only |
+| Keyboard shortcuts | Five fixed ones: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z and Ctrl+Y |
 
 ### Language Transition Point
 
@@ -124,6 +142,7 @@ The Python model and export engine remain as the reference implementation and ca
 | World gen editor panel (biome parameter scatter plot, feature placement preview) | Large | High |
 | GUI/screen editor panel (WYSIWYG layout canvas) | Large | Medium |
 | Particle editor panel (sliders with live preview) | Medium | Medium |
+| Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code (exports already have the JSON files they would write) | Medium | High |
 | Bidirectional sync: visual editor changes update code, code changes update visual editor | Large | Critical |
 
 **Exit criteria:** Every visual editor from the ARCHITECTURE.md exists as an interactive panel. Changes in visual editors generate clean Java/Kotlin code. Hand-edits to generated code are preserved where possible.
@@ -164,8 +183,8 @@ The Python model and export engine remain as the reference implementation and ca
 |-------|---------|---------------|
 | 1 | v0.3.0 | **Done** -- entity/worldgen codegen, lang, tags, creative tabs |
 | 2 | v0.4.0 | **Done** -- events, configs, advancements, Quilt, resource pack |
-| 3 | v0.5.0 | Headless editor APIs, validation, undo |
-| Binary | v0.5.x | CI-built `mcstudio.exe` desktop IDE via PyInstaller/Nuitka |
+| 3 | v0.5.0 | **Done** -- headless editor APIs, validation, undo |
+| Binary | v0.5.x | **First window done (v0.5.1)** -- CI-built `mcstudio.exe` desktop IDE via PyInstaller |
 | 4 | v0.6.0 | Java/Kotlin port, desktop app shell, Explorer/Properties |
 | 5 | v0.7.0 | Code editor with ECJ, autocomplete |
 | 6 | v0.8.0 | Visual editor GUIs, bidirectional sync |
@@ -189,11 +208,24 @@ The hardest problems on the path to 1.0, in order of risk:
 Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
-- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets, 969 tests.
-- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases.
+- **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
+- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1412 tests.
+- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases once a version is tagged. The first window is in v0.5.1.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
+
+## For Later: What Needs a Person and a PC
+
+The exports are built and tested automatically, in real Minecraft servers and in the real game window. Three things can't be checked that way. They're outside the scope of the proof of concept, and saved here for when more people join in.
+
+| Not checked yet | What was checked instead | How to check it |
+|---|---|---|
+| **Sound** -- the test machine has no audio, so nobody has heard the mods' sounds | The sounds are registered, and each has its file. For now that file is a placeholder beep, so don't expect a dragon roar until a modder adds one | Join a world, run `/playsound`, and listen to a mob |
+| **Multiplayer** -- no player has joined a separate server | The game window plays on the server inside the game, with packets going both ways | Start a server with the mod, and join it from another copy of the game |
+| **A normal install** -- the game runs from the project, the way a modder pressing Run would | What's inside the finished jars | Build the jar, put it in the `mods` folder of a normal Minecraft with the loader installed, and start the game |
+
+One evening covers all three: build one jar, put it in the `mods` folder of a server and of a normal game, join with a real Minecraft Java account, and turn the sound up. The loader and Minecraft version have to match on both sides. Fabric and Quilt mods also need Fabric API in both `mods` folders, and Architectury mods need Architectury API.
 
 ## Distribution Strategy
 
