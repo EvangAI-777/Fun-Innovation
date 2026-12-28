@@ -177,7 +177,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1633 passing tests across 33 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1634 passing tests across 33 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -347,6 +347,10 @@ When the Quilt export for 1.20.4 moved to Quilt's own library, its server check 
 `gradle generateData` on Architectury wrote all of its files in about a tenth of a second. Then it sat there. Seven minutes later it was still sitting there, with every file finished and nothing left to do, and it had a friend: a second one, for another Minecraft version, doing the same. Architectury's development tools start a few helper threads and never send them home, and Java doesn't close while anybody is still in the building. The export now waits for the game to finish, and then turns off the lights.
 
 The same round of checks also found that the code for `/reload` didn't compile on Architectury 1.21.4. All of our own tests had been happy with it. They read the Java, but only a compiler believes nothing.
+
+### The jar that was named after everything
+
+The exporters moved from Python to Kotlin, and each had to make the same files, letter for letter. Architectury's build file says `archivesName = "gems-$project.name"`, and that's for Gradle to fill in. In Kotlin, `$project` is something you can fill in too, so Kotlin went first. The jar would have been called `gems-ModProject(modId=gems, name=Gems, version=1.0.0, blocks=[Block(blockId=magic_ore, material=STONE, hardness=4.0, …`, and on like that through every block, mob and recipe of the mod. The comparison with Python found it on the first try, 309 times.
 
 ### How to find bugs like this (steps to reproduce)
 

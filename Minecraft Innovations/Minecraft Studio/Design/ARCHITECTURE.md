@@ -339,7 +339,7 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1633 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
+1634 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
 
 *Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 

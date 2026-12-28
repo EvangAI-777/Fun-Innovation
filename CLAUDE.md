@@ -31,12 +31,12 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 7 test suites (2940 tests)
+make test             # Run all 7 test suites (2941 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (70 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1633 tests)
+make test-mcstudio    # Minecraft Studio tests (1634 tests)
 make test-omniversal  # Omniversal suite (465 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/

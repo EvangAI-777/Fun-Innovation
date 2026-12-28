@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.5.3)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1633 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1634 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -122,7 +122,7 @@ The Python model and export engine remain as the reference implementation and ca
 | Properties panel (context-sensitive property editor for selected registry entry) | Medium | High |
 | Project creation/open/save flow | Medium | High |
 | Port data model from Python to Java/Kotlin -- **done**, in `desktop/shared` | Large | Critical |
-| Port export engine from Python to Java/Kotlin | Large | Critical |
+| Port export engine from Python to Java/Kotlin -- **done**, in `desktop/shared`. All 7 targets make the same files as the Python one | Large | Critical |
 | Theme support (light/dark) | Small | Medium |
 | Keybinding system | Small | Medium |
 
