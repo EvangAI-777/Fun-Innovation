@@ -108,6 +108,7 @@ class LivingStory:
         self.helped_the_figure = False
         self.took_the_key = False
         self.lied_to_voice = False
+        self.told_the_truth = False
 
     def run(self):
         clear()
@@ -392,6 +393,8 @@ class LivingStory:
 
         if choice[2] == "lie":
             self.lied_to_voice = True
+        elif choice[2] == "truth":
+            self.told_the_truth = True
 
         clear()
 
@@ -457,6 +460,13 @@ class LivingStory:
             slow_print("The light becomes a doorway.")
             slow_print("Beyond it: a mountain, tall and unconquered.")
             slow_print('"Climb," the voice says. "See what\'s at the top."')
+        elif self.player.has_trait('cautious', 3):
+            slow_print('"You took your time. You thought before you stepped."')
+            slow_print('"Some will call that fear. I call it care."')
+            time.sleep(1)
+            slow_print("The light shrinks to a small, steady flame.")
+            slow_print("It's a lantern, and it's yours now.")
+            slow_print('"The road is long," the voice says. "You will arrive."')
         elif self.lied_to_voice:
             slow_print('"You lied to me. That\'s alright."')
             slow_print('"We all have things we\'re not ready to say."')
@@ -474,6 +484,13 @@ class LivingStory:
             slow_print("The light doesn't embrace you. It simply illuminates a door.")
             slow_print('"Through there," the voice says.')
             slow_print('"When you\'re ready to be closer to things."')
+        elif self.told_the_truth:
+            slow_print('"I asked why you were here, and you said you didn\'t know."')
+            slow_print('"You could have said anything. You said what was true."')
+            time.sleep(1)
+            slow_print("The light turns clear, like morning through a window.")
+            slow_print("Where the voice was, there is a mirror. You know the face in it.")
+            slow_print('"Look as long as you want," the voice says. "It will be honest with you, too."')
         else:
             slow_print(f'"You are {self.name}."')
             slow_print('"That is enough."')

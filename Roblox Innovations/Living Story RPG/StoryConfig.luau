@@ -842,6 +842,16 @@ StoryConfig.Endings = {
 		"'You didn't hesitate. You didn't flinch.'",
 		"'That kind of courage has a cost, but also a gift.'",
 	},
+	cautious_dominant = {
+		"The light shrinks to a small, steady flame. It's a lantern, and it's yours now.",
+		"'You took your time. You thought before you stepped.'",
+		"'Some will call that fear. I call it care. The road is long, and you will arrive.'",
+	},
+	honest_dominant = {
+		"The light turns clear, like morning through a window.",
+		"'You could have said anything. You said what was true.'",
+		"Where the light was, there is a mirror. 'Look as long as you want. It will be honest with you, too.'",
+	},
 	deceptive_dominant = {
 		"The light fades to a soft gray.",
 		"'The stories we tell shape who we become.'",

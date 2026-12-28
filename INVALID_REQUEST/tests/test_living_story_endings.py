@@ -2,13 +2,15 @@
 
 import itertools
 
-from .conftest import living_story
+from programs import living_story
 
 ENDINGS = {
     "warm and gentle": "kind",
     "a vast library": "curious",
     "a mountain": "bold",
+    "a lantern, and it's yours": "cautious",
     "a crossroads": "lied",
+    "there is a mirror": "honest",
     "illuminates a door": "detached",
     "You find yourself outside": "undefined",
 }
