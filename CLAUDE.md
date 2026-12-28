@@ -214,6 +214,6 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - Projects are organized by creative theme — keep it that way.
 - **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
 - **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
-- **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on.
+- **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on. Ask it once: when a GitHub ping comes in before the answer, don't ask again.
 - **Keep it simple** — Say things short and plain, so Charlie gets a chance to speak.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
