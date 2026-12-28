@@ -225,6 +225,6 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - **Small commands** — Charlie's messages wait until the running command is done, and Stop breaks it halfway. So keep commands short, and don't chain things that belong to different steps. That way there's room to step in.
 - **Big steps on their own** — Pushing, changing a PR, calling Codex and merging are each a command of their own. Say in a few words what's next right before it, and read any new message first.
 - **Pausing** — When Charlie says pause, or that usage limits are close: finish the small step you're in, save the work on GitHub, say where things are, and stop. Start nothing new until Charlie says go on.
-- **"No Codex" means a draft** — When Charlie doesn't want Codex yet, keep the PR a draft and don't mark it ready. Codex starts when a PR is opened or marked ready. Charlie says when it's time.
+- **"No Codex" means a draft** — When Charlie doesn't want Codex yet, keep the PR a draft and don't mark it ready. Codex starts when a PR is opened or marked ready. Charlie says when it's time. Since 2026-12-28 Codex also starts on every push, because Charlie changed its settings. So when Charlie doesn't want Codex, keep new work on the local branch and ask before pushing.
 - **Keep it simple** — Say things short and plain, so Charlie gets a chance to speak.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
