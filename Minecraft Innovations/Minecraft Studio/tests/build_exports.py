@@ -7,12 +7,17 @@ Minecraft's test server with the mod in it and runs ServerChecks.java there. Wit
 runs ClientChecks.java there and leaves screenshots (on a machine without a screen, put xvfb-run in front). It needs Gradle 8.14+, Java 17
 and 21, and downloads Minecraft, so it isn't part of the normal test run. With --data it runs the Java data
 generation of an export, and compares what comes out with the JSON files that the export had from the start.
+
+Minecraft 1.21.11 and up needs Gradle 9 and Java 25. If your ``gradle`` is an older one, put the command for the new
+one in the environment variable NEWER_GRADLE.
 """
 
 import argparse
 import gzip
 import json
+import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -24,11 +29,14 @@ from pathlib import Path
 from full_project import make_full_project
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.entity import is_mob
+from mcstudio.codegen.newer_java import newer_java
 from mcstudio.export.base import EXPORTERS, export_project
-from mcstudio.export.java_mod import JavaModExporter
+from mcstudio.export.java_mod import NEWER_GRADLE_VERSION, JavaModExporter
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.visual import EditSession, SeedScrubber, ServerSettings, StructureEditor, TerrainPreview
 from mcstudio.visual.particle import fly
+from newer_checks import newer_checks
+from update_vanilla_ids import java
 
 TERRAIN_SEED = 20260
 
@@ -72,6 +80,10 @@ minecraft.runs { gameTestServer {
 """,
 }
 RUNS["quilt"] = RUNS["fabric"]
+# Since 26.4 Minecraft draws with Vulkan, and refuses a machine without a graphics card if it isn't told not to
+SOFTWARE_VULKAN = """
+loom.runs { client { vmArg '-Drenderpearl.vulkan.allowcpudevice=true' } }
+"""
 # Quilt's own library has a test server of its own
 QSL_RUN = RUNS["fabric"].replace("-Dfabric-api.gametest", "-Dquilt.game_test=true")
 # Architectury has its own Gradle plugin for all of them
@@ -274,18 +286,21 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         if not new_forge:
             imports.append(f"{package}.PrefixGameTestTemplate")
             annotations += "\n@PrefixGameTestTemplate(false)"
+    if fabric and mc.newer:
+        code = code.replace("net.minecraft.gametest.framework.GameTest;", "net.fabricmc.fabric.api.gametest.v1.GameTest;")
+        code = code.replace("template = ", "structure = ").replace("timeoutTicks = ", "maxTicks = ")
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
     qsl = "quilted-fabric-api" in (root / "build.gradle").read_text()
     if qsl:
         code = code.replace("public class ServerChecks", "public class ServerChecks implements org.quiltmc.qsl.testing.api.game.QuiltGameTest", 1)
     package = "com.fullmod.fullmod"
     java = "src/main/java/com/fullmod/fullmod"
-    ((shared or root) / java / "MobSounds.java").write_text(MOB_SOUNDS)
+    ((shared or root) / java / "MobSounds.java").write_text(newer_java(MOB_SOUNDS, mc))
     if shared:
         # Forge and NeoForge don't let two modules have the same package
         code = code.replace(f"package {package};\n", f"package {package}.{loader};\n\nimport {package}.*;", 1)
         package, java = f"{package}.{loader}", f"{java}/{loader}"
-    (root / java / "ServerChecks.java").write_text(code)
+    (root / java / "ServerChecks.java").write_text(newer_checks(code, mc))
 
     folder = root / "src/main/resources/data/fullmod" / ("structure" if mc.at_least("1.21") else "structures")
     folder.mkdir(parents=True, exist_ok=True)
@@ -293,7 +308,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     (folder / "empty.nbt").write_bytes(empty_structure())
     # The test server ignores a pack's own dimensions, but it does build its world from this preset
     data = root / "src/main/resources/data"
-    preset = data / "minecraft/worldgen/world_preset/flat.json"
+    preset = data / f"minecraft/worldgen/world_preset/flat{'_all_dimensions' if mc.newest else ''}.json"
     preset.parent.mkdir(parents=True, exist_ok=True)
     preset.write_text(json.dumps({"dimensions": {
         "minecraft:overworld": {"type": "minecraft:overworld", "generator": {"type": "minecraft:flat", "settings": {
@@ -301,6 +316,11 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         }}},
         "fullmod:fullmod": json.loads(((shared or root) / "src/main/resources/data/fullmod/dimension/fullmod.json").read_text()),
     }}))
+    if mc.newer and not mc.newest:
+        settings = (shared or root) / "src/main/resources/data/fullmod/worldgen/noise_settings/fullmod.json"
+        text = json.loads(settings.read_text())
+        text["noise_router"]["vein_gap"] = "fullmod:land"  # for the checks to look at. This dimension has no veins
+        settings.write_text(json.dumps(text))
     if fabric:
         path = root / f"src/main/resources/{loader}.mod.json"
         data = json.loads(path.read_text())
@@ -311,9 +331,13 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
+    command, env = ["gradle"], dict(os.environ)
+    if f"gradle-{NEWER_GRADLE_VERSION}-" in (root / "gradle/wrapper/gradle-wrapper.properties").read_text():
+        command = shlex.split(os.environ.get("NEWER_GRADLE", "gradle"))
+        env["JAVA_HOME"] = str(Path(java("26.4.1")).parents[1])
     with log.open("w") as f:
         return subprocess.run(
-            ["gradle", "--no-daemon", "--console=plain", task], cwd=root, stdout=f, stderr=subprocess.STDOUT,
+            [*command, "--no-daemon", "--console=plain", task], cwd=root, stdout=f, stderr=subprocess.STDOUT, env=env,
         ).returncode
 
 
@@ -410,6 +434,8 @@ def plain(value, key: str = ""):
                 del kept[usual]
         if kept.get("type") == "minecraft:constant" and "value" in kept:
             return kept["value"]
+        if kept.get("type") == "minecraft:uniform" and kept["min"] == kept["max"]:
+            return kept["min"]
         if set(kept) == {"item"} or key == "result" and set(kept) == {"id"}:
             return next(iter(kept.values()))  # {"item": "a"} is the same as "a"
         return kept
@@ -420,7 +446,7 @@ def plain(value, key: str = ""):
     if key == "enchantments" and all(isinstance(v, str) for v in value):
         return sorted(value)
     if isinstance(value, list):
-        return plain(value[0]) if len(value) == 1 and key in ("items", "biomes", "options", "enchantments", "ingredient") else [plain(v) for v in value]
+        return plain(value[0]) if len(value) == 1 and key in ("items", "biomes", "options", "enchantments", "ingredient", "modifier") else [plain(v) for v in value]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return value
     return round(float(value), 5)
@@ -482,12 +508,15 @@ def look(target: str, out: Path) -> str | None:
         code = Path(__file__).with_name(name).read_text()
         for key, value in fill.items():
             code = code.replace(f"/*{key}*/", value)
-        (java / name).write_text(code)
+        (java / name).write_text(newer_checks(code, mc))
     main_class = java / "Fullmod.java"
     code, found = re.subn(r"( +)(LOGGER\.info\(\"Initializing.*\n)", r"\1\2\1ClientChecks.start();\n", main_class.read_text())
     assert found == 1, "the mod's class doesn't start the way it used to"
     main_class.write_text(code)
 
+    if mc.newest and loader in ("fabric", "quilt"):
+        with (root / "build.gradle").open("a") as f:
+            f.write(SOFTWARE_VULKAN)
     problems = []
     for module in modules(root):
         (module / "run").mkdir(exist_ok=True)
