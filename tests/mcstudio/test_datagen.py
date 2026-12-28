@@ -35,6 +35,7 @@ def test_every_export_can_generate_its_data(exports, target):
     assert gradle.count("tasks.register('generateData', Copy)") == 1
     everything = "\n".join(p.read_text() for p in [*root.rglob("*.java"), *root.rglob("*.mod.json")])
     assert "FullmodDataGenerator::gather" in everything or '"fabric-datagen"' in everything
+    assert ("closer.start();" in everything) == (target[0] == "architectury")  # without it, Java never ends there
 
 
 @pytest.mark.parametrize("target", TARGETS)

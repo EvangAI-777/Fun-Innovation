@@ -470,6 +470,21 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
         for provider, runner in providers:
             arguments = "FabricDataOutput output, java.util.concurrent.CompletableFuture<net.minecraft.core.HolderLookup.Provider> registries" if mc.modern else "FabricDataOutput output"
             w.line(f"pack.addProvider(({arguments}) -> new {provider}{runner}(output{', registries' if mc.modern else ''}));")
+        if sub_package:
+            w.line()
+            w.comment("Architectury's development tools leave threads behind, and those would keep Java open forever")
+            w.line("Thread game = Thread.currentThread();")
+            w.open_block("Thread closer = new Thread(() ->")
+            w.open_block("try")
+            w.line("game.join();")
+            w.close_block()
+            w.open_block("catch (InterruptedException e)")
+            w.line("return;")
+            w.close_block()
+            w.line("System.exit(0);")
+            w.close_block(");")
+            w.line("closer.setDaemon(true);")
+            w.line("closer.start();")
     else:
         root = "net.minecraftforge" if loader == "forge" else "net.neoforged.neoforge"
         # NeoForge has one for the client and one for the server since 1.21.4

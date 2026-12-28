@@ -361,6 +361,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | No ores in the mod's own ground | The export | Ours | Tells Minecraft that the ground counts as stone |
 | `lava` without `minecraft:` turns into water | The export | Ours | Reads both names |
 | The settings aren't read again after `/reload` on 1.21.4, because Architectury took out the short way to ask for it | The Architectury export | Ours: only the real compiler noticed | It uses the way that every version has |
+| `gradle generateData` writes everything and then never ends | Architectury's development tools, on Fabric | Theirs: they leave threads running | Closes Java when the game is done |
 | Imported pieces forget their number types | The importer | Ours | Keeps the type of every number |
 | Rails and crafters don't turn with their piece | The structure preview | Ours | Turns them like Minecraft does |
 | A recipe comes back twice after an undo and a save | The recipe editor | Ours | Remembers the name the undo brought back |
