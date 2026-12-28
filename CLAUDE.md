@@ -17,7 +17,7 @@ Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
   Omniversal Calculator/  — Multi-universe calculator (HTML/JS, v1.4.1)
-  Omni Writer/            — Creative writing tool (HTML/JS, v2.1.0)
+  Omni Writer/            — Creative writing tool (HTML/JS, v2.2.0)
   Omniversal Mathematics/ — Math playground and notation (HTML/JS, v1.0.0)
   The Loop of Resolution/ — Interactive leadership study (HTML/JS, v1.0.0)
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
