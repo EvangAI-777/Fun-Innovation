@@ -72,6 +72,8 @@ minecraft.runs { gameTestServer {
 """,
 }
 RUNS["quilt"] = RUNS["fabric"]
+# Quilt's own library has a test server of its own
+QSL_RUN = RUNS["fabric"].replace("-Dfabric-api.gametest", "-Dquilt.game_test=true")
 # Architectury has its own Gradle plugin for all of them
 SHARED_RUNS = {"fabric": RUNS["fabric"]}
 for name in ("forge", "neoforge"):
@@ -273,6 +275,9 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
             imports.append(f"{package}.PrefixGameTestTemplate")
             annotations += "\n@PrefixGameTestTemplate(false)"
     code = code.replace("//IMPORTS", "\n".join(f"import {i};" for i in imports)).replace("//ANNOTATIONS", annotations)
+    qsl = "quilted-fabric-api" in (root / "build.gradle").read_text()
+    if qsl:
+        code = code.replace("public class ServerChecks", "public class ServerChecks implements org.quiltmc.qsl.testing.api.game.QuiltGameTest", 1)
     package = "com.fullmod.fullmod"
     java = "src/main/java/com/fullmod/fullmod"
     ((shared or root) / java / "MobSounds.java").write_text(MOB_SOUNDS)
@@ -299,10 +304,10 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     if fabric:
         path = root / f"src/main/resources/{loader}.mod.json"
         data = json.loads(path.read_text())
-        (data.get("quilt_loader") or data)["entrypoints"]["fabric-gametest"] = [f"{package}.ServerChecks"]
+        (data.get("quilt_loader") or data)["entrypoints"]["quilt:game_test" if qsl else "fabric-gametest"] = [f"{package}.ServerChecks"]
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
-        f.write((SHARED_RUNS if shared else RUNS)[loader])
+        f.write(QSL_RUN if qsl else (SHARED_RUNS if shared else RUNS)[loader])
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
