@@ -128,7 +128,7 @@ def left_out(project: ModProject, loader: str) -> list[Problem]:
 
 @lru_cache
 def _vanilla_groups() -> dict[str, dict[str, str]]:
-    return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text())
+    return json.loads(Path(__file__).with_name("vanilla_ids.json").read_text("utf-8"))
 
 
 _ORE_GROUND = {"stone", "granite", "diorite", "andesite", "deepslate", "tuff"}
@@ -137,7 +137,7 @@ _ORE_GROUND = {"stone", "granite", "diorite", "andesite", "deepslate", "tuff"}
 @lru_cache
 def vanilla_noises() -> dict[str, list]:
     """Minecraft's own noises: the first octave and the amplitudes of each. They are the same in every version we know."""
-    return json.loads(Path(__file__).with_name("vanilla_noises.json").read_text())
+    return json.loads(Path(__file__).with_name("vanilla_noises.json").read_text("utf-8"))
 
 
 @lru_cache

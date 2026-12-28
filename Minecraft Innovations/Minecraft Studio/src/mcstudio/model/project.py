@@ -305,13 +305,13 @@ class ModProject:
     def save(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
         return path
 
     @classmethod
     def load(cls, path: str | Path) -> ModProject:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         project = cls(
             mod_id=data["mod_id"],
