@@ -71,6 +71,8 @@ end
 -- Build terrain (biome grid)
 ------------------------------------------------------------------------
 
+local tiles = {}  -- "x_z" -> { biome, top }, filled by buildTerrain
+
 function Manager.buildTerrain(): Folder
     local folder = Instance.new("Folder")
     folder.Name = "EcosystemTerrain"
@@ -116,6 +118,8 @@ function Manager.buildTerrain(): Folder
                 Material = biome.material,
                 Parent = folder,
             })
+
+            tiles[tx .. "_" .. tz] = { biome = biome, top = heightNoise + Config.BiomeTileHeight / 2 }
 
             tile:SetAttribute("Biome", biome.name)
             tile:SetAttribute("BiomeIndex", biomeIndex)
@@ -175,6 +179,114 @@ function Manager.randomWorldPosition(): Vector3
     return Vector3.new(x, 3, z)
 end
 
+-- Somewhere along the edge of the world
+function Manager.edgePosition(): Vector3
+    local half = Config.WorldSize / 2 - 5
+    local along = (math.random() * 2 - 1) * half
+    local side = if math.random() < 0.5 then -half else half
+    return if math.random() < 0.5 then Vector3.new(side, 3, along) else Vector3.new(along, 3, side)
+end
+
+------------------------------------------------------------------------
+-- What a place is like: how much sun it gets, and where the ground is
+------------------------------------------------------------------------
+
+function Manager.groundAt(position: Vector3): (number, number)
+    local last = math.floor(Config.WorldSize / Config.BiomeTileSize) - 1
+    local tx = math.clamp(math.floor((position.X + Config.WorldSize / 2) / Config.BiomeTileSize), 0, last)
+    local tz = math.clamp(math.floor((position.Z + Config.WorldSize / 2) / Config.BiomeTileSize), 0, last)
+    local tile = tiles[tx .. "_" .. tz]
+    if not tile then return 1, 0 end
+    return tile.biome.sunlight, tile.top
+end
+
+------------------------------------------------------------------------
+-- Competing for light: every taller plant close by takes some of it
+------------------------------------------------------------------------
+
+function Manager.lightAt(position: Vector3, height: number, sunlight: number, plants: { any }): number
+    local rules = Config.PlayerPlant
+    local light = sunlight
+    for _, plant in plants do
+        if plant.height > height then
+            local dx, dz = plant.position.X - position.X, plant.position.Z - position.Z
+            local dist = math.sqrt(dx * dx + dz * dz)
+            if dist < rules.shadeRadius then
+                light -= rules.shadePerPlant * (1 - dist / rules.shadeRadius)
+            end
+        end
+    end
+    return math.max(light, rules.minLight)
+end
+
+------------------------------------------------------------------------
+-- Where a seed lands
+------------------------------------------------------------------------
+
+function Manager.seedPosition(from: Vector3): Vector3
+    local rules = Config.PlayerPlant
+    local angle = math.random() * math.pi * 2
+    local dist = rules.seedMinDistance + math.random() * (rules.seedMaxDistance - rules.seedMinDistance)
+    local half = Config.WorldSize / 2
+    return Vector3.new(
+        math.clamp(from.X + math.cos(angle) * dist, -half, half),
+        3,
+        math.clamp(from.Z + math.sin(angle) * dist, -half, half)
+    )
+end
+
+------------------------------------------------------------------------
+-- Build the plant that a player is. Gives back the model and where its top is
+------------------------------------------------------------------------
+
+function Manager.buildPlayerPlant(position: Vector3, height: number, parent: Folder): (Model, Vector3)
+    local species = Config.Species.plant
+    local _, ground = Manager.groundAt(position)
+    local stemHeight = 1 + height * 2.5
+    local top = Vector3.new(position.X, ground + stemHeight, position.Z)
+
+    local model = Instance.new("Model")
+    model.Name = "PlayerPlant"
+
+    local stem = makePart({
+        Name = "Stem",
+        Size = Vector3.new(0.6 + height * 0.2, stemHeight, 0.6 + height * 0.2),
+        Position = Vector3.new(position.X, ground + stemHeight / 2, position.Z),
+        Color = Color3.fromRGB(80, 120, 60),
+        Material = Enum.Material.Wood,
+        CanCollide = false,
+        Parent = model,
+    })
+
+    -- One pair of leaves per height, each pair turned a little further
+    for i = 1, height do
+        local leaves = makePart({
+            Name = "Leaves" .. i,
+            Size = Vector3.new(3 + height * 0.7, 0.4, 1.6),
+            Color = species.color,
+            Material = Enum.Material.Grass,
+            CanCollide = false,
+            Parent = model,
+        })
+        leaves.CFrame = CFrame.new(position.X, ground + 1 + i * 2.5, position.Z) * CFrame.Angles(0, i * 1.1, 0)
+    end
+
+    makePart({
+        Name = "Flower",
+        Size = Vector3.new(1.6, 1.6, 1.6),
+        Position = top + Vector3.new(0, 0.8, 0),
+        Color = species.accentColor,
+        Material = Enum.Material.Neon,
+        CanCollide = false,
+        Parent = model,
+    })
+
+    model.PrimaryPart = stem
+    stem:SetAttribute("EntityType", "plant")
+    model.Parent = parent
+    return model, top
+end
+
 ------------------------------------------------------------------------
 -- Build a plant NPC
 ------------------------------------------------------------------------
@@ -220,6 +332,7 @@ function Manager.buildPlant(position: Vector3, parent: Folder): (Part, any)
         energy = 20 + math.random() * 20,
         age = 0,
         mature = false,
+        height = Config.PlayerPlant.youngNPCHeight,
         position = position,
     }
 
@@ -489,7 +602,8 @@ end
 
 function Manager.canReproduce(data: any): boolean
     if data.energy < Config.NPC.npcReproductionThreshold then return false end
-    if math.random() > Config.NPC.npcReproductionChance then return false end
+    local chance = if data.type == "predator" then Config.NPC.predatorReproductionChance else Config.NPC.npcReproductionChance
+    if math.random() > chance then return false end
     return true
 end
 

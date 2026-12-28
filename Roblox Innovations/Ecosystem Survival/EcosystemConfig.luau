@@ -26,6 +26,7 @@ Config.Biomes = {
         color = Color3.fromRGB(45, 100, 50),
         material = Enum.Material.Grass,
         plantDensity = 1.0,     -- multiplier for plant spawn chance
+        sunlight = 0.8,         -- how much light reaches the ground (for player plants)
         speedModifier = 0.9,    -- movement multiplier in this biome
     },
     {
@@ -33,6 +34,7 @@ Config.Biomes = {
         color = Color3.fromRGB(120, 140, 60),
         material = Enum.Material.Grass,
         plantDensity = 0.6,
+        sunlight = 1.0,
         speedModifier = 1.0,
     },
     {
@@ -40,6 +42,7 @@ Config.Biomes = {
         color = Color3.fromRGB(190, 170, 120),
         material = Enum.Material.Sand,
         plantDensity = 0.15,
+        sunlight = 1.15,
         speedModifier = 1.0,
     },
     {
@@ -47,6 +50,7 @@ Config.Biomes = {
         color = Color3.fromRGB(60, 110, 90),
         material = Enum.Material.Mud,
         plantDensity = 0.7,
+        sunlight = 0.9,
         speedModifier = 0.7,    -- slower in mud
     },
 }
@@ -60,6 +64,23 @@ Config.BiomeTileHeight = 2
 ------------------------------------------------------------------------
 
 Config.Species = {
+    plant = {
+        name = "Plant",
+        color = Color3.fromRGB(90, 200, 90),     -- green
+        accentColor = Color3.fromRGB(190, 240, 120),
+        baseSpeed = 0,               -- rooted: a plant stays where its seed landed
+        sprintMultiplier = 1,
+        startEnergy = 50,
+        maxEnergy = 100,
+        energyDecayRate = 0.6,       -- per second; light has to bring in more than this
+        sprintEnergyDrain = 0,
+        eatRange = 0,                -- lives on light, see Config.PlayerPlant
+        eatGain = 0,
+        reproductionThreshold = 40,
+        reproductionCost = 20,       -- for one handful of seeds
+        visionRange = 60,
+        bodySize = Vector3.new(2, 4, 2),
+    },
     herbivore = {
         name = "Herbivore",
         color = Color3.fromRGB(88, 166, 255),    -- blue
@@ -98,6 +119,36 @@ Config.Species = {
 }
 
 ------------------------------------------------------------------------
+-- Playing as a plant: rooted, living on light, growing out of the shade
+------------------------------------------------------------------------
+
+Config.PlayerPlant = {
+    lightGain = 2.0,             -- energy per second in full light
+    minLight = 0.05,             -- even deep shade has a little
+
+    maxHeight = 6,               -- every plant starts at height 1
+    growCost = 25,               -- energy for one height more
+    heightUpkeep = 0.12,         -- extra energy per second for every height above 1
+
+    shadeRadius = 14,            -- a taller plant this close takes some of your light
+    shadePerPlant = 0.45,        -- how much, if it stands right next to you
+    youngNPCHeight = 1,
+    matureNPCHeight = 2.5,
+
+    seedsPerSpread = 2,
+    seedMinDistance = 10,
+    seedMaxDistance = 40,
+
+    biteDamage = 14,             -- energy a herbivore's bite costs you
+    stumpEnergy = 35,            -- bitten below this, you lose a height too
+    biteRest = 8,                -- seconds before anybody can bite you again
+}
+
+-- A herbivore player that gets caught
+Config.CaughtDamage = 40         -- energy it costs
+Config.CaughtRest = 4            -- seconds before anybody can catch them again
+
+------------------------------------------------------------------------
 -- NPC entities
 ------------------------------------------------------------------------
 
@@ -124,6 +175,7 @@ Config.NPC = {
     npcReproductionThreshold = 75,
     npcReproductionCost = 30,
     npcReproductionChance = 0.01,
+    predatorReproductionChance = 0.002,  -- hunters breed slower than what they eat, or they eat everything
 
     energyDecayHerbivore = 0.2,
     energyDecayPredator = 0.25,
@@ -174,6 +226,17 @@ Config.HealthMetrics = {
 
 Config.EmergencyPlantThreshold = 10   -- if plants drop below this, seed more
 Config.EmergencyPlantSpawn = 20       -- how many to spawn in emergency
+
+-- The same for animals: when a species is about to die out, a few wander in from the edge of the world.
+-- Predators only come when there is something to hunt
+Config.Wanderers = {
+    herbivoreThreshold = 5,
+    herbivoreArrivals = 8,
+    predatorThreshold = 2,
+    predatorArrivals = 2,
+    herbivoresPredatorsNeed = 15,
+    minPlants = 40,              -- herbivores need something to eat, too
+}
 
 ------------------------------------------------------------------------
 -- Player respawn

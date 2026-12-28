@@ -4,7 +4,8 @@
 
     Client-side UI for Ecosystem Survival.
     Species selection screen, energy bar, action buttons
-    (eat, sprint, reproduce), population HUD, ecosystem health
+    (eat, sprint, reproduce; grow and spread seeds for plants),
+    light meter for plants, population HUD, ecosystem health
     display, and event log.
 ]]
 
@@ -39,6 +40,8 @@ local selectedSpecies: string? = nil
 local currentEnergy = 0
 local maxEnergy = 100
 local huntCooldown = 0
+local currentLight = 1     -- plants only
+local currentHeight = 1
 local isAlive = false
 local isSprinting = false
 
@@ -141,7 +144,16 @@ local function makeSpeciesCard(species: string, xOffset: number)
         "Eat range: " .. specData.eatRange,
     }
 
-    if species == "herbivore" then
+    if species == "plant" then
+        stats = {
+            "Speed: 0. You have roots",
+            "Energy: " .. specData.maxEnergy,
+            "Lives on: Light",
+            "Grow tall to get out of the shade",
+            "Spread seeds, and come back as one",
+            "Gets eaten by: Herbivores",
+        }
+    elseif species == "herbivore" then
         table.insert(stats, "Eats: Plants")
         table.insert(stats, "Flees: Predators")
     else
@@ -185,7 +197,8 @@ local function makeSpeciesCard(species: string, xOffset: number)
     end)
 end
 
-makeSpeciesCard("herbivore", -130)
+makeSpeciesCard("plant", -350)
+makeSpeciesCard("herbivore", -110)
 makeSpeciesCard("predator", 130)
 
 ------------------------------------------------------------------------
@@ -248,8 +261,8 @@ energyText.Parent = barBg
 
 -- Cooldown indicator
 local cooldownLabel = Instance.new("TextLabel")
-cooldownLabel.Size = UDim2.new(0, 60, 0, 16)
-cooldownLabel.Position = UDim2.new(1, -55, 0.5, -8)
+cooldownLabel.Size = UDim2.new(0, 80, 0, 16)
+cooldownLabel.Position = UDim2.new(1, 8, 0.5, -8)  -- next to the bar, not on top of it
 cooldownLabel.BackgroundTransparency = 1
 cooldownLabel.TextColor3 = Color3.fromRGB(220, 160, 60)
 cooldownLabel.Text = ""
@@ -490,6 +503,11 @@ local function showGameUI()
     actionBar.Visible = true
     popFrame.Visible = true
     logFrame.Visible = true
+
+    local isPlant = selectedSpecies == "plant"
+    eatBtn.Text = if isPlant then "Grow [E]" else "Eat [E]"
+    reproduceBtn.Text = if isPlant then "Seeds [R]" else "Reproduce [R]"
+    sprintBtn.Visible = not isPlant
 end
 
 ------------------------------------------------------------------------
@@ -511,7 +529,11 @@ local function updateEnergyDisplay()
     end
 
     -- Cooldown
-    if huntCooldown > 0 then
+    if selectedSpecies == "plant" then
+        cooldownLabel.Text = string.format("Light %d%%", math.floor(currentLight * 100 + 0.5))
+        local rules = Config.PlayerPlant
+        eatBtn.Text = if currentHeight >= rules.maxHeight then "Fully grown" else "Grow [E]"
+    elseif huntCooldown > 0 then
         cooldownLabel.Text = string.format("%.1fs", huntCooldown)
     else
         cooldownLabel.Text = ""
@@ -532,7 +554,9 @@ end
 -- Server event handlers
 ------------------------------------------------------------------------
 
-playerStatsEvent.OnClientEvent:Connect(function(energy, maxE, cooldown, alive)
+playerStatsEvent.OnClientEvent:Connect(function(energy, maxE, cooldown, alive, light, height)
+    currentLight = light or 1
+    currentHeight = height or 1
     currentEnergy = energy
     maxEnergy = maxE
     huntCooldown = cooldown
@@ -569,8 +593,10 @@ eventLogEvent.OnClientEvent:Connect(function(msg)
     addLogEntry(msg)
 end)
 
-playerDiedEvent.OnClientEvent:Connect(function()
-    addLogEntry("You ran out of energy!")
+playerDiedEvent.OnClientEvent:Connect(function(how)
+    how = how or "You ran out of energy!"
+    addLogEntry(how)
+    deathText.Text = how .. "\nRespawning..."
     deathOverlay.Visible = true
     task.delay(Config.RespawnDelay, function()
         deathOverlay.Visible = false

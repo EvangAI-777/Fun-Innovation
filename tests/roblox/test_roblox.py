@@ -312,3 +312,28 @@ class TestPoetryEngine:
             concepts = re.findall(r'"(\w+)"', concept_list)
             invalid = set(concepts) - valid_categories
             assert not invalid, f"Voice references invalid word categories: {invalid}"
+
+
+# ==========================================================================
+# What the first pitches promised
+# ==========================================================================
+
+def _read(project: str, script: str) -> str:
+    return (ROBLOX_DIR / project / f"{script}.luau").read_text(encoding="utf-8")
+
+
+class TestFirstPitches:
+    """Each game was pitched with something that got lost on the way. Now it's in, and it stays in."""
+
+    def test_you_can_be_a_plant(self):
+        config, server, client = (_read("Ecosystem Survival", s) for s in ("EcosystemConfig", "EcosystemServer", "EcosystemClient"))
+        for species in ("plant", "herbivore", "predator"):
+            assert re.search(rf"^    {species} = {{", config, re.M)
+            assert f'makeSpeciesCard("{species}"' in client
+        assert "Manager.lightAt(state.root" in server, "plants compete for light"
+        assert "Manager.seedPosition(state.root)" in server, "plants spread seeds"
+
+    def test_the_animals_never_stay_gone(self):
+        server = _read("Ecosystem Survival", "EcosystemServer")
+        for species in ("herbivore", "predator"):
+            assert f'Manager.buildNPCCreature("{species}", Manager.edgePosition()' in server
