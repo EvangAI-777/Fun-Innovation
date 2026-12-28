@@ -28,7 +28,7 @@ All files last modified November 13, 2017. That date is a tombstone. The entire 
 
 **Playable Builds** -- they had *something running*. Not just docs. Not just assets. Actual builds.
 
-**Misc.** -- production artifacts. The kind of tooling and testing material that suggests a team thinking about craft, not just content.
+**Misc** -- production artifacts. The kind of tooling and testing material that suggests a team thinking about craft, not just content.
 
 ## Why This Is Actually Interesting
 

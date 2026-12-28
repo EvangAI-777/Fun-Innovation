@@ -26,15 +26,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      # Another project has a folder called "Misc.", and Windows can't have names that end with a dot
-      - name: Let git see the whole repository
-        working-directory: .
-        run: git config --global core.protectNTFS false
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            Minecraft Innovations/Minecraft Studio
-            tests/mcstudio
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
