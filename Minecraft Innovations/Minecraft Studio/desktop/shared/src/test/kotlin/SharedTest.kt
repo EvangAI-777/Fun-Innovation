@@ -17,10 +17,10 @@ class SharedTest {
 
     @Test
     fun `json looks like the one Python writes`() {
-        for (number in listOf("0", "-7", "1.5", "250.0", "0.0001", "1e-05", "1.5e-07", "9999999999999998.0", "1e+16", "3.25e+300", "-0.0", "99999999999999999999"))
+        for (number in listOf("0", "-7", "1.5", "250.0", "0.0001", "1e-05", "1.5e-07", "9999999999999998.0", "1e+16", "3.25e+300", "-0.0", "99999999999999999999", "5e-324", "1e-323", "1.5e-323", "-2e-323", "4.94e-322", "2.2250738585072014e-308"))
             assertEquals(number, Json.write(Json.read(number)))
         assertEquals("\"\\u00e9\\ud83d\\udc14\\t\\n\\u007f\\u0001\\\"\\\\/\"", Json.write("é🐔\t\n\u007f\u0001\"\\/"))
-        assertEquals("""{"a": [1, "é", null]}""", Json.show(mapOf("a" to listOf(1, "é", null))))
+        assertEquals("""{"a": [1, "é", null, "two\nlines"]}""", Json.show(mapOf("a" to listOf(1, "é", null, "two\nlines"))))
     }
 
     @Test
