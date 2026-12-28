@@ -324,6 +324,22 @@ The mod was fine. The lesson: when a test fails right after you start three more
 
 The test mod has a hound that hunts chickens. The check puts a chicken right next to it and waits. One time, on Forge 1.20.4, the hound just stood there, and the check failed. It wasn't broken. In Minecraft, a mob rolls dice before it even looks around: a 1 in 5 chance, every second tick. The check waited 50 ticks, which is 25 rolls, and about once in 265 runs all 25 of them miss. This was the first miss in about 175 runs. The check waits 170 ticks now, so the hound gets 85 rolls, and the chicken gets a few more seconds of peace.
 
+### The crafter that wasn't there yet
+
+The test village has a crafter in every hall. On Forge 1.20.4 the check walked through the village, counted 3,983 blocks, and complained about exactly 10: where the crafters should be, there was air. Fabric and NeoForge on the same Minecraft version had all of theirs.
+
+Nobody had stolen them. In 1.20.4 the crafter is an experiment, a preview of 1.21 that a world has to switch on. Fabric and NeoForge start their test servers with every experiment on, and Forge with none. Without the experiment, Minecraft reads "crafter" in a piece, shrugs, and builds air. The village only gets its crafters from 1.21 on now. We found it because Charlie asked what was still running, and Claude went to look.
+
+### The server that tested nothing, part two
+
+When the Quilt export for 1.20.4 moved to Quilt's own library, its server check failed without a single complaint about the mod. It had started a normal server, which politely asked somebody to accept the EULA, and went home. Quilt's library has a test server of its own, with a switch of its own, and we were still pressing Fabric's. It's the Forge 1.20.4 story from above all over again, with a different hat on. At least the rule from back then held: "it started" doesn't count as a pass.
+
+### The generator that wouldn't go home
+
+`gradle generateData` on Architectury wrote all of its files in about a tenth of a second. Then it sat there. Seven minutes later it was still sitting there, with every file finished and nothing left to do, and it had a friend: a second one, for another Minecraft version, doing the same. Architectury's development tools start a few helper threads and never send them home, and Java doesn't close while anybody is still in the building. The export now waits for the game to finish, and then turns off the lights.
+
+The same round of checks also found that the code for `/reload` didn't compile on Architectury 1.21.4. All of our own tests had been happy with it. They read the Java, but only a compiler believes nothing.
+
 ### How to find bugs like this (steps to reproduce)
 
 This is the gush from the night we found them, kept because it's also, honestly, the method.
@@ -377,6 +393,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | Windows can't download the repository | A folder called `Misc.` | Ours: no name there may end with a dot | It's called `Misc` now |
 | On Windows, letters like é would be saved in a way Minecraft can't read | The export | Ours | Always writes UTF-8 |
 | The hound doesn't hunt the chicken | Our server check | Ours. The chicken did nothing wrong | Waits long enough for the hound's dice |
+| The Quilt server starts and tests nothing | Our server check | Ours: Quilt's own library has its own switch | Presses the right one |
 | A crafter in a village is air on 1.20.4 | Our server check, on Forge | Ours: the crafter is still an experiment there, and a world without the experiment leaves it out | The test village only has one from 1.21 on |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
