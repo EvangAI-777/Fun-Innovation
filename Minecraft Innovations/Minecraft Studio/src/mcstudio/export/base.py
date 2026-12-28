@@ -55,6 +55,17 @@ def full_potion_id(project: ModProject, potion_id: str) -> str:
     return f"{project.mod_id if any(p.potion_id == potion_id for p in project.potions) else 'minecraft'}:{potion_id}"
 
 
+def _brewing_files(recipe: BrewingRecipe, project: ModProject) -> dict[str, dict]:
+    """One recipe for each kind of bottle, the way Minecraft has them from 26.4 on. A splash potion stays one."""
+    base, result = full_potion_id(project, recipe.base), full_potion_id(project, recipe.result)
+    return {bottle: {
+        "type": "minecraft:brewing",
+        "input": {"item": f"minecraft:{bottle}", "potion_contents": {"potions": base}},
+        "reagent": {"item": full_item_id(project, recipe.ingredient)},
+        "output": {"id": f"minecraft:{bottle}", "components": {"minecraft:potion_contents": {"potion": result}}},
+    } for bottle in ("potion", "splash_potion", "lingering_potion")}
+
+
 def full_block_id(project: ModProject, block_id: str) -> str:
     """Give one of the project's own blocks or #tags its namespace. Other IDs stay as they are."""
     if block_id.startswith("#"):
@@ -233,7 +244,12 @@ class Exporter(ABC):
             self._write_bytes(mod_dir / path, content)
         for recipe in project.recipes:
             if isinstance(recipe, BrewingRecipe):
-                continue  # Minecraft has no file for these, so mods add them in Java
+                # Before 26.4 Minecraft had no file for these, so mods add them in Java
+                own = {f"{project.mod_id}:{p.potion_id}" for p in project.potions}
+                if version.newest and (self.has_code or not {full_potion_id(project, recipe.base), full_potion_id(project, recipe.result)} & own):
+                    for bottle, data in _brewing_files(recipe, project).items():
+                        self._write_json(mod_dir / version.data_dir("recipes") / "brewing" / f"{bottle}_{recipe.recipe_id}.json", data)
+                continue
             if isinstance(recipe, CustomRecipe) and not self.has_code:
                 continue  # Only the mod knows this type
             path = mod_dir / version.data_dir("recipes") / f"{recipe.recipe_id}.json"
