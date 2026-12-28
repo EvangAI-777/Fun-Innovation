@@ -540,7 +540,9 @@
 
     <script>
         // Set PDF.js worker
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        // Without internet the scanning libraries are missing, and the rest of the planner still has to work
+        const canScan = typeof pdfjsLib !== 'undefined' && typeof Tesseract !== 'undefined';
+        if (canScan) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
         // Data storage
         let assignments = [];
@@ -708,7 +710,7 @@
             }
         }
 
-        // Save to localStorage
+        // Save to localStorage. Tells if it worked, so a message like "Imported!" never hides a failure
         function saveData() {
             clearTimeout(saveTimeout);
             saveTimeout = null;
@@ -716,9 +718,10 @@
                 localStorage.setItem('academicSchedule', JSON.stringify(assignments));
             } catch (e) {
                 showSaveStatus("Couldn't save! Export your schedule to keep it.");
-                return;
+                return false;
             }
             showSaveStatus('Saved!');
+            return true;
         }
 
         // Closing the page right after typing must not lose the last words
@@ -737,11 +740,13 @@
         }
 
         // Show save status
+        let statusTimeout = null;
         function showSaveStatus(message) {
+            clearTimeout(statusTimeout); // Or the message before would take this one away early
             const status = document.getElementById('save-status');
             status.textContent = message;
             status.classList.add('saved');
-            setTimeout(() => {
+            statusTimeout = setTimeout(() => {
                 status.textContent = '';
                 status.classList.remove('saved');
             }, 2000);
@@ -840,9 +845,9 @@
                         return item;
                     });
                     renderTable();
-                    saveData();
+                    const saved = saveData();
                     closeImportModal();
-                    showSaveStatus('Imported!');
+                    if (saved) showSaveStatus('Imported!');
                 } else {
                     alert('Invalid data format. Expected an array.');
                 }
@@ -930,6 +935,7 @@
 
             let pdf = null;
             try {
+                if (!canScan) throw new Error('scanning needs the internet. Connect and reload the page. Your schedule is safe.');
                 let pages, pageCount = 1;
 
                 if (file.type === 'application/pdf') {
@@ -1106,9 +1112,9 @@
 
             if (added.length > 0) {
                 renderTable();
-                autoSave();
+                const saved = saveData();
                 closeOCRModal();
-                showSaveStatus(`Added ${added.length} item(s)!`);
+                if (saved) showSaveStatus(`Added ${added.length} item(s)!`);
             }
         }
 

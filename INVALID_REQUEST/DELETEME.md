@@ -87,6 +87,7 @@ In December 2026 all seven were run for real, not just read. The best finds:
 - **Kindness didn't pay.** Two of the six endings of Living Story, the kind one and the detached one, could not be reached by any of the 540 ways to play it.
 - **The poet who couldn't say "bright".** Twelve of the voices' own words were never used by the voice they belonged to.
 - **One wrong tag.** A `</div>` where a `</nav>` should be put the whole editor of the Notes Organizer under the sidebar instead of beside it.
+- **"Everything else works offline."** That's what this file said about the Academic Planner. Without internet, its first line of code stopped the whole page: an empty table and an Add button that did nothing.
 
 All fixed. The tests now play all 540 stories and grow a few ecosystems, every time.
 

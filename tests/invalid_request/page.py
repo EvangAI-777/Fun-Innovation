@@ -19,6 +19,8 @@ const document = { getElementById: id => elements[id] ??= element(), createEleme
     querySelectorAll: () => [], addEventListener() {} };
 const window = { addEventListener() {}, innerWidth: 800, innerHeight: 600 };
 const requestAnimationFrame = () => {};
+const stored = {};
+globalThis.localStorage = { getItem: key => stored[key] ?? null, setItem(key, value) { stored[key] = String(value); } };
 """
 
 
