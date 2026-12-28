@@ -2,7 +2,8 @@
 
     python tests/update_vanilla_ids.py [--work DIR]
 
-Downloads each server from Mojang and lets it write its own reports. Needs Java 21 and a few hundred MB of disk.
+Downloads each server from Mojang and lets it write its own reports, and each game to see the names of its pictures.
+Needs Java 21 and a few hundred MB of disk.
 """
 
 import argparse
@@ -10,6 +11,7 @@ import json
 import subprocess
 import tempfile
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,6 +29,8 @@ FOLDERS = {
     "advancement": ["advancement", "advancements"],
     "item_tag": ["tags/item", "tags/items"], "block_tag": ["tags/block", "tags/blocks"],
 }
+# The names of files in the game itself, under assets/minecraft
+ASSETS = {"block_model": ("models/block/", ".json"), "block_texture": ("textures/block/", ".png"), "shader": ("shaders/", "")}
 
 
 def fetch(url: str) -> bytes:
@@ -35,8 +39,12 @@ def fetch(url: str) -> bytes:
 
 
 def generate(version: str, work: Path) -> Path:
-    """The ``generated`` folder with a version's reports and data."""
+    """The ``generated`` folder with a version's reports and data. The game is next to it."""
     folder = work / version
+    if not (folder / "client.jar").exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        meta = next(v["url"] for v in json.loads(fetch(MANIFEST))["versions"] if v["id"] == version)
+        (folder / "client.jar").write_bytes(fetch(json.loads(fetch(meta))["downloads"]["client"]["url"]))
     if not (folder / "generated" / "reports" / "registries.json").exists():
         folder.mkdir(parents=True, exist_ok=True)
         meta = next(v["url"] for v in json.loads(fetch(MANIFEST))["versions"] if v["id"] == version)
@@ -63,6 +71,16 @@ def read_names(generated: Path) -> dict[str, set[str]]:
             path.relative_to(root).with_suffix("").as_posix()
             for root in (generated / "data" / "minecraft" / f for f in folders) for path in root.rglob("*.json")
         }
+    # oak_log[axis=x,y,z]: every block that has states, with all of them
+    names["block_state"] = {
+        f"{name.removeprefix('minecraft:')}[{';'.join(f'{key}={chr(44).join(values)}' for key, values in block['properties'].items())}]"
+        for name, block in json.loads((generated / "reports" / "blocks.json").read_text()).items() if block.get("properties")
+    }
+    with zipfile.ZipFile(generated.parent / "client.jar") as game:
+        files = game.namelist()
+    for kind, (folder, ending) in ASSETS.items():
+        start = f"assets/minecraft/{folder}"
+        names[kind] = {f.removeprefix(start).removesuffix(ending) for f in files if f.startswith(start) and f.endswith(ending) and f != start and not f.endswith("/")}
     return names
 
 
@@ -75,7 +93,7 @@ def main() -> None:
 
     # Most names are in every version, so group them by the versions that have them
     result: dict = {}
-    for kind in [*REGISTRIES, "command", *FOLDERS]:
+    for kind in [*REGISTRIES, "command", *FOLDERS, "block_state", *ASSETS]:
         groups: dict[str, list[str]] = {}
         for name in sorted(set().union(*(found[v][kind] for v in VERSIONS))):
             groups.setdefault(" ".join(v for v in VERSIONS if name in found[v][kind]), []).append(name)
