@@ -191,6 +191,19 @@ The Python model and export engine remain as the reference implementation and ca
 
 **Exit criteria:** Minecraft Studio v1.0.0. A downloadable desktop application where you can create a mod from scratch using visual tools or code, preview it in a live Minecraft instance, test it, and publish it -- all without leaving the application.
 
+### Next -- The Newest Minecraft
+
+Charlie's ask, from December 2026: export for the newest Minecraft too, next to the older ones that work today. That's 26.4.1 right now, and 1.21.4 is the newest one the exporters know. A lot changed in between. Minecraft needs Java 25, comes with readable names of its own, and has other rules for data and resource packs.
+
+| Task | Effort | Priority |
+|------|--------|----------|
+| Data packs and resource packs for the newest Minecraft | Medium | High |
+| Fabric, NeoForge, Forge, Quilt and Architectury for it, each as soon as that loader is ready | Large | High |
+| The names that Check knows, for the newest Minecraft | Small | High |
+| The same in Kotlin, for the new window | Medium | High |
+| Build the test mod for it, and run it in a real server and a real game window, like the others | Large | High |
+| 1.20.1, 1.20.4, 1.21.3 and 1.21.4 keep working | Medium | High |
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
