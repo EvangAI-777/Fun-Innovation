@@ -53,7 +53,7 @@
         .empty-sidebar { padding: 20px; text-align: center; color: #7878a0; font-size: 0.9em; }
 
         /* Editor Area */
-        .editor-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .editor-area { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
         .toolbar { background: #0a0a16; padding: 10px 15px; display: flex; flex-wrap: wrap; gap: 5px; border-bottom: 1px solid #252550; align-items: center; }
         .toolbar-group { display: flex; gap: 2px; padding-right: 10px; margin-right: 10px; border-right: 1px solid #252550; }
         .toolbar-group:last-child { border-right: none; }
@@ -106,6 +106,7 @@
 
         .status-bar { background: #0a0a16; padding: 8px 15px; font-size: 0.75em; color: #444468; display: flex; justify-content: space-between; border-top: 1px solid #252550; }
         .status-saved { color: #4a9; }
+        .status-failed { color: #ff7070; font-weight: 600; }
 
         .import-preview { background: #06060e; border: 1px solid #252550; border-radius: 4px; padding: 15px; margin-top: 15px; max-height: 150px; overflow-y: auto; }
         .import-preview-item { padding: 8px; background: #0a0a16; border-radius: 4px; margin-bottom: 5px; font-size: 0.85em; }
@@ -155,7 +156,7 @@
             <div class="notes-list" id="notes-list">
                 <div class="empty-sidebar">No notes yet. Create one!</div>
             </div>
-        </div>
+        </nav>
 
         <div class="editor-area" id="editor-area">
             <div class="empty-editor" id="empty-editor">
@@ -164,7 +165,7 @@
             </div>
 
             <div id="editor-wrapper" style="display: none; flex-direction: column; flex: 1; overflow: hidden;">
-                <div class="toolbar">
+                <div class="toolbar" onmousedown="if (event.target.tagName !== 'SELECT') event.preventDefault()">
                     <div class="toolbar-group">
                         <select class="toolbar-select" id="format-block" onchange="formatBlock(this.value)">
                             <option value="p">Paragraph</option>
@@ -245,8 +246,8 @@
                 <button class="modal-tab active" onclick="switchImportTab('json')" id="tab-json">JSON</button>
                 <button class="modal-tab" onclick="switchImportTab('html')" id="tab-html">HTML</button>
             </div>
-            <textarea id="import-json" placeholder='[{"title": "My Note", "content": "<p>Content</p>", "folder": "Work"}]'></textarea>
-            <textarea id="import-html" style="display: none;" placeholder="<h1>Note Title</h1><p>Content...</p>"></textarea>
+            <textarea id="import-json" oninput="clearPreview()" placeholder='[{"title": "My Note", "content": "<p>Content</p>", "folder": "Work"}]'></textarea>
+            <textarea id="import-html" oninput="clearPreview()" style="display: none;" placeholder="<h1>Note Title</h1><p>Content...</p>"></textarea>
             <div class="import-preview" id="import-preview" style="display: none;"><strong>Preview:</strong><div id="import-preview-items"></div></div>
             <div class="modal-buttons">
                 <button class="cancel" onclick="closeImportModal()">Cancel</button>
@@ -275,7 +276,7 @@
             updateFolderSelect();
 
             document.addEventListener('keydown', (e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveData(); showSaveStatus('Saved!'); }
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (saveData()) showSaveStatus('Saved!'); }
                 if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); createNewNote(); }
             });
         }
@@ -391,10 +392,15 @@
             const select = document.getElementById('note-folder');
             select.innerHTML = '<option value="">No Folder</option>' +
                 folders.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+            // Made anew, so point it at the open note's folder again
+            const open = notes.find(n => n.id === currentNoteId);
+            if (open) select.value = open.folderId || '';
         }
 
         // === NOTES ===
         function createNewNote() {
+            // A new note must not be hidden by an old search
+            document.getElementById('search-input').value = '';
             const note = {
                 id: generateId(),
                 title: 'Untitled Note',
@@ -420,7 +426,7 @@
             document.getElementById('empty-editor').style.display = 'none';
             document.getElementById('editor-wrapper').style.display = 'flex';
             document.getElementById('note-title').value = note.title;
-            document.getElementById('editor').innerHTML = note.content;
+            document.getElementById('editor').innerHTML = cleanHtml(note.content);
             document.getElementById('html-editor').value = note.content;
             document.getElementById('md-editor').value = htmlToMarkdown(note.content);
             document.getElementById('note-folder').value = note.folderId || '';
@@ -470,7 +476,7 @@
             if (note) {
                 note.content = document.getElementById('html-editor').value;
                 note.modified = new Date().toISOString();
-                document.getElementById('editor').innerHTML = note.content;
+                document.getElementById('editor').innerHTML = cleanHtml(note.content);
                 document.getElementById('md-editor').value = htmlToMarkdown(note.content);
                 autoSave();
             }
@@ -482,7 +488,7 @@
             if (note) {
                 note.content = markdownToHtml(document.getElementById('md-editor').value);
                 note.modified = new Date().toISOString();
-                document.getElementById('editor').innerHTML = note.content;
+                document.getElementById('editor').innerHTML = cleanHtml(note.content);
                 document.getElementById('html-editor').value = note.content;
                 autoSave();
             }
@@ -542,7 +548,31 @@
         // === EDITOR ===
         function execCmd(cmd, val = null) { document.execCommand(cmd, false, val); document.getElementById('editor').focus(); }
         function formatBlock(tag) { document.execCommand('formatBlock', false, tag); document.getElementById('editor').focus(); }
-        function insertLink() { const url = prompt('Enter URL:'); if (url) document.execCommand('createLink', false, url); }
+        function insertLink() {
+            const selection = getSelection();
+            const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+            let url = (prompt('Enter URL:') || '').trim();
+            if (!url) return;
+            if (!/^([a-z][a-z0-9+.-]*:|[\/#])/i.test(url)) url = 'https://' + url;
+            const editor = document.getElementById('editor');
+            editor.focus();
+            if (range && editor.contains(range.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(range); }
+            // With nothing selected, the address itself becomes the text
+            if (selection.isCollapsed) document.execCommand('insertHTML', false, `<a href="${escapeHtml(url).replace(/"/g, '&quot;')}">${escapeHtml(url)}</a>`);
+            else document.execCommand('createLink', false, url);
+        }
+
+        // The format menu shows what the cursor is in, so any other choice counts as a change
+        document.addEventListener('selectionchange', () => {
+            const editor = document.getElementById('editor');
+            let node = getSelection().anchorNode;
+            if (!node || !editor.contains(node)) return;
+            let format = 'p';
+            for (; node && node !== editor; node = node.parentNode) {
+                if (/^(H[1-3]|PRE|BLOCKQUOTE)$/.test(node.nodeName)) format = node.nodeName.toLowerCase();
+            }
+            document.getElementById('format-block').value = format;
+        });
 
         function toggleViewMode(mode) {
             currentViewMode = mode;
@@ -555,9 +585,22 @@
         }
 
         // === STORAGE ===
-        function saveData() { localStorage.setItem('notesOrganizerData', JSON.stringify({ notes, folders })); }
-        let saveTimeout;
-        function autoSave() { clearTimeout(saveTimeout); saveTimeout = setTimeout(() => { saveData(); showSaveStatus('Auto-saved'); }, 1000); }
+        function saveData() {
+            clearTimeout(saveTimeout);
+            saveTimeout = null;
+            try {
+                localStorage.setItem('notesOrganizerData', JSON.stringify({ notes, folders }));
+                return true;
+            } catch (e) {
+                showSaveStatus("Couldn't save! Export your notes to keep them.", false);
+                return false;
+            }
+        }
+        let saveTimeout = null;
+        function autoSave() { clearTimeout(saveTimeout); saveTimeout = setTimeout(() => { if (saveData()) showSaveStatus('Auto-saved'); renderNotesList(); }, 1000); }
+
+        // Closing the page within that second must not lose the last words
+        window.addEventListener('pagehide', () => { if (saveTimeout) saveData(); });
 
         function loadData() {
             const saved = localStorage.getItem('notesOrganizerData');
@@ -566,9 +609,13 @@
                     const data = JSON.parse(saved);
                     notes = data.notes || [];
                     folders = data.folders || [];
-                } catch (e) { notes = []; folders = []; }
+                } catch (e) {
+                    // Unreadable, but not ours to throw away: set it aside before anything is saved over it
+                    try { localStorage.setItem('notesOrganizerData-unreadable', saved); } catch (full) { /* No room for a copy */ }
+                }
             }
-            if (notes.length === 0) {
+            // The welcome is for the first visit only. Later, no notes means no notes
+            if (saved === null) {
                 folders = [{ id: generateId(), name: 'Personal' }, { id: generateId(), name: 'Work' }];
                 notes = [{
                     id: generateId(), title: 'Welcome to Notes Organizer', folderId: folders[0].id,
@@ -578,10 +625,12 @@
             }
         }
 
-        function showSaveStatus(msg) {
+        let statusTimeout;
+        function showSaveStatus(msg, good = true) {
             const s = document.getElementById('save-status');
-            s.textContent = msg; s.classList.add('status-saved');
-            setTimeout(() => { s.textContent = ''; s.classList.remove('status-saved'); }, 2000);
+            s.textContent = msg; s.className = good ? 'status-saved' : 'status-failed';
+            clearTimeout(statusTimeout);
+            if (good) statusTimeout = setTimeout(() => { s.textContent = ''; s.className = ''; }, 2000);
         }
 
         // === IMPORT/EXPORT ===
@@ -593,39 +642,40 @@
             document.getElementById('tab-html').classList.toggle('active', tab === 'html');
             document.getElementById('import-json').style.display = tab === 'json' ? 'block' : 'none';
             document.getElementById('import-html').style.display = tab === 'html' ? 'block' : 'none';
+            clearPreview();
+        }
+
+        // What gets imported is always what the preview shows
+        function clearPreview() {
+            importedNotes = [];
+            document.getElementById('import-preview').style.display = 'none';
+            document.getElementById('import-btn').style.display = 'none';
         }
 
         function previewImport() {
             const jsonTab = document.getElementById('tab-json').classList.contains('active');
-            importedNotes = [];
+            clearPreview();
             try {
                 if (jsonTab) {
                     const parsed = JSON.parse(document.getElementById('import-json').value);
                     const arr = Array.isArray(parsed) ? parsed : [parsed];
                     importedNotes = arr.map(item => {
-                        let folderId = null;
-                        if (item.folder) {
-                            let folder = folders.find(f => f.name.toLowerCase() === item.folder.toLowerCase());
-                            if (!folder) { folder = { id: generateId(), name: item.folder }; folders.push(folder); }
-                            folderId = folder.id;
-                        }
-                        return { id: generateId(), title: item.title || 'Imported', content: item.content || '', folderId, created: item.created || new Date().toISOString(), modified: new Date().toISOString() };
+                        if (!item || typeof item !== 'object') throw new Error('Every note must look like {"title": "...", "content": "..."}');
+                        return importedNote(item.title || 'Imported', item.content || '', item);
                     });
                 } else {
-                    const html = document.getElementById('import-html').value;
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(html, 'text/html');
-                    const h1s = doc.querySelectorAll('h1');
-                    if (h1s.length > 0) {
-                        h1s.forEach(h1 => {
-                            let content = '';
-                            let sib = h1.nextElementSibling;
-                            while (sib && sib.tagName !== 'H1') { content += sib.outerHTML; sib = sib.nextElementSibling; }
-                            importedNotes.push({ id: generateId(), title: h1.textContent, content, folderId: null, created: new Date().toISOString(), modified: new Date().toISOString() });
-                        });
-                    } else {
-                        importedNotes.push({ id: generateId(), title: 'Imported Note', content: html, folderId: null, created: new Date().toISOString(), modified: new Date().toISOString() });
-                    }
+                    // Every top heading starts a note. What stands before the first one is a note too
+                    const body = parseHtml(cleanHtml(document.getElementById('import-html').value));
+                    let title = null, content = '';
+                    const finish = () => { if (title !== null || stripHtml(content)) importedNotes.push(importedNote(title || 'Imported Note', content.trim())); };
+                    const read = parent => parent.childNodes.forEach(node => {
+                        if (node.nodeName === 'H1') { finish(); title = node.textContent.trim(); content = ''; }
+                        else if (node.nodeType === 1 && node.querySelector('h1')) read(node);
+                        else if (node.nodeType === 1) content += node.outerHTML;
+                        else if (node.nodeType === 3) content += escapeHtml(node.textContent);
+                    });
+                    read(body);
+                    finish();
                 }
                 if (importedNotes.length > 0) {
                     document.getElementById('import-preview-items').innerHTML = importedNotes.map(n => `<div class="import-preview-item"><div class="title">${escapeHtml(n.title)}</div><div class="preview">${escapeHtml(stripHtml(n.content).slice(0, 80))}...</div></div>`).join('');
@@ -635,10 +685,21 @@
             } catch (e) { alert('Error: ' + e.message); }
         }
 
+        function importedNote(title, content, { folder, created, modified } = {}) {
+            const date = d => isNaN(new Date(d || NaN)) ? new Date().toISOString() : new Date(d).toISOString();
+            return { id: generateId(), title: String(title), content: String(content), folderName: folder ? String(folder) : null, created: date(created), modified: date(modified) };
+        }
+
         function executeImport() {
+            // Folders that don't exist yet are only made now, not by looking at the preview
+            importedNotes = importedNotes.map(({ folderName, ...note }) => {
+                let folder = folderName && folders.find(f => f.name.toLowerCase() === folderName.toLowerCase());
+                if (folderName && !folder) { folder = { id: generateId(), name: folderName }; folders.push(folder); }
+                return { ...note, folderId: folder ? folder.id : null };
+            });
             notes = [...importedNotes, ...notes];
-            saveData(); renderFolders(); renderNotesList(); updateNoteCount(); updateFolderSelect();
-            closeImportModal(); showSaveStatus(`Imported ${importedNotes.length} note(s)!`);
+            const saved = saveData(); renderFolders(); renderNotesList(); updateNoteCount(); updateFolderSelect();
+            closeImportModal(); if (saved) showSaveStatus(`Imported ${importedNotes.length} note(s)!`);
         }
 
         function exportAllNotes() {
@@ -653,22 +714,156 @@
 
         // === UTILITIES ===
         function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
-        function stripHtml(h) { const d = document.createElement('div'); d.innerHTML = h; return d.textContent || ''; }
+        function parseHtml(h) { return new DOMParser().parseFromString(h || '', 'text/html').body; }
+
+        // The text of some HTML, with a space between blocks
+        function stripHtml(h) { return parseHtml(String(h || '').replace(/<\/(p|div|h\d|li|pre|blockquote)>|<br\s*\/?>/gi, ' $&')).textContent.replace(/\s+/g, ' ').trim(); }
+
+        // An imported note can come from anyone, so nothing in a note gets to run
+        function cleanHtml(h) {
+            const body = parseHtml(h);
+            body.querySelectorAll('script, style, iframe, object, embed, link, meta, base, form').forEach(el => el.remove());
+            body.querySelectorAll('*').forEach(el => [...el.attributes].forEach(({ name, value }) => {
+                const address = value.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+                const harmful = /^(javascript|vbscript):/.test(address) || (address.startsWith('data:') && !address.startsWith('data:image/'));
+                if (name.startsWith('on') || name === 'srcdoc' || harmful) el.removeAttribute(name);
+            }));
+            return body.innerHTML;
+        }
         function formatDate(iso) { const d = new Date(iso); return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
+        // === MARKDOWN ===
+        // Both ways, so a note comes back the way it went in. What Markdown can't say, like
+        // underline or centered text, stays as HTML in between
         function markdownToHtml(md) {
-            return md.replace(/^### (.*$)/gim, '<h3>$1</h3>').replace(/^## (.*$)/gim, '<h2>$1</h2>').replace(/^# (.*$)/gim, '<h1>$1</h1>')
-                .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>').replace(/\*(.*?)\*/gim, '<em>$1</em>')
-                .replace(/\[(.*?)\]\((.*?)\)/gim, '<a href="$2">$1</a>').replace(/`(.*?)`/gim, '<code>$1</code>')
-                .replace(/^\> (.*$)/gim, '<blockquote>$1</blockquote>').replace(/^\- (.*$)/gim, '<li>$1</li>').replace(/\n/gim, '<br>');
+            const kept = [];
+            const keep = html => `\u0001${kept.push(html) - 1}\u0001`;
+            const inline = text => escapeHtml(text
+                    .replace(/\\([\\`*_~\[\]#>+.!<&-])/g, (_, c) => keep(escapeHtml(c)))
+                    .replace(/(`+)(.+?)\1(?!`)/g, (_, ticks, code) => keep(`<code>${escapeHtml(code)}</code>`))
+                    .replace(/<\/?[a-z][^<>]*>/gi, tag => keep(tag)))
+                .replace(/!\[([^\]]*)\]\(([^()\s]+)\)/g, (_, alt, src) => keep(`<img src="${src.replace(/"/g, '&quot;')}" alt="${alt.replace(/"/g, '&quot;')}">`))
+                .replace(/\[([^\]]+)\]\(([^()\s]+)\)/g, (_, label, href) => keep(`<a href="${href.replace(/"/g, '&quot;')}">`) + label + keep('</a>'))
+                .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(?=\S)(.+?)(?<=\S)\*/g, '<em>$1</em>')
+                .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '<s>$1</s>')
+                .replace(/\n/g, '<br>');
+            const unkeep = html => { while (/\u0001\d+\u0001/.test(html)) html = html.replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]); return html; };
+
+            const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+            const STARTS = [/^#{1,6}\s/, /^>/, /^```/, /^(-{3,}|\*{3,})\s*$/, ITEM];
+
+            function blocks(lines) {
+                let html = '';
+                for (let i = 0; i < lines.length;) {
+                    const line = lines[i];
+                    let match;
+                    if (!line.trim()) { i++; }
+                    else if (/^```/.test(line)) {
+                        const code = [];
+                        for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) code.push(lines[i]);
+                        i++;
+                        html += `<pre>${keep(escapeHtml(code.join('\n')))}</pre>`;
+                    }
+                    else if ((match = line.match(/^(#{1,6})\s+(.*)$/))) { html += `<h${match[1].length}>${inline(match[2])}</h${match[1].length}>`; i++; }
+                    else if (/^(-{3,}|\*{3,})\s*$/.test(line)) { html += '<hr>'; i++; }
+                    else if (/^>/.test(line)) {
+                        const quote = [];
+                        for (; i < lines.length && /^>/.test(lines[i]); i++) quote.push(lines[i].replace(/^> ?/, ''));
+                        html += `<blockquote>${blocks(quote)}</blockquote>`;
+                    }
+                    else if (ITEM.test(line)) {
+                        const [, indent, marker] = line.match(ITEM);
+                        const tag = /\d/.test(marker) ? 'ol' : 'ul';
+                        const items = [];
+                        for (; i < lines.length; i++) {
+                            const item = lines[i].match(ITEM);
+                            if (item && item[1].length <= indent.length) {
+                                if (item[1].length < indent.length || (/\d/.test(item[2]) ? 'ol' : 'ul') !== tag) break;
+                                items.push({ text: item[3], inner: [] });
+                            }
+                            else if (lines[i].trim() && /^\s/.test(lines[i])) items[items.length - 1].inner.push(lines[i].slice(indent.length + 2));
+                            else break;
+                        }
+                        const start = tag === 'ol' && parseInt(marker) !== 1 ? ` start="${parseInt(marker)}"` : '';
+                        html += `<${tag}${start}>${items.map(({ text, inner }) => `<li>${inline(text)}${blocks(inner)}</li>`).join('')}</${tag}>`;
+                    }
+                    else if (/^<(\/?)(div|p|center|h[1-6]|table|ul|ol|blockquote|pre)\b/i.test(line)) { html += keep(line); i++; }
+                    else {
+                        const text = [];
+                        for (; i < lines.length && lines[i].trim() && !(text.length && STARTS.some(s => s.test(lines[i]))); i++) text.push(lines[i].trim());
+                        html += `<p>${inline(text.join('\n'))}</p>`;
+                    }
+                }
+                return html;
+            }
+            return cleanHtml(unkeep(blocks(md.replace(/\u0001/g, '').replace(/\r\n?/g, '\n').split('\n'))));
         }
 
         function htmlToMarkdown(html) {
-            return html.replace(/<h1>(.*?)<\/h1>/gi, '# $1\n').replace(/<h2>(.*?)<\/h2>/gi, '## $1\n').replace(/<h3>(.*?)<\/h3>/gi, '### $1\n')
-                .replace(/<strong>(.*?)<\/strong>/gi, '**$1**').replace(/<b>(.*?)<\/b>/gi, '**$1**')
-                .replace(/<em>(.*?)<\/em>/gi, '*$1*').replace(/<i>(.*?)<\/i>/gi, '*$1*')
-                .replace(/<a href="(.*?)">(.*?)<\/a>/gi, '[$2]($1)').replace(/<code>(.*?)<\/code>/gi, '`$1`')
-                .replace(/<li>(.*?)<\/li>/gi, '- $1\n').replace(/<br\s*\/?>/gi, '\n').replace(/<p>(.*?)<\/p>/gi, '$1\n\n').replace(/<[^>]+>/g, '').trim();
+            const BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|HR|TABLE|CENTER)$/;
+            const escape = text => text.replace(/[\\`*~\[\]<&]/g, '\\$&');
+            const wrap = (mark, text) => text.trim() ? text.replace(/^(\s*)([\s\S]*?)(\s*)$/, `$1${mark}$2${mark}$3`) : text;
+
+            const inline = nodes => [...nodes].map(node => {
+                if (node.nodeType === 3) return escape(node.textContent.replace(/[ \t\r\n]+/g, ' ').replace(/\u00a0/g, ' '));
+                if (node.nodeType !== 1) return '';
+                const text = () => inline(node.childNodes);
+                switch (node.nodeName) {
+                    case 'BR': return '\n';
+                    case 'B': case 'STRONG': return wrap('**', text());
+                    case 'I': case 'EM': return wrap('*', text());
+                    case 'S': case 'STRIKE': case 'DEL': return wrap('~~', text());
+                    case 'CODE': return wrap('`', node.textContent);
+                    case 'A': return /^[^()\s]+$/.test(node.getAttribute('href') || '') ? `[${text()}](${node.getAttribute('href')})` : text();
+                    case 'IMG': case 'INPUT': return node.outerHTML;
+                    default: {
+                        const open = node.cloneNode(false).outerHTML.replace(/<\/[^>]*>$/, '');
+                        return node.nodeName === 'SPAN' && !node.attributes.length ? text() : `${open}${text()}</${node.nodeName.toLowerCase()}>`;
+                    }
+                }
+            }).join('');
+            // A line that only looks like a list, a quote or a heading
+            const plain = text => text.split('\n').map(l => l.trim().replace(/^(#{1,6}\s|>|[-+]\s|-{3,}$)/, '\\$1').replace(/^(\d+)([.)]\s)/, '$1\\$2')).join('\n').replace(/^\n+|\n+$/g, '').replace(/\n{2,}/g, '\n');
+
+            function list(node) {
+                let number = parseInt(node.getAttribute('start')) || 1;
+                const lines = [];
+                for (const child of node.children) {
+                    if (/^(UL|OL)$/.test(child.nodeName)) { lines.push(list(child).replace(/^/gm, '  ')); continue; }
+                    const inner = [...child.childNodes];
+                    const at = inner.findIndex(n => /^(UL|OL|PRE|BLOCKQUOTE)$/.test(n.nodeName));
+                    const text = at < 0 ? inner : inner.slice(0, at);
+                    const first = text.map(n => BLOCK.test(n.nodeName) ? inline(n.childNodes) : inline([n])).join('').trim().replace(/\n/g, '<br>');
+                    lines.push(`${node.nodeName === 'OL' ? number++ + '.' : '-'} ${first}`);
+                    if (at >= 0) lines.push(blocks(inner.slice(at)).replace(/^(?=.)/gm, '  '));
+                }
+                return lines.join('\n');
+            }
+
+            function blocks(nodes) {
+                const out = [];
+                let run = [];
+                const flush = () => { const text = plain(inline(run)); if (text) out.push(text); run = []; };
+                for (const node of nodes) {
+                    if (!BLOCK.test(node.nodeName)) { run.push(node); continue; }
+                    flush();
+                    const text = () => plain(inline(node.childNodes));
+                    const nested = [...node.childNodes].some(n => BLOCK.test(n.nodeName));
+                    if (/^H[1-6]$/.test(node.nodeName) && !node.attributes.length) out.push('#'.repeat(+node.nodeName[1]) + ' ' + text().replace(/\n/g, ' '));
+                    else if (node.nodeName === 'HR') out.push('---');
+                    else if (node.nodeName === 'PRE') out.push('```\n' + preText(node) + '\n```');
+                    else if (node.nodeName === 'BLOCKQUOTE') out.push(blocks(node.childNodes).replace(/^/gm, '> '));
+                    else if (/^(UL|OL)$/.test(node.nodeName)) out.push(list(node));
+                    else if (node.nodeName === 'TABLE' || node.attributes.length) out.push(node.outerHTML.replace(/\s*\n\s*/g, ' '));
+                    else if (nested) out.push(blocks(node.childNodes));
+                    else if (text()) out.push(text());
+                }
+                flush();
+                return out.filter(Boolean).join('\n\n');
+            }
+            const preText = node => { const copy = node.cloneNode(true); copy.querySelectorAll('br').forEach(br => br.replaceWith('\n')); return copy.textContent.replace(/\n$/, ''); };
+            return blocks(parseHtml(html).childNodes);
         }
 
         document.getElementById('import-modal').addEventListener('click', e => { if (e.target.id === 'import-modal') closeImportModal(); });
