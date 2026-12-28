@@ -104,6 +104,7 @@ Shared (PlannerConfig)
 Key values in `PlannerConfig.luau`:
 
 - `MaxAssignmentsPerPlayer` -- Cap on assignments per player (default 50)
+- `FilterBurst`, `FiltersPerSecond` -- Texts one player can have filtered at once, and how fast that fills up again (default 30, and 1 per second)
 - `DueSoonThreshold` -- Seconds before due date to turn yellow (default 2 days)
 - `DefaultTimerDuration` -- Study timer default in seconds (default 1500 = 25 min)
 - `MaxTimerDuration` -- Maximum timer duration (default 7200 = 2 hours)

@@ -99,18 +99,55 @@ NoteManager.buildLobby()
 -- The saves keep what was written, and everybody sees the filtered version.
 local filteredTexts: { [number]: { [string]: string } } = {}  -- userId -> written -> filtered
 
+local beingFiltered: { [any]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any  -- the table of a player's filtered texts -> written
+
 -- Asks Roblox once per text. Yields, and the writer has to be in the game.
 local function filterText(player: Player, text: string)
     local known = filteredTexts[player.UserId]
     if not known or text == "" or known[text] then return end
+
+    -- Already on its way? Then its answer is good for this one too
+    local busy = beingFiltered[known] or {}
+    beingFiltered[known] = busy
+    if busy[text] then
+        while busy[text] do task.wait(0.1) end
+        return
+    end
+
+    busy[text] = true
     local ok, result = pcall(function()
         return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
     end)
+    busy[text] = nil
     if ok then
         known[text] = result
     else
         warn("[Bulletin] Failed to filter a text of " .. player.Name .. ": " .. tostring(result))
     end
+end
+
+-- Roblox only filters so many texts for the whole game. A client that sends them by the hundreds
+-- must not use up what the others need, so every player has a budget that fills up again
+local filterBudgets: { [number]: { left: number, at: number } } = {}
+
+local function mayFilter(player: Player, ...: string?): boolean
+    local known = filteredTexts[player.UserId]
+    if not known then return false end
+    local budget = filterBudgets[player.UserId] or { left = Config.FilterBurst, at = os.clock() }
+    filterBudgets[player.UserId] = budget
+    local now = os.clock()
+    budget.left = math.min(Config.FilterBurst, budget.left + (now - budget.at) * Config.FiltersPerSecond)
+    budget.at = now
+
+    local cost = 0
+    for i = 1, select("#", ...) do
+        local text = select(i, ...)
+        if text and text ~= "" and not known[text] then cost += 1 end
+    end
+    cost = math.max(cost, 1)  -- building a sign again is work too
+    if cost > budget.left then return false end
+    budget.left -= cost
+    return true
 end
 
 -- What everybody may see. A text that couldn't be filtered stays hidden.
@@ -293,6 +330,7 @@ local function onPlayerRemoving(player: Player)
 
     playerDataCache[player.UserId] = nil
     filteredTexts[player.UserId] = nil
+    filterBudgets[player.UserId] = nil
     playerSlots[player.UserId] = nil
 end
 
@@ -333,6 +371,7 @@ createNoteEvent.OnServerEvent:Connect(function(player, title, body, folderId, po
     if type(posX) ~= "number" or type(posY) ~= "number" or type(posZ) ~= "number" then return end
     if type(normX) ~= "number" or type(normY) ~= "number" or type(normZ) ~= "number" then return end
 
+    if not mayFilter(player, title, body) then return end
     filterText(player, title)
     filterText(player, body)
     -- A lot can happen while Roblox filters
@@ -372,6 +411,7 @@ updateNoteEvent.OnServerEvent:Connect(function(player, noteId, newTitle, newBody
 
     newTitle = if type(newTitle) == "string" then cutText(newTitle, 100) else nil
     newBody = if type(newBody) == "string" then cutText(newBody, 2000) else nil
+    if not mayFilter(player, newTitle, newBody) then return end
     local newestTitle = newTitle and startEdit(target, "title")
     local newestBody = newBody and startEdit(target, "body")
     if newTitle then filterText(player, newTitle) end
@@ -429,6 +469,7 @@ createFolderEvent.OnServerEvent:Connect(function(player, folderName, request)
     if type(folderName) ~= "string" then return end
 
     folderName = cutText(folderName, 30)
+    if not mayFilter(player, folderName) then return end
     filterText(player, folderName)
     if playerDataCache[player.UserId] ~= data or #data.folders >= Config.MaxRooms then return end
 

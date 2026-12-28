@@ -137,18 +137,55 @@ end
 -- The saves keep what was written, and everybody sees the filtered version.
 local filteredTexts: { [number]: { [string]: string } } = {}  -- userId -> written -> filtered
 
+local beingFiltered: { [any]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any  -- the table of a player's filtered texts -> written
+
 -- Asks Roblox once per text. Yields, and the writer has to be in the game.
 local function filterText(player: Player, text: string)
     local known = filteredTexts[player.UserId]
     if not known or text == "" or known[text] then return end
+
+    -- Already on its way? Then its answer is good for this one too
+    local busy = beingFiltered[known] or {}
+    beingFiltered[known] = busy
+    if busy[text] then
+        while busy[text] do task.wait(0.1) end
+        return
+    end
+
+    busy[text] = true
     local ok, result = pcall(function()
         return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
     end)
+    busy[text] = nil
     if ok then
         known[text] = result
     else
         warn("[StudyHub] Failed to filter a text of " .. player.Name .. ": " .. tostring(result))
     end
+end
+
+-- Roblox only filters so many texts for the whole game. A client that sends them by the hundreds
+-- must not use up what the others need, so every player has a budget that fills up again
+local filterBudgets: { [number]: { left: number, at: number } } = {}
+
+local function mayFilter(player: Player, ...: string?): boolean
+    local known = filteredTexts[player.UserId]
+    if not known then return false end
+    local budget = filterBudgets[player.UserId] or { left = Config.FilterBurst, at = os.clock() }
+    filterBudgets[player.UserId] = budget
+    local now = os.clock()
+    budget.left = math.min(Config.FilterBurst, budget.left + (now - budget.at) * Config.FiltersPerSecond)
+    budget.at = now
+
+    local cost = 0
+    for i = 1, select("#", ...) do
+        local text = select(i, ...)
+        if text and text ~= "" and not known[text] then cost += 1 end
+    end
+    cost = math.max(cost, 1)  -- building a sign again is work too
+    if cost > budget.left then return false end
+    budget.left -= cost
+    return true
 end
 
 -- What everybody may see. A text that couldn't be filtered stays hidden.
@@ -387,6 +424,7 @@ local function onPlayerRemoving(player: Player)
     deskBuilds[player.UserId] = nil
     playerDataCache[player.UserId] = nil
     filteredTexts[player.UserId] = nil
+    filterBudgets[player.UserId] = nil
 
     updateLibraryBoard()
 end
@@ -482,6 +520,7 @@ createAssignmentEvent.OnServerEvent:Connect(function(player, abbreviation, class
     dueDate = cutText(dueDate, 20)
     dueTime = cutText(dueTime, 20)
 
+    if not mayFilter(player, abbreviation, assignmentName, dueDate) then return end
     filterText(player, abbreviation)
     -- A lot can happen while Roblox filters
     if playerDataCache[player.UserId] ~= data or #data.assignments >= Config.MaxAssignmentsPerPlayer then return end
@@ -533,6 +572,9 @@ updateAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId, field
     if not target then return end
 
     value = cutText(value, maxLens[field] or 100)
+    -- What stands on the desk goes through the filter. The class and the time don't, but the desk gets built again
+    local shown = field == "abbreviation" or field == "assignment" or field == "dueDate"
+    if not mayFilter(player, if shown then value else nil) then return end
     if field == "abbreviation" then
         local newest = startEdit(target, field)
         filterText(player, value)

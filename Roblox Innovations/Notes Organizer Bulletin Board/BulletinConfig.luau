@@ -54,6 +54,11 @@ Config.RoomLightRange = 40
 Config.DataStoreKey = "BulletinBoardData_v1"
 Config.MaxNotesPerPlayer = 50
 
+-- Texts one player can have filtered at once, and how fast that fills up again.
+-- Nobody writes this fast by hand. It stops a cheating client from using up the whole game's share
+Config.FilterBurst = 30
+Config.FiltersPerSecond = 1
+
 -- Note visibility
 Config.HiddenText = "(hidden)"      -- Shown when Roblox can't filter a text
 Config.PublicByDefault = true     -- New notes start as public

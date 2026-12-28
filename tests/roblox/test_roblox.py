@@ -162,6 +162,14 @@ class TestRobloxRules:
             save = src[src.index("local function savePlayerData("):src.index("SetAsync(")]
             assert re.search(r"if not data or \S*unreadable\S* then return end", save)
 
+    @pytest.mark.parametrize("project", ["Notes Organizer Bulletin Board", "Academic Planner Study Hub"])
+    def test_one_client_cannot_use_up_the_text_filter(self, project: str):
+        """Every remote that filters text checks the player's budget first."""
+        handlers = [h for h in server_source(project).split(".OnServerEvent:Connect(")[1:] if "filterText(" in h]
+        assert handlers
+        for handler in handlers:
+            assert 0 < handler.find("if not mayFilter(player, ") < handler.index("filterText("), handler[:80]
+
     def test_private_note_stays_on_the_server(self):
         """What stands on a sign reaches every client, faded or not."""
         src = server_source("Notes Organizer Bulletin Board")

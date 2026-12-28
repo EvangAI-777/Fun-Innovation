@@ -87,6 +87,7 @@ Key values in `BulletinConfig.luau`:
 - `NotePartSize` -- Physical size of each note frame
 - `RoomSize` -- Interior dimensions of folder rooms
 - `MaxNotesPerPlayer` -- Cap on notes per player (default 50)
+- `FilterBurst`, `FiltersPerSecond` -- Texts one player can have filtered at once, and how fast that fills up again (default 30, and 1 per second)
 - `MaxRooms` -- Cap on rooms/folders per player (default 12)
 - `InteractionRange` -- How close you need to be to read a note
 - `PlacementRange` -- How far you can place a note from your character

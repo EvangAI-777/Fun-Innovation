@@ -86,6 +86,11 @@ Config.DueSoonThreshold = 86400 * 2 -- 2 days
 ------------------------------------------------------------------------
 
 Config.MaxAssignmentsPerPlayer = 50
+
+-- Texts one player can have filtered at once, and how fast that fills up again.
+-- Nobody writes this fast by hand. It stops a cheating client from using up the whole game's share
+Config.FilterBurst = 30
+Config.FiltersPerSecond = 1
 Config.HiddenText = "(hidden)" -- shown when Roblox can't filter a text
 Config.MaxClassNameLength = 60
 Config.MaxAssignmentNameLength = 100
