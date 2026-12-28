@@ -283,11 +283,37 @@ The check script now asks for the test server by name. It also never counts "the
 
 Architectury has a method that tells the game how to draw a mod's particles. In 15.0.3, the newest version for Minecraft 1.21.4, that method has nothing inside it. The mod builds, the server is happy, and the sparkles never show up. Only the game window noticed, because it asked for one particle and got nothing back. Architectury exports now register their particles with Fabric, NeoForge and Forge directly, the way they already did for biomes and brewing. On 1.20.4 Architectury's own method works.
 
+### The path that ran off the edge
+
+A village path should follow the land, uphill and down, so the server check builds one and looks for it on the ground. On Forge 1.20.4 and 1.20.1 it was missing. The first two theories were wrong, and the real reason was the check itself: it only let Minecraft place blocks within the height of the village. When the hill next door was taller than that, the path up there was cut off. In a real world nothing cuts it off, and the exported mod had been right all along.
+
+### The calf that won an argument
+
+A review by Codex said the mob AI editor had a mistake: a calf that follows its parent is moving, so that goal should clash with the other goals that move a mob. It sounds right, so we looked at Minecraft's own code. Falling in love claims the mob's legs and eyes. Following a parent claims nothing. The editor shows what the game does, so it stays the way it is. (The same review was right three other times. One of those was a lake of `lava`, written without `minecraft:` in front, that came out as water.)
+
 ### The day five Minecrafts were too many
 
 This one is on Claude, not on Minecraft. While the big check was working through all 16 exports two at a time, one server failed. To see whether that was bad luck, Claude started three more copies of it, without stopping the first two. That made five Minecraft jobs at once, each with a build tool and a game that want about 2 GB apiece, on a machine with 16 GB. The machine ran out of memory and shot one of them. The victim was the Architectury 1.21.3 build, which had done nothing wrong. Its log ends with "Gradle build daemon disappeared unexpectedly".
 
 The mod was fine. The lesson: when a test fails right after you start three more servers, count the servers first.
+
+### Whose bug was it?
+
+| What went wrong | Where | Whose | What the Studio does |
+|---|---|---|---|
+| A water lake can crash world generation | Minecraft | Theirs | Keeps water lakes off the chunk's last row and column |
+| "Three of any planks" gives one plank | Minecraft | Theirs | Gives the tag a loot table of its own |
+| The smithing table replaces the result's data | Minecraft 1.20 | Theirs | Adds the data last |
+| Bottles that fit no recipe vanish from the brewing stand | Forge 53.1.0 and 54.1.0 | Theirs | Nothing it can do from inside a mod's export, so it's written down here |
+| Changes to biomes do nothing | Architectury on NeoForge | Theirs | Changes biomes through each loader |
+| Particles are never drawn | Architectury 15.0.3, for 1.21.4 | Theirs | Registers particles through each loader |
+| The finished jar is empty | Quilt Loom 1.8.5 with our Gradle version | A bad match | Uses Loom 1.11.1 |
+| No ores in the mod's own ground | The export | Ours | Tells Minecraft that the ground counts as stone |
+| `lava` without `minecraft:` turns into water | The export | Ours | Reads both names |
+| The path stops at the edge | Our server check | Ours | Lets the path go as high and as low as the land |
+| Five Minecrafts at once | Claude | Very much ours | Two at a time |
+
+"Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 
 ### What the testing phase proves
 
