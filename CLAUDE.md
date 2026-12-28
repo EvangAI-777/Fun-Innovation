@@ -22,7 +22,7 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (HTML/JS)
-tests/                    — All test suites (2483 tests across 6 suites)
+tests/                    — All test suites (2500 tests across 6 suites)
 .github/workflows/        — CI (ci.yml), the Windows app (mcstudio-exe.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -30,10 +30,10 @@ tests/                    — All test suites (2483 tests across 6 suites)
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 6 test suites (2483 tests)
+make test             # Run all 6 test suites (2500 tests)
 make test-geovox      # GeoVox tests (89 tests)
-make test-roblox      # Roblox static analysis (102 tests)
-make test-originals   # Original project tests (48 tests)
+make test-roblox      # Roblox static analysis (116 tests)
+make test-originals   # Original project tests (51 tests)
 make test-automuse    # AutoMuse tests (426 tests)
 make test-mcstudio    # Minecraft Studio tests (1413 tests)
 make test-omniversal  # Omniversal suite (405 tests)

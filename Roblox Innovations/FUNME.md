@@ -162,6 +162,17 @@ Hardening:
 - **Living Story RPG global leak** -- `closeDialogue` was accidentally global. Forward-declared as `local` with assignment after `showChoices` definition.
 - **Living Story RPG dead import** -- Unused `RunService` import removed.
 
+### Code changes (1.0.4 -- checked against Roblox's own docs)
+
+Every class, property, method and enum that the checker could follow, 3,452 uses in all, was looked up on [create.roblox.com](https://create.roblox.com/docs). All of them exist, and none is deprecated. What the docs ask of a game was another story:
+
+- **Players saw each other's text unfiltered** -- in Notes Organizer and Academic Planner. Roblox takes down games that do that. Every note, title, room name, sticky note and class now goes through Roblox's filter before anybody sees it, old saves included. If the filter is down, the text says "(hidden)".
+- **One bad moment could erase a save** -- in all three games that save. If the DataStore couldn't be read when somebody joined, they got an empty save, and that replaced the real one when they left. Now the game tries three times. If that doesn't work, they play with an empty save that never gets stored.
+- **A cut-off character could stop a save** -- long texts are cut to a maximum length, sometimes in the middle of a character like "å" or an emoji. What's left isn't valid text, so nothing got saved. Now the cut is between characters.
+- **A fast player got no folders** -- Notes Organizer and Academic Planner answered "nothing" if the client asked before the save was loaded. Now they wait for it.
+
+The three servers ran through all of this outside Roblox, in a small pretend version of it with a storage and a filter that can fail. They haven't been tried in Studio yet.
+
 ### Claim verification results
 
 | Claim | Result | Notes |
@@ -182,6 +193,7 @@ All projects now carry semantic version numbers in their SETUP.md files:
 - **1.0.1** -- API audit: font enums, service access, unused import, claim verification
 - **1.0.2** -- Code verification: bug fixes, deprecated API replacement, missing feature implementation (4 projects patched)
 - **1.0.3** -- Full code audit: 3 critical fixes, 4 bug fixes, `tick()` removal, DataStore error logging, input validation, dead code cleanup
+- **1.0.4** -- Checked against Roblox's docs: text filtering, and saves that can't be lost to a failed read (3 projects patched)
 
 ## Adding a Project
 
