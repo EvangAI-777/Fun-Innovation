@@ -20,7 +20,7 @@ class DataPackExporter(Exporter):
         version = McVersion(project.mc_version)
         self._write_json(root / "pack.mcmeta", {
             "pack": {
-                "pack_format": version.data_pack_format,
+                **version.pack_formats(version.data_pack_format),
                 "description": project.description or f"{project.name} data pack",
             }
         })

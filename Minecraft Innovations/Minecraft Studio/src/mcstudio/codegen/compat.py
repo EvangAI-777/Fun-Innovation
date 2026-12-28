@@ -50,6 +50,15 @@ def tool_class(item: Item) -> tuple[str, bool]:
     return "SwordItem", True
 
 
+# What the data and resource packs are made and tried for. The mod loaders each have a list of their own
+PACK_VERSIONS = "1.20 to 1.21.4, 1.21.11 and 26.4.1"
+
+
+def packs_support(version: str) -> bool:
+    asked = McVersion(version)
+    return asked.at_least("1.20") and McVersion("1.21.4").key >= asked.key or version in ("1.21.11", "26.4.1")
+
+
 class McVersion:
     """Answers questions about the Java API and data format of one Minecraft version."""
 
@@ -63,17 +72,27 @@ class McVersion:
 
     @property
     def java(self) -> int:
+        if self.at_least("26.1"):
+            return 25
         return 21 if self.at_least("1.20.5") else 17
 
-    @property
-    def data_pack_format(self) -> int:
-        return self._pick({"1.21.4": 61, "1.21.2": 57, "1.21": 48, "1.20.5": 41, "1.20.3": 26, "1.20.2": 18, "1.20": 15})
+    # From 1.21.9 on a pack format has a second number, for small changes
 
     @property
-    def resource_pack_format(self) -> int:
-        return self._pick({"1.21.4": 46, "1.21.2": 42, "1.21": 34, "1.20.5": 32, "1.20.3": 22, "1.20.2": 18, "1.20": 15})
+    def data_pack_format(self) -> int | list[int]:
+        return self._pick({"26.4": [129, 0], "1.21.11": [94, 1],
+                           "1.21.4": 61, "1.21.2": 57, "1.21": 48, "1.20.5": 41, "1.20.3": 26, "1.20.2": 18, "1.20": 15})
 
-    def _pick(self, table: dict[str, int]) -> int:
+    @property
+    def resource_pack_format(self) -> int | list[int]:
+        return self._pick({"26.4": [104, 0], "1.21.11": [75, 0],
+                           "1.21.4": 46, "1.21.2": 42, "1.21": 34, "1.20.5": 32, "1.20.3": 22, "1.20.2": 18, "1.20": 15})
+
+    def pack_formats(self, number: int | list[int]) -> dict:
+        """What pack.mcmeta says about the versions a pack is for."""
+        return {"pack_format": number} if isinstance(number, int) else {"min_format": number, "max_format": number}
+
+    def _pick(self, table: dict[str, int | list[int]]) -> int | list[int]:
         for since, value in table.items():
             if self.at_least(since):
                 return value

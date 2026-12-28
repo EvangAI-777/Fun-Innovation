@@ -148,7 +148,10 @@ class Advancement:
 
         if not self.parent:
             # The tab's backdrop, which only a root advancement has
-            result["display"]["background"] = "minecraft:textures/gui/advancements/backgrounds/stone.png"
+            background = "minecraft:gui/advancements/backgrounds/stone"
+            if not version or not version.at_least("1.21.5"):  # it wanted the whole path of the file
+                background = "minecraft:textures/gui/advancements/backgrounds/stone.png"
+            result["display"]["background"] = background
 
         criteria_json = {}
         for criterion in self.criteria:

@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from mcstudio.codegen.compat import SPAWN_EGG_COLORS, McVersion, tool_tag
+from mcstudio.codegen.newer import loot_table
 from mcstudio.codegen.structure import structure_files
 from mcstudio.codegen.entity import is_mob
 from mcstudio.codegen.screens import title_key
@@ -241,13 +242,13 @@ class Exporter(ABC):
         taken = {t.table_id for t in tables}
         for table in tables:
             path = mod_dir / version.data_dir("loot_tables") / f"{table.table_id}.json"
-            self._write_json(path, self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version, taken))
+            self._write_json(path, loot_table(self._loot_table_to_json(self._name_tools(table, project), project.mod_id, version, taken), version))
             for entry in (e for pool in table.pools for e in pool.entries if e.entry_type == LootEntryType.TAG):
                 tag = _full_name(entry.item_id, project.mod_id)
                 path = mod_dir / version.data_dir("loot_tables") / f"{_tag_table(tag, taken)}.json"
-                self._write_json(path, {"type": "minecraft:generic", "pools": [
+                self._write_json(path, loot_table({"type": "minecraft:generic", "pools": [
                     {"rolls": 1, "entries": [{"type": "minecraft:tag", "name": tag, "expand": True}]},
-                ]})
+                ]}, version))
         for entity in project.entities:
             # Minecraft looks for a mob's drops under its own ID, so that is where the chosen table is linked from
             own_table = f"entities/{entity.entity_id}"
@@ -334,6 +335,12 @@ class Exporter(ABC):
             item_definition(item.item_id, {"model": f"{mid}:item/{item.item_id}"})
         for entity in filter(is_mob, project.entities):
             egg = f"{entity.entity_id}_spawn_egg"
+            if version.at_least("1.21.5"):  # the blank egg is gone, so this one has a picture of its own
+                self._write_json(assets_dir / "models" / "item" / f"{egg}.json", {
+                    "parent": "minecraft:item/generated", "textures": {"layer0": f"{mid}:item/{egg}"},
+                })
+                item_definition(egg, {"model": f"{mid}:item/{egg}"})
+                continue
             template = "minecraft:item/template_spawn_egg"
             self._write_json(assets_dir / "models" / "item" / f"{egg}.json", {"parent": template})
             item_definition(egg, {

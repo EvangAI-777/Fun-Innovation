@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from mcstudio.codegen.compat import DEFAULT_VERSION, McVersion
 from mcstudio.codegen.java import JavaWriter, to_pascal_case
+from mcstudio.codegen.newer import worldgen_files
 from mcstudio.codegen.terrain import terrain_files
 from mcstudio.model.project import ModProject
 from mcstudio.model.worldgen import Biome, FeatureType, HeightRangeType, PlacedFeature, PlacementConfig
@@ -397,7 +398,7 @@ def generate_worldgen_files(project: ModProject, version: McVersion) -> dict[str
         made = terrain_files(project.terrain, project.mod_id, lambda b: f"{project.mod_id}:{b}" if b in own_blocks else b)
         files |= {f"worldgen/{path}": data for path, data in made.items()}
     files[f"dimension/{project.mod_id}.json"] = generate_dimension_json(project.biomes, project.mod_id, settings)
-    return files
+    return worldgen_files(files, version)
 
 
 def unique_features(biomes: list[Biome]) -> list[PlacedFeature]:

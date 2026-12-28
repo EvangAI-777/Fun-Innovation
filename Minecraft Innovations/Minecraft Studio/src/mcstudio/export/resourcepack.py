@@ -20,7 +20,7 @@ class ResourcePackExporter(Exporter):
         assets = root / "assets" / project.mod_id
         self._write_json(root / "pack.mcmeta", {
             "pack": {
-                "pack_format": version.resource_pack_format,
+                **version.pack_formats(version.resource_pack_format),
                 "description": project.description or f"{project.name} resource pack",
             }
         })

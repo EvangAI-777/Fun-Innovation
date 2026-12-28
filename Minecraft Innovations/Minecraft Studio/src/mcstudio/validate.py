@@ -21,8 +21,9 @@ from typing import get_args, get_origin, get_type_hints
 from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
 from mcstudio.codegen import attachments, network, recipes, screens
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
-from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.compat import PACK_VERSIONS, McVersion, packs_support
 from mcstudio.codegen.nbt import check_snbt, write_nbt
+from mcstudio.codegen.newer import loot_knows
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
@@ -86,10 +87,17 @@ _LOOT_TYPES = set(
 _NEWER_LOOT_TYPES = {
     "1.20.5": set("equipment vault shearing block_use".split()),
     "1.21": set("enchanted_damage enchanted_item enchanted_location enchanted_entity hit_block".split()),
+    "1.21.11": {"block_interact", "entity_interact"},
+    "26.4": {"container_process"},
 }
 # What Minecraft knows while it rolls each type of table
 _LOOT_WITH_TOOL = {"block", "fishing", "archaeology", "vault", "shearing", "advancement_location", "enchanted_item", "generic"}
 _LOOT_WITH_KILLER = {"entity", "generic"}
+_LOOT_LOOKS_AT = {
+    LootCondition.MATCH_TOOL: "tool", LootCondition.SILK_TOUCH: "tool", LootCondition.WITHOUT_SILK_TOUCH: "tool",
+    LootCondition.KILLED_BY_PLAYER: "player", LootCondition.RANDOM_CHANCE_WITH_LOOTING: "killer",
+    LootFunction.APPLY_BONUS: "tool", LootFunction.COPY_NAME: "block_entity", LootFunction.LOOTING_ENCHANT: "killer",
+}
 _TOOL_CONDITIONS = {LootCondition.MATCH_TOOL, LootCondition.SILK_TOUCH, LootCondition.WITHOUT_SILK_TOUCH}
 
 # Blocks that show something other than their model: chests, beds, signs, heads, water and so on
@@ -414,8 +422,8 @@ class _Validator:
             self.error("", f"version {project.version!r} can't have slashes, because it is part of the mod's file name")
         elif not project.version[0].isdigit():
             self.warn("", f"version {project.version!r} doesn't start with a number, so Forge and NeoForge won't load the mod")
-        if not self.mc.at_least("1.20") or self.mc.key > McVersion("1.21.4").key:
-            self.error("", f"Minecraft {project.mc_version} isn't supported. Use 1.20 to 1.21.4")
+        if not packs_support(project.mc_version):
+            self.error("", f"Minecraft {project.mc_version} isn't supported. It can be {PACK_VERSIONS}")
         elif not any(project.mc_version in getattr(e, "versions", ()) for e in EXPORTERS.values()):
             self.warn("", f"no mod loader export supports Minecraft {project.mc_version}, only the data and resource packs")
 
@@ -574,6 +582,9 @@ class _Validator:
                 own = {t.table_id for t in self.project.loot_tables}
                 if (path := table.rpartition(":")[2]) not in own:
                     self.error(where, f"loot table {table!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+                elif self.mc.at_least("26.4") and (asks := self._asks_too_much(LootTable("", "entity"), path)):
+                    self.error(where, f"loot table {table!r} looks at the {asks}, but a mob's drops have none. "
+                                      f"Minecraft {self.project.mc_version} doesn't open a world with that")
             for name in ("ambient_sound", "hurt_sound", "death_sound"):
                 if sound := getattr(entity, name):
                     self._reference(where, sound, "sound", what=name)
@@ -1082,8 +1093,24 @@ class _Validator:
                     self.error(where, f"loot table {entry.item_id!r} isn't a valid ID")
                 elif namespace == self.project.mod_id and path not in own:
                     self.error(where, f"loot table {entry.item_id!r} isn't in this mod.{self._suggest(path, own, frozenset())}")
+                elif asks := self._asks_too_much(table, path) if namespace == self.project.mod_id and self.mc.at_least("26.4") else None:
+                    self.error(where, f"uses loot table {entry.item_id!r}, which looks at the {asks}, but a {table.table_type} table has "
+                                      f"none. Minecraft {self.project.mc_version} doesn't open a world with that")
                 elif path in self._loops_back(table) and namespace == self.project.mod_id:
                     self.error(where, f"uses loot table {entry.item_id!r}, which leads back to this one and never ends")
+
+    def _asks_too_much(self, user: LootTable, table_id: str, seen: frozenset[str] = frozenset()) -> str | None:
+        """What a table that ``user`` leads to asks for and ``user`` can't tell it. In its own places it may well know."""
+        table = next((t for t in self.project.loot_tables if t.table_id == table_id), None)
+        if table is None or table_id in seen:
+            return None
+        for part in (part for pool in table.pools for part in (pool, *pool.entries)):
+            for used in (*part.conditions, *getattr(part, "functions", ())):
+                thing = _LOOT_LOOKS_AT.get(used)
+                if thing in loot_knows(table.table_type) - loot_knows(user.table_type):
+                    return thing.replace("_", " ")
+        inside = (e.item_id.removeprefix(f"{self.project.mod_id}:") for p in table.pools for e in p.entries if e.entry_type == LootEntryType.TABLE)
+        return next((found for i in inside if (found := self._asks_too_much(user, i, seen | {table_id}))), None)
 
     def _loops_back(self, table: LootTable) -> set[str]:
         """The tables from which you get back to this one, itself included."""

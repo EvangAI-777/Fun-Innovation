@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from mcstudio.codegen.compat import McVersion
+from mcstudio.codegen.entity import is_mob
 from mcstudio.model.look import SIDES
 from mcstudio.model.project import ModProject
 from mcstudio.model.screen import WidgetType
@@ -38,6 +40,27 @@ _ENTITY_COLOR: tuple[int, int, int] = (110, 110, 130)
 
 
 _SIDE_LIGHT = {"up": 1.12, "all": 1.0, "down": 0.72}
+
+# Minecraft had a blank egg for every mob until 1.21.4. Since 1.21.5 each egg needs a picture of its own
+_EGG = """
+................
+......####......
+.....######.....
+....##oo####....
+....#oo#####....
+...######oo##...
+...#o####oo##...
+..##oo########..
+..######o#####..
+..#####ooo#oo#..
+..#oo###o##oo#..
+..#oo#########..
+...######oo##...
+....#o###oo#....
+.....######.....
+................
+""".split()
+_EGG_COLORS = {".": bytes(4), "#": bytes((0x33, 0x33, 0x33, 255)), "o": bytes((0x99, 0x99, 0x99, 255))}
 
 
 def own_texture(project: ModProject, name: str) -> str | None:
@@ -75,6 +98,8 @@ def placeholders(project: ModProject) -> dict[str, tuple[int, int, bytes]]:
         add(f"item/{item.item_id}", (200, 120, 80) if item.is_food else (160, 160, 170) if item.is_tool else _ITEM_COLOR)
     for entity in project.entities:
         add(f"entity/{entity.entity_id}", _ENTITY_COLOR, 64, 64)  # the size the humanoid model reads
+        if is_mob(entity) and McVersion(project.mc_version).at_least("1.21.5"):
+            found[f"item/{entity.entity_id}_spawn_egg"] = 16, 16, b"".join(_EGG_COLORS[dot] for line in _EGG for dot in line)
     for particle in project.particles:
         add(f"particle/{particle.particle_id}", (255, 255, 255), 8, 8)  # white, so that it shows in the particle's own colors
     for screen in project.screens:
