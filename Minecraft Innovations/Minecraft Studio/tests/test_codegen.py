@@ -1,5 +1,7 @@
 """Tests for Java code generation utilities."""
 
+import pytest
+
 from mcstudio.codegen.java import JavaWriter, to_java_string, to_pascal_case, to_camel_case
 from mcstudio.codegen.entity import generate_entity_class, generate_entity_renderer
 from mcstudio.codegen.events import generate_event_handler_class
