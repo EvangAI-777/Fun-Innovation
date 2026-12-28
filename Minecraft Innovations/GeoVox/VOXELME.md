@@ -92,7 +92,7 @@ Dedicated to Jonathan Doud, Taylor University classmate and collaborator/inspira
 
 ## A Small Repo of Its Own
 
-This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs. Its tests are in the big repo, in [`tests/geovox`](https://github.com/EvangAI-777/Fun-Innovation/tree/main/tests/geovox). The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
+This project is modular: it's a small repo inside a bigger one. Take this folder out, put it anywhere, and it still works, because nothing in it points to a file outside of it. `pip install -e .` inside it is all it needs. Its tests come along in [`tests/`](tests/): run `pytest tests` in this folder. So does the license, MIT ([`LICENSE`](LICENSE)): use it, change it and share it, and keep that file with it. The rest of [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation) is linked with full addresses, and `make test-modular` checks there that it stays that way.
 
 ---
 

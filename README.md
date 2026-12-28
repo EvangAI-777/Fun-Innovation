@@ -4,7 +4,11 @@ Building things that have never existed before—and having fun while doing it. 
 
 ## Every Project Is a Small Repo
 
-This whole repo is modular. Every project folder is a small repo inside this one: pull it out, put it anywhere, and it still works. Nothing in a project points to a file outside of its own folder, and its links to the rest of the repo are full `https://` addresses. So take the one thing you like and leave the rest. `make test-modular` checks every project for it, on every pull request.
+This whole repo is modular. Every project folder is a small repo inside this one: pull it out, put it anywhere, and it still works. Nothing in a project points to a file outside of its own folder, and its links to the rest of the repo are full `https://` addresses. So take the one thing you like and leave the rest. `make test-modular` copies every project into an empty folder and runs its tests there, on every pull request.
+
+The same goes for the small things inside a project. Every app and every program is one file that works alone, each Kitchen level too. So do Minecraft Studio's desktop window and GeoVox's example.
+
+**License:** [MIT](LICENSE). Use anything here, change it and share it, and keep the license with it. Every project has its own copy. Two things aren't ours to give away: everything the original team made for [OvertaleRPG](./Undertale%20Innovations/OvertaleRPG/OVERME.md) belongs to its artists, and three.js in The Kitchen has [its own MIT license](./OMNI%20INNOVATIONS/The%20Kitchen/vendor/three-LICENSE.txt).
 
 ## Directories
 
