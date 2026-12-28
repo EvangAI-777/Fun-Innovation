@@ -44,13 +44,13 @@ class TestModel:
 
 class TestJava:
     def test_data_class(self):
-        code = generate_data_class(Attachment("mana", fields=COUNT), "p", "fabric")
+        code = generate_data_class(Attachment("mana", fields=COUNT), "p", "fabric", McVersion("1.21.4"))
         for line in (
             "private int count = 3;", "public int getCount() {", "public void setCount(int count) {",
             'tag.putInt("count", count);', "CompoundTag.CODEC.xmap(ManaData::new, ManaData::save)",
         ):
             assert line in code
-        assert "Codec" not in generate_data_class(Attachment("mana", fields=COUNT), "p", "forge")
+        assert "Codec" not in generate_data_class(Attachment("mana", fields=COUNT), "p", "forge", McVersion("1.21.4"))
 
     @pytest.mark.parametrize("loader,lines", [
         ("fabric", [".persistent(ManaData.CODEC).initializer(ManaData::new).copyOnDeath()", "getAttachedOrCreate(MANA)"]),

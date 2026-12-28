@@ -50,6 +50,15 @@ def tool_class(item: Item) -> tuple[str, bool]:
     return "SwordItem", True
 
 
+# What the data and resource packs are made and tried for. The mod loaders each have a list of their own
+PACK_VERSIONS = "1.20 to 1.21.4, 1.21.11 and 26.4.1"
+
+
+def packs_support(version: str) -> bool:
+    asked = McVersion(version)
+    return asked.at_least("1.20") and McVersion("1.21.4").key >= asked.key or version in ("1.21.11", "26.4.1")
+
+
 class McVersion:
     """Answers questions about the Java API and data format of one Minecraft version."""
 
@@ -63,17 +72,27 @@ class McVersion:
 
     @property
     def java(self) -> int:
+        if self.at_least("26.1"):
+            return 25
         return 21 if self.at_least("1.20.5") else 17
 
-    @property
-    def data_pack_format(self) -> int:
-        return self._pick({"1.21.4": 61, "1.21.2": 57, "1.21": 48, "1.20.5": 41, "1.20.3": 26, "1.20.2": 18, "1.20": 15})
+    # From 1.21.9 on a pack format has a second number, for small changes
 
     @property
-    def resource_pack_format(self) -> int:
-        return self._pick({"1.21.4": 46, "1.21.2": 42, "1.21": 34, "1.20.5": 32, "1.20.3": 22, "1.20.2": 18, "1.20": 15})
+    def data_pack_format(self) -> int | list[int]:
+        return self._pick({"26.4": [129, 0], "1.21.11": [94, 1],
+                           "1.21.4": 61, "1.21.2": 57, "1.21": 48, "1.20.5": 41, "1.20.3": 26, "1.20.2": 18, "1.20": 15})
 
-    def _pick(self, table: dict[str, int]) -> int:
+    @property
+    def resource_pack_format(self) -> int | list[int]:
+        return self._pick({"26.4": [104, 0], "1.21.11": [75, 0],
+                           "1.21.4": 46, "1.21.2": 42, "1.21": 34, "1.20.5": 32, "1.20.3": 22, "1.20.2": 18, "1.20": 15})
+
+    def pack_formats(self, number: int | list[int]) -> dict:
+        """What pack.mcmeta says about the versions a pack is for."""
+        return {"pack_format": number} if isinstance(number, int) else {"min_format": number, "max_format": number}
+
+    def _pick(self, table: dict[str, int | list[int]]) -> int | list[int]:
         for since, value in table.items():
             if self.at_least(since):
                 return value
@@ -87,6 +106,16 @@ class McVersion:
     def modern(self) -> bool:
         """True from 1.21.2 on: IDs live in properties, items use components, renderers use render states."""
         return self.at_least("1.21.2")
+
+    @property
+    def newer(self) -> bool:
+        """True for 1.21.11 and up: saved data goes through ValueInput and ValueOutput, and tools are plain items."""
+        return self.at_least("1.21.11")
+
+    @property
+    def newest(self) -> bool:
+        """True for 26.4 and up, which came with names of its own and moved a lot around."""
+        return self.at_least("26.4")
 
     def location(self, namespace: str, path: str) -> str:
         """Expression for a ResourceLocation. ``namespace`` is Java, ``path`` is plain text."""
@@ -175,6 +204,7 @@ class McVersion:
         call = f"new Item({props})"
         if item.is_tool:
             tool, whole_damage = tool_class(item)
+            kind = tool_tag(item).removesuffix("s")
             damage, tier = item.tool.attack_damage, item.tool.tier.value.upper()
             if self.modern:
                 base = f"ToolMaterial.{tier}"
@@ -189,6 +219,8 @@ class McVersion:
             else:
                 material = f"Tiers.{tier}"
                 damage_expr = str(round(damage)) if whole_damage else f"{damage}f"
+            if self.newest or self.newer and kind in ("sword", "pickaxe"):
+                return f"new Item({props}.{kind}({material}, {damage_expr}, {item.tool.attack_speed}f))"
             call = f"new {tool}({material}, {damage_expr}, {item.tool.attack_speed}f, {props})"
         if not self.modern:
             changes = []
@@ -245,7 +277,9 @@ class McVersion:
             imports.append("net.minecraft.core.component.DataComponents" if self.modern else "net.minecraft.world.item.ItemStack")
         if any(i.is_tool for i in items):
             imports.append(f"net.minecraft.world.item.{'ToolMaterial' if self.modern else 'Tiers'}")
-            imports += [f"net.minecraft.world.item.{tool_class(i)[0]}" for i in items if i.is_tool]
+            # Swords and pickaxes are plain items since 1.21.5, and all tools since 26.4
+            kept = [i for i in items if i.is_tool and not self.newest and not (self.newer and tool_tag(i) in ("swords", "pickaxes"))]
+            imports += [f"net.minecraft.world.item.{tool_class(i)[0]}" for i in kept]
         return imports
 
     def entity_type(self, entity: EntityType, namespace: str) -> str:
@@ -261,7 +295,9 @@ class McVersion:
         return f"{builder}.build({to_java_string(entity.entity_id)})"
 
     def spawn_egg_args(self, entity: EntityType, type_expr: str, namespace: str) -> str:
-        """Constructor arguments of a spawn egg. Its colors moved to the item model in 1.21.4."""
+        """Constructor arguments of a spawn egg. Its colors moved to the item model in 1.21.4, and its mob into the properties."""
+        if self.newer:
+            return f"{self.new_item_properties(namespace, entity.entity_id + '_spawn_egg')}.{'spawns' if self.newest else 'spawnEgg'}({type_expr})"
         colors = "" if self.at_least("1.21.4") else "0x{:06X}, 0x{:06X}, ".format(*SPAWN_EGG_COLORS)
         return f"{type_expr}, {colors}{self.new_item_properties(namespace, entity.entity_id + '_spawn_egg')}"
 

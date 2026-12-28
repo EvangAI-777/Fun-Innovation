@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mcstudio.model.project import ModProject
 from mcstudio import __version__
+from mcstudio.codegen.compat import PACK_VERSIONS
 from mcstudio.model.block import Block, BlockMaterial
 from mcstudio.model.item import Item, FoodProperties, CreativeTab
 from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmeltingRecipe
@@ -191,7 +192,7 @@ def cmd_loaders(args: argparse.Namespace) -> None:
     print("Available loaders:")
     for name in sorted(EXPORTERS):
         versions = getattr(EXPORTERS[name], "versions", None)
-        print(f"  {name:12s}  {', '.join(versions) if versions else '1.20 to 1.21.4'}")
+        print(f"  {name:12s}  {', '.join(versions) if versions else PACK_VERSIONS}")
 
 
 def main() -> None:

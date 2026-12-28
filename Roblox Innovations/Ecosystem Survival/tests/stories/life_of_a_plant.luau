@@ -56,9 +56,10 @@ send(bo, "ChooseSpecies", "predator") beat(6)
 check(stats(ann).alive and count("PlayerPlant") == 1, "and back again")
 
 local cy = join(3, "Cy") body(cy) run(1)
-send(cy, "ChooseSpecies", "herbivore") beat(0.2)
+-- Far away from the wild predators: whoever one of them just bit gets a rest, and then Bo can't catch them
 bo.Character.HumanoidRootPart.Position = v(900, 3, 900)
 cy.Character.HumanoidRootPart.Position = v(901, 3, 900)
+send(cy, "ChooseSpecies", "herbivore") beat(0.2)
 local energy = stats(cy).energy
 send(bo, "EatAction") beat(0.1)
 check(stats(cy).energy < energy - 30 and told("Bo caught Cy!"), "a predator player catches a herbivore player")

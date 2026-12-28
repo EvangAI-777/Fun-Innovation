@@ -138,6 +138,13 @@ public class ClientChecks {
         window.click(176, 166, 138 + 10, 18 + 7);
         window.waitForScreen(null);
 
+        // Escape still gets you out of a text field
+        window.pressMouse(1);
+        window.waitForScreen(GemPressScreen.class);
+        window.click(176, 166, 74 + 76, 62 + 7);
+        window.pressKey(GLFW.GLFW_KEY_ESCAPE);
+        window.waitForScreen(null);
+
         // A block without an inventory
         window.command("tp @p 0.5 100 -1.5 180 35");
         window.waitTicks(10);

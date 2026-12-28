@@ -194,11 +194,17 @@ def generate_recipe_class(kind: CustomRecipeType, package: str, cls: str, mc: Mc
         "net.minecraft.world.level.Level", *data.imports(kind.fields),
         *(f"{_CRAFTING}.{c}" for c in ("Ingredient", "Recipe", "RecipeSerializer", "RecipeType")),
     )
-    parts = [("List<Ingredient>", "ingredients"), ("ItemStack", "result"), *((data.java_type(f), f.java_name) for f in kind.fields)]
+    made = "ItemStackTemplate" if mc.newest else "ItemStack"  # items get their components after 26.4 has read the recipes
+    if mc.newest:
+        w.add_import("net.minecraft.world.item.ItemStackTemplate")
+    parts = [("List<Ingredient>", "ingredients"), (made, "result"), *((data.java_type(f), f.java_name) for f in kind.fields)]
     if old:
         w.add_import("net.minecraft.resources.ResourceLocation")
         parts.insert(0, ("ResourceLocation", "id"))
     w.open_block(f"public class {name} implements Recipe<{f'{name}.{container}' if mc.modern else container}>")
+    if mc.newest:
+        _write_codec(w, kind, mc)
+        w.line()
     for java_type, part in parts:
         w.line(f"public final {java_type} {part};")
     w.line()
@@ -237,7 +243,12 @@ def generate_recipe_class(kind: CustomRecipeType, package: str, cls: str, mc: Mc
         "}",
         "return true;",
     )
-    method(f"ItemStack assemble({container} slots, {registries} registries)", "return result.copy();")
+    if mc.newest:
+        method("ItemStack assemble(Input slots)", "return result.create();")
+        method("String group()", 'return "";')
+        method("boolean showNotification()", "return false;")
+    else:
+        method(f"ItemStack assemble({container} slots, {registries} registries)", "return result.copy();")
     w.line()
     w.line("// Keeps it out of the recipe book, which only knows Minecraft's own machines")
     w.line("@Override")
@@ -251,9 +262,11 @@ def generate_recipe_class(kind: CustomRecipeType, package: str, cls: str, mc: Mc
            f"return {cls}Recipes.{kind.java_constant}{get};")
     if mc.modern:
         w.add_import(
-            "net.minecraft.core.HolderLookup", f"{_CRAFTING}.PlacementInfo", f"{_CRAFTING}.RecipeBookCategories",
+            f"{_CRAFTING}.PlacementInfo", f"{_CRAFTING}.RecipeBookCategories",
             f"{_CRAFTING}.RecipeBookCategory", f"{_CRAFTING}.RecipeInput",
         )
+        if not mc.newest:
+            w.add_import("net.minecraft.core.HolderLookup")
         method("PlacementInfo placementInfo()", "return PlacementInfo.NOT_PLACEABLE;")
         method("RecipeBookCategory recipeBookCategory()", "return RecipeBookCategories.CRAFTING_MISC;")
         w.line()
@@ -271,6 +284,9 @@ def generate_recipe_class(kind: CustomRecipeType, package: str, cls: str, mc: Mc
         method("boolean canCraftInDimensions(int width, int height)", "return true;")
         if old:
             method("ResourceLocation getId()", "return id;")
+    if mc.newest:
+        w.close_block()
+        return w.build()
     w.line()
     w.open_block(f"public static class Serializer implements RecipeSerializer<{name}>")
     if old:
@@ -293,7 +309,7 @@ def _write_codec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) -> None:
         # The usual way hides mistakes in this version, and quietly takes the default
         return f"{codec}.optionalFieldOf({key}, {default})" if mc.modern else f"ExtraCodecs.strictOptionalField({codec}, {key}, {default})"
 
-    ingredient, result = "CODEC", "ItemStack.STRICT_CODEC"
+    ingredient, result = "CODEC", "ItemStackTemplate.CODEC" if mc.newest else "ItemStack.STRICT_CODEC"
     if not mc.modern:
         ingredient, result = "CODEC_NONEMPTY", "ItemStack.ITEM_WITH_COUNT_CODEC"
         if kind.fields:
@@ -305,16 +321,17 @@ def _write_codec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) -> None:
     ]
     if any(f.data_type != DataType.BLOCK_POS for f in kind.fields):
         w.add_import("com.mojang.serialization.Codec")
-    w.line(f"private static final {codec}<{name}> CODEC = RecordCodecBuilder.{'mapCodec' if mc.modern else 'create'}(recipe -> recipe.group(")
+    w.line(f"{'public' if mc.newest else 'private'} static final {codec}<{name}> CODEC = RecordCodecBuilder.{'mapCodec' if mc.modern else 'create'}(recipe -> recipe.group(")
     for line in lines[:-1]:
         w.line(f"    {line},")
     w.line(f"    {lines[-1]}")
     w.line(f").apply(recipe, {name}::new));")
-    w.line()
-    w.line("@Override")
-    w.open_block(f"public {codec}<{name}> codec()")
-    w.line("return CODEC;")
-    w.close_block()
+    if not mc.newest:
+        w.line()
+        w.line("@Override")
+        w.open_block(f"public {codec}<{name}> codec()")
+        w.line("return CODEC;")
+        w.close_block()
     if mc.modern:
         w.add_import(
             "net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.network.codec.ByteBufCodecs",
@@ -322,7 +339,9 @@ def _write_codec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) -> None:
         )
         stream = f"StreamCodec<RegistryFriendlyByteBuf, {name}>"
         w.line()
-        w.line(f"private static final {stream} STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());")
+        w.line(f"{'public' if mc.newest else 'private'} static final {stream} STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());")
+        if mc.newest:
+            return
         w.line()
         w.line("@Override")
         w.open_block(f"public {stream} streamCodec()")
@@ -369,6 +388,12 @@ def _write_buffer(w: JavaWriter, kind: CustomRecipeType, old: bool) -> None:
     for f in kind.fields:
         w.line(f"{data.buffer_write(f).replace(f'({f.java_name})', f'(recipe.{f.java_name})')};")
     w.close_block()
+
+
+def new_serializer(kind: CustomRecipeType, mc: McVersion) -> str:
+    """What a recipe type is registered with. 26.4 takes the two codecs as they are."""
+    name = kind.java_class_name
+    return f"new RecipeSerializer<>({name}.CODEC, {name}.STREAM_CODEC)" if mc.newest else f"new {name}.Serializer()"
 
 
 def new_recipe_type(project: ModProject, kind: CustomRecipeType) -> str:

@@ -108,7 +108,7 @@ class TestReferences:
     def test_names_depend_on_the_version(self, version, item, known):
         assert (item in vanilla_names("item", version)) == known
 
-    @pytest.mark.parametrize("version", ["1.20", "1.21.5", "2.0"])
+    @pytest.mark.parametrize("version", ["1.20", "1.19.4", "27.1"])
     def test_an_unknown_version_has_no_names_to_check(self, version):
         assert not vanilla_names("item", version)
 
@@ -265,8 +265,12 @@ class TestIds:
         only(found(ModProject(mod_id, "X")), "already uses")
 
     def test_versions(self):
-        only(found(ModProject("demo", "X", mc_version="1.19.2")), "Use 1.20 to 1.21.4")
+        only(found(ModProject("demo", "X", mc_version="1.19.2")), "It can be 1.20 to 1.21.4, 1.21.11 and 26.4.1")
         only(found(ModProject("demo", "X", mc_version="1.21.1"), WARNING), "only the data and resource packs")
+
+    @pytest.mark.parametrize("version, fits", [("1.21.5", False), ("1.21.10", False), ("1.21.11", True), ("26.1", False), ("26.4.1", True)])
+    def test_the_newest_ones(self, version, fits):
+        assert (not found(ModProject("demo", "X", mc_version=version))) == fits
 
 
 class TestBlocksAndItems:

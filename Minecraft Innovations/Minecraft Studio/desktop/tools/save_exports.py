@@ -24,7 +24,7 @@ PACKS = ["1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.2", "1.20.1"]
 PLACES = [(target, version) for target, versions in {
     "fabric": FabricExporter.versions, "quilt": QuiltExporter.versions, "neoforge": NeoForgeExporter.versions,
     "forge": ForgeExporter.versions, "architectury": ArchitecturyExporter.versions, "datapack": PACKS, "resourcepack": PACKS,
-}.items() for version in versions]
+}.items() for version in versions if version in PACKS]  # the ones that the new window can write so far
 
 # Java that Python writes for a value that `mcstudio check` refuses. It means nothing, so nobody has to write the same
 NONSENSE = re.compile(r"= (None|True|False);|\bNonef")
@@ -52,7 +52,10 @@ def result(job):
         try:
             export_project(ModProject.load(file), target, out)
         except ValueError as error:
-            return {**row, "refused": str(error)}
+            words, _, supported = str(error).partition("Supported: ")
+            # The new window can't write all of them yet, so it doesn't say that it can
+            known = ", ".join(v for v in supported.split(", ") if v in PACKS)
+            return {**row, "refused": f"{words}Supported: {known}" if supported else words}
         except (KeyError, TypeError, AttributeError):  # a value that nothing can be made of
             return None
         files = {path.relative_to(out).as_posix(): shown(path) for path in out.rglob("*") if path.is_file()}

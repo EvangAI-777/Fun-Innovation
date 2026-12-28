@@ -107,14 +107,28 @@ def generate_recipe_provider(project: ModProject, recipes: list, pkg: str, cls_n
     data = _Data(pkg, mc, full_item)
     w, name = data.w, f"{cls_name}RecipeProvider"
     w.add_import(
-        "net.minecraft.data.PackOutput", "net.minecraft.data.recipes.RecipeCategory", "net.minecraft.data.recipes.RecipeProvider",
+        "net.minecraft.data.recipes.RecipeCategory", "net.minecraft.data.recipes.RecipeProvider",
         "net.minecraft.world.item.crafting.Ingredient",
     )
+    if not mc.newest:
+        w.add_import("net.minecraft.data.PackOutput")
     output = "output"
     w.line()
     w.comment("The mod's recipes. Change them here, run \"gradle generateData\", and the JSON files follow")
     w.open_block(f"public class {name} extends RecipeProvider")
-    if mc.modern:
+    if mc.newest:
+        w.add_import(
+            "java.util.Set", "net.minecraft.advancements.Advancement", "net.minecraft.core.Registry",
+            "net.minecraft.core.registries.MultiRegistryBootstrap", "net.minecraft.data.worldgen.BootstrapContext",
+            "net.minecraft.resources.ResourceKey", "net.minecraft.world.item.crafting.Recipe",
+        )
+        w.open_block(f"public {name}(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements)")
+        w.line("super(recipes, advancements);")
+        w.close_block()
+        w.line()
+        w.annotation("Override")
+        w.open_block("public void buildRecipes()")
+    elif mc.modern:
         w.add_import(
             "java.util.concurrent.CompletableFuture", "net.minecraft.core.HolderLookup", "net.minecraft.data.recipes.RecipeOutput",
             "net.minecraft.resources.ResourceKey",
@@ -178,7 +192,11 @@ def generate_recipe_provider(project: ModProject, recipes: list, pkg: str, cls_n
         else:
             w.add_import("net.minecraft.data.recipes.SimpleCookingRecipeBuilder")
             first = recipe.ingredient
-            start = (f"SimpleCookingRecipeBuilder.{_COOKING[type(recipe)]}({ingredient(first)}, RecipeCategory.MISC, {data.item(recipe.result)}, "
+            book = ""
+            if mc.newest and isinstance(recipe, (SmeltingRecipe, BlastingRecipe)):  # smokers and campfires only make food
+                w.add_import("net.minecraft.world.item.crafting.CookingBookCategory")
+                book = "CookingBookCategory.MISC, "
+            start = (f"SimpleCookingRecipeBuilder.{_COOKING[type(recipe)]}({ingredient(first)}, RecipeCategory.MISC, {book}{data.item(recipe.result)}, "
                      f"{float(recipe.experience)}f, {recipe.cooking_time})")
         w.line(start)
         for step in steps:
@@ -187,7 +205,23 @@ def generate_recipe_provider(project: ModProject, recipes: list, pkg: str, cls_n
         w.line(f"    .save({output}, {key});")
     w.close_block()
     data.helpers()
-    if mc.modern:
+    if mc.newest:
+        w.line()
+        w.comment("Minecraft asks for this one, and it makes the provider above")
+        w.open_block("public static MultiRegistryBootstrap create()")
+        w.open_block("return new MultiRegistryBootstrap()")
+        w.annotation("Override")
+        w.open_block("public Set<ResourceKey<? extends Registry<?>>> requestedRegistries()")
+        w.line("return Set.of(Registries.RECIPE, Registries.ADVANCEMENT);")
+        w.close_block()
+        w.line()
+        w.annotation("Override")
+        w.open_block("public void run(BootstrapGetter getter)")
+        w.line(f"new {name}(getter.get(Registries.RECIPE), getter.get(Registries.ADVANCEMENT)).buildRecipes();")
+        w.close_block()
+        w.close_block(";")
+        w.close_block()
+    elif mc.modern:
         w.line()
         w.comment("Minecraft asks for this one, and it makes the provider above")
         w.open_block("public static class Runner extends RecipeProvider.Runner")
@@ -219,6 +253,8 @@ class _Loot(_Data):
         return name
 
     def registry(self, name: str) -> str:
+        if self.mc.newest:
+            return f"output.lookup(Registries.{name})"
         return f"registries.lookupOrThrow(Registries.{name})"
 
     def enchantment(self, full_id: str) -> str:
@@ -228,12 +264,19 @@ class _Loot(_Data):
         self.w.add_import("net.minecraft.core.registries.BuiltInRegistries")
         return f"BuiltInRegistries.ENCHANTMENT.get({self.id(full_id)})"
 
-    def number(self, low: float, high: float) -> str:
+    def number(self, low: float, high: float, whole: bool = True) -> str:
+        """A number for Minecraft to pick. 26.4 has whole ones and ones with a fraction, each with a place of their own."""
+        if self.mc.newest:
+            name = self.use("providers.number.ints", "ContextIntProviders") if whole else self.use("providers.number.floats", "ContextFloatProviders")
+            shown = [str(round(n)) if whole else f"{float(n)}f" for n in (low, high)]
+            return f"{name}.exactly({shown[0]})" if low == high else f"{name}.between({', '.join(shown)})"
         if low == high:
             return f"{self.use('providers.number', 'ConstantValue')}.exactly({float(low)}f)"
         return f"{self.between(low, high)}"
 
-    def between(self, low: float, high: float) -> str:
+    def between(self, low: float, high: float, whole: bool = True) -> str:
+        if self.mc.newest:
+            return self.number(low, high, whole)
         return f"{self.use('providers.number', 'UniformGenerator')}.between({float(low)}f, {float(high)}f)"
 
     def tool(self, items: list[str]) -> str:
@@ -249,7 +292,14 @@ class _Loot(_Data):
         critereon = "net.minecraft.advancements.critereon"
         self.w.add_import(f"{critereon}.ItemPredicate", f"{critereon}.EnchantmentPredicate", f"{critereon}.MinMaxBounds")
         silk = f"new EnchantmentPredicate({self.enchantment('minecraft:silk_touch')}, MinMaxBounds.Ints.atLeast(1))"
-        if self.mc.modern:
+        if self.mc.newer:
+            predicates = "net.minecraft.core.component.predicates"
+            self.w.add_import(
+                "java.util.List", f"{critereon}.DataComponentMatchers", f"{predicates}.DataComponentPredicates", f"{predicates}.EnchantmentsPredicate",
+            )
+            has = (".withComponents(DataComponentMatchers.Builder.components().partial("
+                   f"DataComponentPredicates.ENCHANTMENTS, EnchantmentsPredicate.enchantments(List.of({silk}))).build())")
+        elif self.mc.modern:
             self.w.add_import("java.util.List", f"{critereon}.ItemEnchantmentsPredicate", f"{critereon}.ItemSubPredicates")
             has = f".withSubPredicate(ItemSubPredicates.ENCHANTMENTS, ItemEnchantmentsPredicate.enchantments(List.of({silk})))"
         else:
@@ -292,7 +342,8 @@ class _Loot(_Data):
             case LootCondition.RANDOM_CHANCE_WITH_LOOTING:
                 numbers = f"{float(params.get('chance', 0.025))}f, {float(params.get('looting_multiplier', 0.01))}f"
                 if self.mc.modern:
-                    return f"{predicates('LootItemRandomChanceWithEnchantedBonusCondition')}.randomChanceAndLootingBoost(registries, {numbers})"
+                    where = self.registry("ENCHANTMENT") if self.mc.newest else "registries"
+                    return f"{predicates('LootItemRandomChanceWithEnchantedBonusCondition')}.randomChanceAndLootingBoost({where}, {numbers})"
                 return f"{predicates('LootItemRandomChanceWithLootingCondition')}.randomChanceAndLootingBoost({numbers})"
         raise ValueError(f"Unknown condition: {condition}")
 
@@ -315,13 +366,16 @@ class _Loot(_Data):
                 return f"{functions('ApplyExplosionDecay')}.explosionDecay()"
             case LootFunction.COPY_NAME:
                 name = functions("CopyNameFunction")
+                if self.mc.newer:
+                    return f"{name}.copyName({self.use('', 'LootContext')}.BlockEntityTarget.BLOCK_ENTITY)"
                 return f"{name}.copyName({name}.NameSource.BLOCK_ENTITY)"
             case LootFunction.FURNACE_SMELT:
                 return f"{functions('SmeltItemFunction')}.smelted()"
             case LootFunction.LOOTING_ENCHANT:
-                count = self.between(params.get("min", 0), params.get("max", 1))
+                count = self.between(params.get("min", 0), params.get("max", 1), whole=False)
                 if self.mc.modern:
-                    return f"{functions('EnchantedCountIncreaseFunction')}.lootingMultiplier(registries, {count})"
+                    where = self.registry("ENCHANTMENT") if self.mc.newest else "registries"
+                    return f"{functions('EnchantedCountIncreaseFunction')}.lootingMultiplier({where}, {count})"
                 return f"{functions('LootingEnchantFunction')}.lootingMultiplier({count})"
             case LootFunction.SET_NBT:
                 self.reads_nbt = True
@@ -337,27 +391,44 @@ class _Loot(_Data):
                 else:
                     self.w.add_import(f"{maps}.MapDecoration")
                     decoration = f"MapDecoration.Type.{decoration.upper()}"
+                where = f"TagKey.create(Registries.STRUCTURE, {self.id(params.get('destination', 'minecraft:on_treasure_maps'))})"
+                start = f"makeExplorationMap({self.registry('STRUCTURE')}.getOrThrow({where}))" if self.mc.newest else f"makeExplorationMap().setDestination({where})"
                 return (
-                    f"{functions('ExplorationMapFunction')}.makeExplorationMap()"
-                    f".setDestination(TagKey.create(Registries.STRUCTURE, {self.id(params.get('destination', 'minecraft:on_treasure_maps'))}))"
+                    f"{functions('ExplorationMapFunction')}.{start}"
                     f".setMapDecoration({decoration}).setZoom((byte) {params.get('zoom', 2)})"
                     f".setSkipKnownStructures({str(params.get('skip_existing_chunks', True)).lower()})"
+                    + (f").apply({self.empty_map()}" if self.mc.newest else "")
                 )
         raise ValueError(f"Unknown function: {function}")
+
+    def empty_map(self) -> str:
+        """Since 26.3 an exploration map is a filled map from the start. If there's nothing to find, it's an empty one, as before."""
+        self.w.add_import(
+            "java.util.Optional", "net.minecraft.advancements.critereon.DataComponentMatchers", "net.minecraft.advancements.critereon.ItemPredicate",
+            "net.minecraft.core.component.DataComponents", "net.minecraft.core.registries.BuiltInRegistries",
+        )
+        return (
+            f"{self.use('functions', 'FilteredFunction')}.filtered(ItemPredicate.Builder.item()"
+            ".withComponents(DataComponentMatchers.Builder.components().any(DataComponents.MAP_ID).build()).build())"
+            f".onFail(new {self.use('functions', 'SetItemFunction')}(Optional.empty(), BuiltInRegistries.ITEM.wrapAsHolder(item(\"minecraft:map\"))))"
+        )
 
     def entry(self, entry: LootEntry, mod_id: str, tag_table) -> list[str]:
         """The lines of one entry."""
         full = entry.item_id if ":" in entry.item_id else f"{mod_id}:{entry.item_id}"
         if entry.entry_type in (LootEntryType.TAG, LootEntryType.TABLE):
             table = f"{mod_id}:{tag_table(full)}" if entry.entry_type == LootEntryType.TAG else full
-            if self.mc.modern:
+            if self.mc.newest:
+                lines = [f"{self.use('entries', 'NestedLootTable')}.lootTableReference({self.registry('LOOT_TABLE')}.getOrThrow({self.key(table)}))"]
+            elif self.mc.modern:
                 lines = [f"{self.use('entries', 'NestedLootTable')}.lootTableReference({self.key(table)})"]
             else:
                 lines = [f"{self.use('entries', 'LootTableReference')}.lootTableReference({self.key(table)})"]
         elif entry.entry_type == LootEntryType.EMPTY:
             lines = [f"{self.use('entries', 'EmptyLootItem')}.emptyItem()"]
         else:
-            lines = [f"{self.use('entries', 'LootItem')}.lootTableItem(item({to_java_string(full)}))"]
+            finds = self.mc.newest and full == "minecraft:map" and LootFunction.EXPLORATION_MAP in entry.functions
+            lines = [f"{self.use('entries', 'LootItem')}.lootTableItem(item({to_java_string('minecraft:filled_map' if finds else full)}))"]
         if entry.weight != 1:
             lines.append(f".setWeight({entry.weight})")
         if entry.count_min != 1 or entry.count_max != 1:
@@ -381,8 +452,7 @@ def generate_loot_table_provider(project: ModProject, tables: list[LootTable], p
     w, name = loot.w, f"{cls_name}LootTableProvider"
     loot.reads_nbt = False
     w.add_import(
-        "java.util.List", "java.util.Set", "java.util.function.BiConsumer", "net.minecraft.data.PackOutput",
-        "net.minecraft.data.loot.LootTableProvider", f"{loot.storage}.LootPool", f"{loot.storage}.LootTable",
+        "java.util.List", "java.util.Set", "net.minecraft.data.loot.LootTableProvider", f"{loot.storage}.LootPool", f"{loot.storage}.LootTable",
         f"{loot.storage}.parameters.LootContextParamSets",
     )
     kinds: dict[str, list[LootTable]] = {}
@@ -391,7 +461,13 @@ def generate_loot_table_provider(project: ModProject, tables: list[LootTable], p
     w.line()
     w.comment("The mod's loot tables. Change them here, run \"gradle generateData\", and the JSON files follow")
     w.open_block(f"public class {name} extends LootTableProvider")
-    if mc.modern:
+    if mc.newest:
+        w.add_import("net.minecraft.data.loot.LootTableSubProvider")
+    else:
+        w.add_import("java.util.function.BiConsumer", "net.minecraft.data.PackOutput")
+    if mc.newest:
+        w.open_block(f"public {name}()")
+    elif mc.modern:
         w.add_import("java.util.concurrent.CompletableFuture", "net.minecraft.core.HolderLookup", "net.minecraft.resources.ResourceKey")
         w.open_block(f"public {name}(PackOutput output, CompletableFuture<HolderLookup.Provider> registries)")
     else:
@@ -401,25 +477,28 @@ def generate_loot_table_provider(project: ModProject, tables: list[LootTable], p
     sets = [(kind, {"generic": "ALL_PARAMS"}.get(kind, kind.upper())) for kind in kinds]
     if tags and "generic" not in kinds:
         sets.append(("generic", "ALL_PARAMS"))
-    w.line("super(output, Set.of(), List.of(")
+    w.line("super(Set.of(), List.of(" if mc.newest else "super(output, Set.of(), List.of(")
     for i, (kind, params) in enumerate(sets):
         start = f"lookup -> out -> {kind}Tables(lookup, out)" if mc.modern else f"() -> {name}::{kind}Tables"
+        if mc.newest:
+            start = f"output -> () -> {kind}Tables(output)"
         w.line(f"    new SubProviderEntry({start}, LootContextParamSets.{params}){',' if i < len(sets) - 1 else ''}")
-    w.line("), registries);" if mc.modern else "));")
+    w.line("), registries);" if mc.modern and not mc.newest else "));")
     w.close_block()
 
     key_type = "ResourceKey<LootTable>" if mc.modern else "ResourceLocation"
     for kind, _ in sets:
         w.line()
         first = "HolderLookup.Provider registries, " if mc.modern else ""
-        w.open_block(f"private static void {kind}Tables({first}BiConsumer<{key_type}, LootTable.Builder> output)")
+        takes = "LootTableSubProvider.Context output" if mc.newest else f"{first}BiConsumer<{key_type}, LootTable.Builder> output"
+        w.open_block(f"private static void {kind}Tables({takes})")
         for table in kinds.get(kind, []):
             w.line(f"output.accept({loot.key(f'{project.mod_id}:{table.table_id}')}, LootTable.lootTable()")
             for pool in table.pools:
                 w.line("    .withPool(LootPool.lootPool()")
                 w.line(f"        .setRolls({loot.number(pool.rolls_min, pool.rolls_max)})")
                 if pool.bonus_rolls:
-                    w.line(f"        .setBonusRolls({loot.number(pool.bonus_rolls, pool.bonus_rolls)})")
+                    w.line(f"        .setBonusRolls({loot.number(pool.bonus_rolls, pool.bonus_rolls, whole=False)})")
                 for entry in pool.entries:
                     lines = loot.entry(entry, project.mod_id, tag_table)
                     w.line(f"        .add({lines[0]}{')' if len(lines) == 1 else ''}")
@@ -432,7 +511,8 @@ def generate_loot_table_provider(project: ModProject, tables: list[LootTable], p
         if kind == "generic":
             for table_id, tag in tags.items():
                 w.line(f"output.accept({loot.key(table_id)}, LootTable.lootTable().withPool(LootPool.lootPool()")
-                w.line(f"    .setRolls({loot.number(1, 1)}).add({loot.use('entries', 'TagEntry')}.expandTag({loot.tag(tag)}))));")
+                items = f"{loot.registry('ITEM')}.getOrThrow({loot.tag(tag)})" if mc.newest else loot.tag(tag)
+                w.line(f"    .setRolls({loot.number(1, 1)}).add({loot.use('entries', 'TagEntry')}.expandTag({items}))));")
         w.close_block()
     loot.helpers()
     if loot.reads_nbt:
@@ -459,6 +539,12 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
     providers = [(f"{cls_name}RecipeProvider", ".Runner" if mc.modern else "")] * recipes + [(f"{cls_name}LootTableProvider", "")] * loot
     if sub_package:
         w.add_import(*(f"{pkg}.datagen.{p}" for p, _ in providers))
+    if mc.newest:
+        # One set of registries for all of it, the way Minecraft makes its own
+        w.add_import("java.util.concurrent.CompletableFuture", "net.minecraft.core.HolderLookup", "net.minecraft.core.RegistrySetBuilder",
+                     "net.minecraft.data.registries.RegistriesDatapackGenerator")
+        if loot:
+            w.add_import("net.minecraft.core.registries.Registries")
     w.line()
     if fabric:
         w.add_import("net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint", "net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator",
@@ -467,7 +553,11 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
         w.annotation("Override")
         w.open_block("public void onInitializeDataGenerator(FabricDataGenerator generator)")
         w.line("FabricDataGenerator.Pack pack = generator.createPack();")
-        for provider, runner in providers:
+        if mc.newest:
+            w.comment("Without Minecraft's own recipes and loot tables, because these are new ones")
+            w.line("pack.addProvider((FabricDataOutput output, CompletableFuture<HolderLookup.Provider> all) ->")
+            w.line(f"    RegistriesDatapackGenerator.forReloadableLayer(output, generator.getWorldRegistries().thenApply({name}::build)));")
+        for provider, runner in providers if not mc.newest else ():
             arguments = "FabricDataOutput output, java.util.concurrent.CompletableFuture<net.minecraft.core.HolderLookup.Provider> registries" if mc.modern else "FabricDataOutput output"
             w.line(f"pack.addProvider(({arguments}) -> new {provider}{runner}(output{', registries' if mc.modern else ''}));")
         if sub_package:
@@ -493,9 +583,22 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
         w.open_block(f"public class {name}")
         w.open_block(f"public static void gather({event} event)")
         w.line("PackOutput output = event.getGenerator().getPackOutput();")
-        for provider, runner in providers:
+        if mc.newest:
+            w.line("event.getGenerator().addProvider(true, RegistriesDatapackGenerator.forReloadableLayer(output,")
+            w.line(f"    event.getLookupProvider().thenApply({name}::build)));")
+        for provider, runner in providers if not mc.newest else ():
             w.line(f"event.getGenerator().addProvider(true, new {provider}{runner}(output{', event.getLookupProvider()' if mc.modern else ''}));")
     w.close_block()
+    if mc.newest:
+        w.line()
+        w.open_block("private static HolderLookup.Provider build(HolderLookup.Provider world)")
+        w.line("return new RegistrySetBuilder()")
+        if recipes:
+            w.line(f"    .add({cls_name}RecipeProvider.create())")
+        if loot:
+            w.line(f"    .add(Registries.LOOT_TABLE, new {cls_name}LootTableProvider())")
+        w.line("    .build(world);")
+        w.close_block()
     w.close_block()
     return w.build()
 

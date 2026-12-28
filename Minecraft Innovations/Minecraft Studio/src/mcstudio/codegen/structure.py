@@ -7,6 +7,7 @@ from zlib import crc32
 
 from mcstudio.codegen.compat import McVersion
 from mcstudio.codegen.nbt import read_nbt, write_nbt
+from mcstudio.codegen.newer import worldgen_files
 from mcstudio.model.structure import (
     Jigsaw, PoolEntry, Processor, ProcessorKind, Structure, StructurePiece, parse_state, spot,
 )
@@ -35,7 +36,7 @@ def structure_files(project, version: McVersion) -> tuple[dict[str, dict], dict[
             }
     folder = version.data_dir("structures")
     pieces = {f"{folder}/{p.piece_id}.nbt": piece_nbt(p, version, names.block, names.loot, names.pool) for p in project.structure_pieces}
-    return files, pieces
+    return worldgen_files(files, version), pieces
 
 
 def salt(mod_id: str, structure: Structure) -> int:
@@ -165,6 +166,16 @@ def _state_text(state: str, full_block: Callable[[str], str]) -> str:
     return data["Name"] + (f"[{properties}]" if properties else "")
 
 
+def _state(entry) -> str:
+    """A block of a palette, as text. Since 26.1 one without states is only its name, and the words for the rest are other ones."""
+    if isinstance(entry, str):
+        return entry
+    if "" in entry:  # how such a name looks in a list where others have states
+        return entry[""]
+    states = entry.get("Properties") or entry.get("properties")
+    return (entry["Name"] if "Name" in entry else entry["id"]) + (f"[{','.join(f'{k}={v}' for k, v in states.items())}]" if states else "")
+
+
 def read_piece(piece_id: str, data: bytes) -> StructurePiece:
     """Read a file that one of Minecraft's structure blocks saved. Mobs and paintings in it have no place here."""
     nbt = read_nbt(data)
@@ -173,10 +184,7 @@ def read_piece(piece_id: str, data: bytes) -> StructurePiece:
                          "Save it again with entities turned off")
     try:
         palette = nbt["palette"] if "palette" in nbt else nbt["palettes"][0]
-        states = [
-            entry["Name"] + (f"[{','.join(f'{k}={v}' for k, v in entry['Properties'].items())}]" if entry.get("Properties") else "")
-            for entry in palette
-        ]
+        states = [_state(entry) for entry in palette]
         piece = StructurePiece(piece_id, *nbt["size"])
         for block in nbt["blocks"]:
             place, state, saved = block["pos"], states[block["state"]], dict(block.get("nbt", {}))

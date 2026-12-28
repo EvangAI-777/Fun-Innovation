@@ -7,7 +7,7 @@ import pytest
 
 from mcstudio.app import explorer
 from mcstudio.codegen.compat import McVersion
-from mcstudio.codegen.shaders import FOG, filter_shaders
+from mcstudio.codegen.shaders import COLORS, FOG, filter_shaders
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.model import Block, BlockLook, BlockMaterial, ColorFilter, LookVariant, ModProject, Shader
 from mcstudio.model.look import SIDES
@@ -222,6 +222,23 @@ class TestColors:
         assert files.keys() <= vanilla_names("shader", version)
         for path, code in files.items():
             assert code.startswith("#version 150") and code.count("{") == code.count("}") and code.count("(") == code.count(")"), path
+
+    @pytest.mark.parametrize("version", ["1.21.11", "26.4.1"])
+    def test_the_newest_files(self, version):
+        files = filter_shaders(ColorFilter(steps=4), McVersion(version))
+        assert files.keys() - {COLORS} <= vanilla_names("shader", version)
+        assert "studio_colors" in files[COLORS] and "#define apply_fog(" in files[FOG]
+        for path, code in files.items():
+            assert code.count("{") == code.count("}") and code.count("(") == code.count(")"), path
+            assert ("#version 330" in code) == (version == "1.21.11" or path.startswith("core/")), path
+            assert ("#moj_import" in code) == (version == "1.21.11" and path != COLORS), path
+
+    def test_only_shaders_with_fog_name_it(self):
+        """26.4.1 draws nothing at all when another one does."""
+        files = filter_shaders(ColorFilter(), McVersion("26.4.1"))
+        without = {"stars", "position_tex", "position_color", "position_tex_color", "world_border", "sky_occluder"}
+        assert {path[5:-4] for path, code in files.items() if path.endswith(".fsh") and "fog.glsl" not in code} == without
+        assert "FogColor" not in files[COLORS]
 
     def test_the_shader_does_what_the_preview_shows(self):
         """The shader's lines, worked out in Python."""
