@@ -89,6 +89,8 @@ In December 2026 all seven were run for real, not just read. The best finds:
 - **One wrong tag.** A `</div>` where a `</nav>` should be put the whole editor of the Notes Organizer under the sidebar instead of beside it.
 - **"Everything else works offline."** That's what this file said about the Academic Planner. Without internet, its first line of code stopped the whole page: an empty table and an Add button that did nothing.
 
+- **The check that waited for a river.** This one was in our own tests. To see that the poet says "an ancient river" and not "a ancient river", a check wrote 300 poems and hoped for an "an". Once in 1,500 tries, 300 poems don't have one, and that happened on GitHub. The poet was right all along. The check makes its own ancient river now.
+
 All fixed. The tests now play all 540 stories and grow a few ecosystems, every time.
 
 ## Adding a Project

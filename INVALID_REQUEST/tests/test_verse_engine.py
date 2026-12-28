@@ -267,10 +267,17 @@ class TestWhatTheDocsPromise:
                 said |= {e.get_word("adjectives"), e.get_word("verbs")}
             assert said >= set(e.voice["adjective_bias"] + e.voice["verb_bias"])
 
-    def test_an_ancient_river(self):
+    def test_an_ancient_river(self, monkeypatch):
         e = VerseEngine()
         poems = " ".join(e.generate_poem() for _ in range(300)).replace("\n", " ")
-        assert not re.search(r"\ba [aeiou]", poems) and re.search(r"\ban [aeiou]", poems)
+        assert not re.search(r"\ba [aeiou]", poems)
+
+        # 300 poems nearly always have an "an" in them, but not always. So this one is made to order
+        e.set_voice("surreal")
+        monkeypatch.setattr(verse_engine, "ARTICLES", ["a"])
+        monkeypatch.setattr(e, "get_word", lambda *asked: "ancient")
+        assert e.fill_template("{article} {adj} river") == "an ancient river"
+        assert e.fill_template("{article} hour, {article} river") == "an hour, a river"
 
     def test_enter_gives_the_next_poem_of_the_same_kind(self, monkeypatch, capsys):
         answers = iter(["2", "5", "2", "", "", "q"])  # A voice (fierce), a form (haiku), and two more
