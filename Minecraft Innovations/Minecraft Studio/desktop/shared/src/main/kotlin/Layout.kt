@@ -1,5 +1,7 @@
 package mcstudio.desktop
 
+import java.util.prefs.Preferences
+
 enum class Panel(val title: String) { EXPLORER("Explorer"), PROPERTIES("Properties"), OUTPUT("Output") }
 
 enum class Side { LEFT, RIGHT, BOTTOM }
@@ -11,7 +13,24 @@ data class Layout(val sides: Map<Side, List<Panel>> = START) {
     fun move(panel: Panel, to: Side): Layout =
         if (panel in at(to)) this else Layout(Side.entries.associateWith { side -> at(side) - panel + if (side == to) listOf(panel) else emptyList() })
 
+    /** Such as "EXPLORER,OUTPUT;PROPERTIES;", side by side. */
+    override fun toString() = Side.entries.joinToString(";") { side -> at(side).joinToString(",") }
+
+    /** For the next time a window opens. */
+    fun remember() = place.put("panels", toString())
+
     companion object {
+        private val place get() = Preferences.userRoot().node("mcstudio/desktop")
+
+        fun remembered(): Layout = parse(place.get("panels", ""))
+
+        /** Reads what toString wrote. Anything else gives the usual places. */
+        fun parse(text: String): Layout {
+            val sides = text.split(";").map { side -> side.split(",").mapNotNull { name -> Panel.entries.find { it.name == name } } }
+            val every = sides.size == Side.entries.size && sides.flatten().sorted() == Panel.entries.toList()
+            return if (every) Layout(Side.entries.zip(sides).toMap()) else Layout()
+        }
+
         private val START = mapOf(Side.LEFT to listOf(Panel.EXPLORER), Side.RIGHT to listOf(Panel.PROPERTIES), Side.BOTTOM to listOf(Panel.OUTPUT))
 
         /** The side that a point in the window belongs to, from 0 to 1 both ways. Null is the picture in the middle. */

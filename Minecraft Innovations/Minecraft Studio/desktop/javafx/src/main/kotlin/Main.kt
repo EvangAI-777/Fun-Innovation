@@ -16,6 +16,7 @@ import javafx.scene.input.TransferMode
 import javafx.scene.layout.*
 import javafx.scene.paint.Color
 import javafx.stage.FileChooser
+import javafx.stage.Screen
 import javafx.stage.Stage
 import javafx.util.Callback
 import mcstudio.desktop.*
@@ -32,6 +33,7 @@ class StudioApp : Application() {
     private var pick = Pick()
     private var theme = Theme.DARK
     private var layout = Layout()
+    private val checking get() = parameters.unnamed.firstOrNull() == "--check"  // a check starts the same way every time
 
     private lateinit var stage: Stage
     private val root = BorderPane()
@@ -64,8 +66,10 @@ class StudioApp : Application() {
         )
         buildTree()
         buildTable()
+        if (!checking) layout = Layout.remembered()
         arrange()
-        stage.scene = Scene(root, 1280.0, 780.0)
+        val screen = Screen.getPrimary().visualBounds
+        stage.scene = Scene(root, minOf(1280.0, screen.width - 16), minOf(780.0, screen.height - 40))
         for ((keys, action) in listOf("Shortcut+O" to ::open, "Shortcut+S" to ::save, "Shortcut+Z" to undo::fire, "Shortcut+Y" to redo::fire))
             stage.scene.accelerators[KeyCombination.valueOf(keys)] = Runnable { action() }
         restyle(theme)
@@ -73,7 +77,7 @@ class StudioApp : Application() {
         refresh()
         stage.show()
         tree.requestFocus()
-        parameters.unnamed.takeIf { it.firstOrNull() == "--check" }?.let { check(File(it.getOrElse(1) { "check" })) }
+        if (checking) check(File(parameters.unnamed.getOrElse(1) { "check" }))
     }
 
     // --- Panels ---
@@ -123,6 +127,7 @@ class StudioApp : Application() {
 
     private fun move(panel: Panel, side: Side) {
         layout = layout.move(panel, side)
+        if (!checking) layout.remember()
         arrange()
     }
 

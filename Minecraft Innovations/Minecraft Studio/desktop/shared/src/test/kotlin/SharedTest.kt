@@ -86,6 +86,9 @@ class SharedTest {
         assertEquals(listOf(Panel.EXPLORER, Panel.OUTPUT), moved.at(Side.LEFT))
         assertEquals(emptyList(), moved.at(Side.BOTTOM))
         assertEquals(Layout(), Layout().move(Panel.EXPLORER, Side.LEFT))
+        assertEquals("EXPLORER,OUTPUT;PROPERTIES;", moved.toString())
+        assertEquals(moved, Layout.parse(moved.toString()))
+        for (broken in listOf("", ";;", "EXPLORER;PROPERTIES", "EXPLORER,EXPLORER;PROPERTIES;OUTPUT")) assertEquals(Layout(), Layout.parse(broken))
         assertEquals(listOf(Side.LEFT, Side.RIGHT, Side.BOTTOM, null), listOf(0.1 to 0.5, 0.9 to 0.5, 0.1 to 0.9, 0.5 to 0.5).map { (x, y) -> Layout.sideAt(x, y) })
     }
 }

@@ -45,12 +45,19 @@ import javax.imageio.ImageIO
 import kotlin.math.pow
 import kotlin.system.exitProcess
 
+/** 1280 x 780, or what the screen has room for. */
+fun startSize(): DpSize {
+    val room = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    return DpSize(minOf(1280, room.width).dp, minOf(780, room.height).dp)
+}
+
 fun main(args: Array<String>) = application {
-    val studio = remember { Studio() }
+    val checking = args.firstOrNull() == "--check"  // a check starts the same way every time
+    val studio = remember { Studio().apply { if (!checking) layout = Layout.remembered() } }
     Window(
         onCloseRequest = ::exitApplication,
         title = "${if (studio.modified) "* " else ""}${studio.name} - Minecraft Studio (Compose)",
-        state = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1280.dp, 780.dp)),
+        state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize()),
         onPreviewKeyEvent = { key ->
             val action = if (key.type == KeyEventType.KeyDown && (key.isCtrlPressed || key.isMetaPressed)) when (key.key) {
                 Key.O -> { { studio.open(null) } }
@@ -64,7 +71,7 @@ fun main(args: Array<String>) = application {
         },
     ) {
         StudioWindow(studio)
-        if (args.firstOrNull() == "--check") LaunchedEffect(Unit) { check(studio, File(args.getOrElse(1) { "check" }), window) }
+        if (checking) LaunchedEffect(Unit) { check(studio, File(args.getOrElse(1) { "check" }), window) }
     }
 }
 
@@ -166,7 +173,7 @@ fun StudioWindow(studio: Studio) = CompositionLocalProvider(LocalTheme provides 
 
     val panel: @Composable (Panel) -> Unit = { which ->
         PanelFrame(which, { dragged = which to it }, {
-            dragged?.let { (panel, at) -> side(at)?.let { studio.layout = studio.layout.move(panel, it) } }
+            dragged?.let { (panel, at) -> side(at)?.let { studio.layout = studio.layout.move(panel, it).also(Layout::remember) } }
             dragged = null
         }) {
             when (which) {
