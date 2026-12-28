@@ -74,8 +74,8 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | NeoForge | ModDevGradle project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
 | Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
-| Data Pack | Vanilla data pack, 1.20 to 1.21.4 |
-| Resource Pack | Vanilla resource pack, 1.20 to 1.21.4 |
+| Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
+| Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge) |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/MCME.md) for the theme overview.
@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1635 passing tests across 33 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1663 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -187,6 +187,13 @@ python tests/build_exports.py --run                 # everything
 python tests/build_exports.py fabric-1.21.4 --run   # one target
 python tests/build_exports.py --look                 # play it
 python tests/build_exports.py --data                 # generate its data from Java
+```
+
+**The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
+
+```bash
+python tests/try_packs.py    # the data pack, in Minecraft's own test server
+python tests/try_window.py   # the resource pack, in the real game window
 ```
 
 ### Layer 3: Validation engine -- v0.5.0 (complete)
@@ -206,7 +213,7 @@ My Mod: 1 error and 1 warning
 
 It checks that every value has the right type, every reference (recipes, drops, loot, icons, spawn biomes, tags, temptation items), IDs that clash with each other or turn into the same Java name, recipe patterns and stack sizes, mob goals and attributes, biome colors and climates, feature placement, advancement parents and requirements, event handler names and config ranges. Things from other mods can't be looked up, so those are left alone.
 
-The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3 and 1.21.4, so it knows that `grass` became `short_grass`. [`tests/update_vanilla_ids.py`](tests/update_vanilla_ids.py) rebuilds that list.
+The spelling suggestions come from Minecraft's own reports for 1.20.1, 1.20.4, 1.21.3, 1.21.4, 1.21.11 and 26.4.1, so it knows that `grass` became `short_grass`. [`tests/update_vanilla_ids.py`](tests/update_vanilla_ids.py) rebuilds that list.
 
 What counts as an error isn't a guess. We gave real Minecraft servers about 50 deliberately broken recipes, loot tables, advancements and world features, and compared what the game rejected with what the validator said. One of them, a crafting recipe with an empty grid, takes the whole server down.
 
@@ -415,6 +422,10 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | The night goggles would have been black and white | A real game window, with a red filter that wasn't red | Ours: the green came first, and then all color got taken out | The tint comes last |
 | The menu for the six sides of a block is so squeezed that only its arrow is left | A picture of the window | Ours. The check had passed, because a check can press a button that nobody can see | It moved to the row above |
 | A test passes on Claude's computer and fails on GitHub's | "Every project on its own" | Ours: the project was pulled out, but the Studio was still installed, and one test quietly used that one | The check now hides everything that's installed |
+| On 26.4.1 only a third of the lava lakes is there | The saved worlds of two versions, block by block | Minecraft puts a lake's middle where its corner used to be | It moves every lake back by eight blocks |
+| "The packs work in 26.4.1", said our check, about a desert that wasn't ours | Our pack check | Ours: the test server took another kind of flat world there, and we only read its log | It reads the blocks of the saved world, too |
+| Every spawn egg would have been the pink and black square | All of Minecraft's pictures, next to the ones we use | Minecraft threw its blank egg away in 1.21.5 | Each mob's egg gets a picture of its own |
+| A color filter, and the game can't draw anything any more | A real game window on 26.4.1 | Ours: the sun's shader mentioned the fog without using any, and Vulkan is strict about that | The colors have a file of their own |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.

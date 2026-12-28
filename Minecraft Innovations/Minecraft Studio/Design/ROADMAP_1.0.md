@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.6.0)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1635 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1663 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -203,6 +203,8 @@ Charlie's ask, from December 2026: export for the newest Minecraft too, next to 
 | The same in Kotlin, for the new window | Medium | High |
 | Build the test mod for it, and run it in a real server and a real game window, like the others | Large | High |
 | 1.20.1, 1.20.4, 1.21.3 and 1.21.4 keep working | Medium | High |
+
+1.21.11 comes along too, because it's the last one before the big changes. Done so far, for both: the data packs and resource packs, the names that Check knows, and structures that these versions saved. To find what changed, we laid all of Minecraft next to everything the Studio makes: data, pictures, models, sounds, shaders, structures, commands and names. Sounds and the noise under the land are the same as before. 20 of the 195 classes that our mods' Java code uses moved or are gone, and that is the next part, one loader at a time.
 
 ### Later on -- Fonts and Design
 
