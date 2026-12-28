@@ -186,6 +186,9 @@
         .home-btn:hover,.home-btn:focus-visible { background:rgba(255,255,255,0.14);color:#fff; }
         .home-btn:focus-visible { outline:2px solid #fff;outline-offset:2px; }
         button:focus-visible, input[type="range"]:focus-visible { outline:2px solid #c084fc;outline-offset:2px; }
+        @media (min-width:769px) {
+            #canvas-container { height:100vh;position:sticky;top:0; }
+        }
         @media (max-width:768px) {
             body { flex-direction:column; }
             #controls { width:100%;border-left:none;border-top:1px solid #252550;max-height:40vh;overflow-y:auto; }
@@ -413,6 +416,12 @@
                 plants: 300,
                 herbivores: 100,
                 predators: 50
+            },
+            newcomers: {
+                delay: 400,          // Generations after a species died out
+                herbivores: 12,
+                predators: 3,
+                preyNeeded: 40       // Predators only come where there is enough to eat
             }
         };
 
@@ -423,11 +432,20 @@
         function resizeCanvas() {
             const container = document.getElementById('canvas-container');
             const size = Math.min(container.clientWidth - 40, container.clientHeight - 40, 800);
+            // Everything that lives keeps its place in a world of another size
+            const scale = size / canvas.width;
             canvas.width = size;
             canvas.height = size;
+            return scale;
         }
         resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('resize', () => {
+            const scale = resizeCanvas();
+            for (const entity of [...plants, ...herbivores, ...predators]) {
+                entity.x *= scale;
+                entity.y *= scale;
+            }
+        });
 
         // === ENTITY CLASSES ===
         class Entity {
@@ -437,6 +455,8 @@
                 this.energy = 50 + Math.random() * 30;
                 this.age = 0;
                 this.id = Math.random().toString(36).substr(2, 9);
+                // Born past the edge? In on the other side, or nobody could ever see it or eat it
+                this.wrap();
             }
 
             wrap() {
@@ -674,6 +694,7 @@
         let generation = 0;
         let paused = false;
         let lastLogTime = 0;
+        let goneFor = { herbivores: 0, predators: 0 };
 
         function log(message) {
             const logEl = document.getElementById('message-log');
@@ -691,6 +712,8 @@
             herbivores = [];
             predators = [];
             generation = 0;
+            lastLogTime = 0;
+            goneFor = { herbivores: 0, predators: 0 };
 
             // Spawn initial plants
             for (let i = 0; i < 80; i++) {
@@ -806,6 +829,23 @@
                 }
                 log('Emergency plant seeding...');
                 if (realityTabViewed) log('INSIGHT: Auto-recovery = engineering a solution. Desalination and nuclear work the same way.');
+            }
+
+            // A species that died out comes back: newcomers wander in from beyond the edge
+            const { delay, preyNeeded } = CONFIG.newcomers;
+            goneFor.herbivores = herbivores.length === 0 ? goneFor.herbivores + 1 : 0;
+            goneFor.predators = predators.length === 0 ? goneFor.predators + 1 : 0;
+            if (goneFor.herbivores > delay) {
+                for (let i = 0; i < CONFIG.newcomers.herbivores; i++) {
+                    herbivores.push(new Herbivore(0, Math.random() * canvas.height));
+                }
+                log('Recovery: a herd wandered in from the west');
+            }
+            if (goneFor.predators > delay && herbivores.length >= preyNeeded) {
+                for (let i = 0; i < CONFIG.newcomers.predators; i++) {
+                    predators.push(new Predator(canvas.width, Math.random() * canvas.height));
+                }
+                log('Recovery: predators followed the herds from the east');
             }
 
             updateStats();
