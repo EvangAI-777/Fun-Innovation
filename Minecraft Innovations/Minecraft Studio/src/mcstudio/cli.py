@@ -12,7 +12,7 @@ from mcstudio.model.item import Item, FoodProperties, CreativeTab
 from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmeltingRecipe
 from mcstudio.model.loot import LootTable
 from mcstudio.export.base import export_project, EXPORTERS
-from mcstudio.validate import ERROR, Problem, validate
+from mcstudio.validate import ERROR, Problem, left_out, validate
 
 
 def _load(path: str) -> ModProject:
@@ -93,7 +93,7 @@ def cmd_export(args: argparse.Namespace) -> None:
     """Export a project to a modloader-specific Gradle project."""
     project = _load(args.project)
     problems = validate(project)
-    for problem in problems:
+    for problem in problems + left_out(project, args.loader):
         print(problem, file=sys.stderr)
     if any(p.severity == ERROR for p in problems) and not args.force:
         sys.exit(f"mcstudio: {project.name} has {_count(problems)}. Fix the errors, or export anyway with --force")

@@ -21,7 +21,7 @@ from mcstudio.codegen.commands import RESERVED_NAMES, placeholders
 from mcstudio.codegen import attachments, network, recipes, screens
 from mcstudio.codegen.block_entity import RESERVED_FIELDS, vanilla_menu
 from mcstudio.codegen.compat import McVersion
-from mcstudio.codegen.nbt import write_nbt
+from mcstudio.codegen.nbt import check_snbt, write_nbt
 from mcstudio.codegen.config import RESERVED_CONSTANTS, _constants
 from mcstudio.codegen.entity import _TARGET_GOALS, _goal_fits, _java_base, is_mob
 from mcstudio.codegen.java import to_pascal_case
@@ -108,6 +108,22 @@ def validate(project: ModProject) -> list[Problem]:
     if wrong_types := list(_wrong_types(project)):
         return wrong_types
     return sorted(_Validator(project).run(), key=lambda p: p.severity != ERROR)
+
+
+def left_out(project: ModProject, loader: str) -> list[Problem]:
+    """What an export can't hold, because it needs the mod's own code. Only data packs leave out recipes or parts of them."""
+    if loader != "datapack":
+        return []
+    old = not McVersion(project.mc_version).at_least("1.20.5")
+    found = []
+    for recipe in project.recipes:
+        where = f"recipe {recipe.recipe_id!r}"
+        if isinstance(recipe, (BrewingRecipe, CustomRecipe)):
+            found.append(Problem(WARNING, where, "isn't in the data pack, because this kind of recipe only works in a mod"))
+        elif old and recipe.result_nbt:
+            found.append(Problem(
+                WARNING, where, f"makes a plain {recipe.result} in a data pack, because extra data needs a mod before Minecraft 1.20.5"))
+    return found
 
 
 @lru_cache
@@ -1061,8 +1077,12 @@ class _Validator:
         return found
 
     def _nbt(self, where: str, what: str, nbt) -> None:
-        if not isinstance(nbt, str) or not nbt.strip().startswith("{") or not nbt.strip().endswith("}"):
-            self.error(where, f"{what} must be text like {{Charge:5}}, got {nbt!r}")
+        try:
+            if not isinstance(nbt, str):
+                raise ValueError("it isn't text")
+            check_snbt(nbt)
+        except ValueError as e:
+            self.error(where, f"{what} must be text like {{Charge:5}}, got {nbt!r}: {e}")
 
     def _functions(self, where: str, what: str, entry: LootEntry) -> None:
         used = {f.value for f in entry.functions}

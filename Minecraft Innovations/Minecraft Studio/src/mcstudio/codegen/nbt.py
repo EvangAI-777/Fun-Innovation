@@ -7,6 +7,7 @@ as ``{"$byte": 1}`` or ``{"$int_array": [0, 0]}``, so it can also be saved in a 
 from __future__ import annotations
 
 import gzip
+import re
 import struct
 
 _NUMBERS = {1: ">b", 2: ">h", 3: ">i", 4: ">q", 5: ">f", 6: ">d"}
@@ -124,3 +125,158 @@ def _read_plain(data: bytes, at: int, tag: int):
         name, at = _read_text(data, at + 1)
         result[name], at = _read(data, at, inside)
     return result, at + 1
+
+
+# --- Data written as text, such as {Charge:5} ---
+
+_POINT = r"[-+]?(?:[0-9]+[.]?|[0-9]*[.][0-9]+)(?:e[-+]?[0-9]+)?"
+_WORDS = re.compile(r"[0-9A-Za-z_.+-]*")
+_TOO_DEEP = "it goes too many levels deep"  # Minecraft stops at 512
+_TEXT_ARRAYS = {"B": "byte", "L": "long", "I": "int"}
+
+
+def check_snbt(text: str) -> None:
+    """Raise ValueError, with the reason, for text that Minecraft can't read as data. Follows its TagParser step by step."""
+    try:
+        _TextReader(text).whole()
+    except RecursionError:
+        raise ValueError(_TOO_DEEP) from None
+
+
+def _text_kind(word: str) -> str:
+    """What Minecraft takes a word without quotes for."""
+    if re.fullmatch(_POINT + "f", word, re.I):
+        return "float"
+    for suffix, name, bits in (("b", "byte", 8), ("l", "long", 64), ("s", "short", 16), ("", "int", 32)):
+        if re.fullmatch(r"[-+]?(?:0|[1-9][0-9]*)" + suffix, word, re.I):
+            # Too big for its kind, and it is a word after all
+            digits = word[:len(word) - len(suffix)]
+            fits = len(digits) < 25 and -(2 ** (bits - 1)) <= int(digits) < 2 ** (bits - 1)
+            return name if fits else "string"
+    if re.fullmatch(_POINT + "d", word, re.I) or re.fullmatch(r"[-+]?(?:[0-9]+[.]|[0-9]*[.][0-9]+)(?:e[-+]?[0-9]+)?", word, re.I):
+        return "double"
+    return "byte" if word.lower() in ("true", "false") else "string"
+
+
+class _TextReader:
+    def __init__(self, text: str) -> None:
+        self.text, self.at, self.depth = text, 0, 0
+
+    def whole(self) -> None:
+        self.compound()
+        self.space()
+        if self.at < len(self.text):
+            self.fail("nothing more")
+
+    def fail(self, expected: str) -> None:
+        rest = self.text[self.at:self.at + 10]
+        raise ValueError(f"expected {expected} " + (f"at {rest!r}" if rest else "at the end"))
+
+    def space(self) -> None:
+        # Java doesn't count the spaces that hold words together
+        while self.peek().isspace() and self.peek() not in "\x85\xa0\u2007\u202f":
+            self.at += 1
+
+    def peek(self) -> str:
+        return self.text[self.at:self.at + 1]
+
+    def take(self, sign: str) -> None:
+        self.space()
+        if self.peek() != sign:
+            self.fail(sign)
+        self.at += 1
+
+    def comma(self, then: str) -> bool:
+        self.space()
+        if self.peek() != ",":
+            return False
+        self.at += 1
+        self.space()
+        if not self.peek():
+            self.fail(then)
+        return True
+
+    def quoted(self) -> None:
+        quote = self.peek()
+        self.at += 1
+        while (sign := self.peek()) != quote:
+            if not sign:
+                self.fail(f"a closing {quote}")
+            self.at += 1
+            if sign == "\\":
+                if self.peek() not in (quote, "\\"):
+                    self.fail(f"{quote} or \\ after a \\")
+                self.at += 1
+        self.at += 1
+
+    def word(self) -> str:
+        word = _WORDS.match(self.text, self.at).group()
+        self.at += len(word)
+        return word
+
+    def value(self) -> str:
+        """Read one value, and tell its kind."""
+        self.space()
+        if self.peek() == "{":
+            self.compound()
+            return "compound"
+        if self.peek() == "[":
+            return self.list()
+        if self.peek() and self.peek() in "\"'":
+            self.quoted()
+            return "string"
+        word = self.word()
+        if not word:
+            self.fail("a value")
+        return _text_kind(word)
+
+    def enter(self, sign: str) -> None:
+        self.take(sign)
+        self.space()
+        self.depth += 1
+        if self.depth > 512:
+            raise ValueError(_TOO_DEEP)
+
+    def compound(self) -> None:
+        self.enter("{")
+        while self.peek() and self.peek() != "}":
+            start = self.at
+            if self.peek() in "\"'":
+                self.quoted()
+                empty = self.at == start + 2
+            else:
+                empty = not self.word()
+            if empty:
+                self.at = start
+                self.fail("a name")
+            self.take(":")
+            self.value()
+            if not self.comma("a name"):
+                break
+        self.take("}")
+        self.depth -= 1
+
+    def list(self) -> str:
+        array = self.text[self.at + 1:self.at + 2]
+        if self.text[self.at + 2:self.at + 3] != ";" or array in "\"'":
+            array = ""
+        self.enter("[")
+        kind = None
+        if array:
+            if array not in _TEXT_ARRAYS:
+                self.fail("B, I or L")
+            kind = _TEXT_ARRAYS[array]
+            self.at += 2
+            self.space()
+        while self.peek() != "]":
+            start = self.at
+            found = self.value()
+            kind = kind or found
+            if found != kind:
+                self.at = start
+                self.fail(f"another {kind}, not a {found},")
+            if not self.comma("a value"):
+                break
+        self.take("]")
+        self.depth -= 1
+        return f"{array} array" if array else "list"

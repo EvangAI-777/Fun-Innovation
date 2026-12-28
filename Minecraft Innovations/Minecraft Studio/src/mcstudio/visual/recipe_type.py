@@ -19,7 +19,7 @@ from mcstudio.model.data import DataField
 from mcstudio.model.recipe import CustomRecipe, CustomRecipeType
 from mcstudio.validate import Problem, validate
 
-from .session import EditSession
+from .session import EditSession, Mark
 
 
 class RecipeTypeEditor:
@@ -33,6 +33,7 @@ class RecipeTypeEditor:
         self.fields: list[DataField] = []
         self._opened: str | None = None
         self._names: dict[str, str] = {}  # name in the project -> name now, for fields that are still there
+        self._saves: list[tuple[Mark, str | None, dict[str, str]]] = []  # each save, and the two above from before it
 
     @classmethod
     def open(cls, session: EditSession, type_id: str) -> RecipeTypeEditor:
@@ -88,10 +89,12 @@ class RecipeTypeEditor:
     def save(self) -> CustomRecipeType:
         """Put the type in the project, and bring its recipes up to date."""
         project, kind = self.session.project, self.build()
-        if self.type_id != self._opened and project.get_recipe_type(self.type_id):
+        target, names = self._target()
+        if self.type_id != target and project.get_recipe_type(self.type_id):
             raise ValueError(f"The project already has a recipe type {self.type_id!r}")
-        with self.session.change(f"{'Edit' if self._opened else 'Add'} recipe type {self.type_id}"):
+        with self.session.change(f"{'Edit' if target else 'Add'} recipe type {self.type_id}"):
             self._put(project, kind)
+        self._saves = [s for s in self._saves if not s[0].undone] + [(self.session.last_change, target, names)]
         self._opened = self.type_id
         self._names = {f.name: f.name for f in self.fields}
         return kind
@@ -102,14 +105,22 @@ class RecipeTypeEditor:
             raise ValueError(f"The type has no field {name!r}")
         return field
 
+    def _target(self) -> tuple[str | None, dict[str, str]]:
+        """What the type and its fields are called in the project right now. Undoing a save also undoes the names it gave."""
+        target, names = self._opened, self._names
+        for mark, opened, before in reversed(self._saves):
+            if mark.undone:
+                target, names = opened, {old: names[now] for old, now in before.items() if now in names}
+        return target, names
+
     def _put(self, project, kind: CustomRecipeType) -> None:
-        index = next((i for i, t in enumerate(project.recipe_types) if t.type_id == self._opened), None)
+        target, known = self._target()
+        index = next((i for i, t in enumerate(project.recipe_types) if t.type_id == target), None)
         if index is None:
             project.recipe_types.append(kind)
             return
         project.recipe_types[index] = kind
         for recipe in project.recipes:
-            if isinstance(recipe, CustomRecipe) and recipe.type_id == self._opened:
+            if isinstance(recipe, CustomRecipe) and recipe.type_id == target:
                 recipe.type_id = kind.type_id
-                known = self._names
                 recipe.values = {known[name]: value for name, value in recipe.values.items() if name in known}

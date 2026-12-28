@@ -21,7 +21,7 @@ from dataclasses import fields
 from mcstudio.model.recipe import RECIPE_TYPES, CustomRecipe, CustomRecipeType, Recipe, ShapedRecipe, ShapelessRecipe
 from mcstudio.validate import Problem, validate, vanilla_names
 
-from .session import EditSession
+from .session import EditSession, Mark
 
 VANILLA_KINDS = tuple(k for k in RECIPE_TYPES if k != "custom")
 GRID_KINDS = ("crafting_shaped", "crafting_shapeless")
@@ -67,6 +67,7 @@ class RecipeEditor:
         self.options = self._options_of(kind)
         self.values: dict = {}
         self._opened: str | None = None
+        self._saves: list[tuple[Mark, str | None]] = []  # each save, and what the recipe was called before it
 
     @classmethod
     def open(cls, session: EditSession, recipe_id: str) -> RecipeEditor:
@@ -202,26 +203,31 @@ class RecipeEditor:
             recipe = self.build()
         except ValueError as e:
             return [Problem("error", f"recipe {self.recipe_id!r}", str(e))]
-        project = deepcopy(self.session.project)
-        project.recipes = [r for r in project.recipes if r.recipe_id != self._opened] + [recipe]
+        project, target = deepcopy(self.session.project), self._target()
+        project.recipes = [r for r in project.recipes if r.recipe_id != target] + [recipe]
         return [p for p in validate(project) if repr(self.recipe_id) in p.where + p.message and "recipe" in p.where + p.message]
 
     def save(self) -> Recipe:
         """Put the recipe in the project, in place of the one that was opened."""
         recipe = self.build()
-        recipes = self.session.project.recipes
-        if self.recipe_id != self._opened and any(r.recipe_id == self.recipe_id for r in recipes):
+        recipes, target = self.session.project.recipes, self._target()
+        if self.recipe_id != target and any(r.recipe_id == self.recipe_id for r in recipes):
             raise ValueError(f"The project already has a recipe {self.recipe_id!r}")
-        index = next((i for i, r in enumerate(recipes) if r.recipe_id == self._opened), None)
+        index = next((i for i, r in enumerate(recipes) if r.recipe_id == target), None)
         with self.session.change(f"{'Add' if index is None else 'Edit'} recipe {self.recipe_id}"):
             if index is None:
                 recipes.append(recipe)
             else:
                 recipes[index] = recipe
+        self._saves = [s for s in self._saves if not s[0].undone] + [(self.session.last_change, target)]
         self._opened = self.recipe_id
         return recipe
 
     # --- Inside ---
+
+    def _target(self) -> str | None:
+        """What this recipe is called in the project right now. Undoing a save also undoes the name it gave."""
+        return next((before for mark, before in self._saves if mark.undone), self._opened)
 
     def _custom_type(self, kind: str) -> CustomRecipeType | None:
         namespace, _, type_id = kind.rpartition(":")

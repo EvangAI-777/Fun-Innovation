@@ -16,11 +16,18 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 
 from mcstudio.model.project import ModProject
 from mcstudio.validate import Problem, validate
+
+
+@dataclass
+class Mark:
+    """Follows one change: whether undo has taken it back. Redo brings it back again."""
+
+    undone: bool = False
 
 
 @dataclass
@@ -29,6 +36,7 @@ class _Step:
     before: dict  # only the parts of the project that changed
     after: dict
     merge: str | None = None
+    marks: list[Mark] = field(default_factory=list)
 
 
 def _same(a, b) -> bool:
@@ -57,6 +65,7 @@ class EditSession:
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
         self._depth = 0
+        self.last_change = Mark()  # an editor can keep this, to know later whether its save still holds
         # The step the saved file ends with. None is the project as it was opened, False is a step that is gone
         self._saved: _Step | None | bool = None
 
@@ -74,16 +83,20 @@ class EditSession:
         else:
             self._catch_up()
             before = self._state
+            self.last_change = Mark()
+        mark = self.last_change
         self._depth += 1
         try:
             yield self.project
         except BaseException:
             self._put_back(before)
+            if self._depth == 1:
+                mark.undone = True
             raise
         finally:
             self._depth -= 1
         if not self._depth:
-            self._record(label, merge)
+            self._record(label, merge, mark)
 
     def undo(self) -> str | None:
         """Take the last step back. Returns what it was called, or None if there was nothing to undo."""
@@ -126,18 +139,20 @@ class EditSession:
     def _differences(self) -> list[str]:
         return [name for name, value in self._state.items() if not _same(value, getattr(self.project, name))]
 
-    def _record(self, label: str, merge: str | None = None) -> None:
+    def _record(self, label: str, merge: str | None = None, mark: Mark | None = None) -> None:
         names = self._differences()
         if not names:
             return
         step = _Step(
             label, {n: self._state[n] for n in names}, {n: deepcopy(getattr(self.project, n)) for n in names}, merge,
+            [mark] if mark else [],
         )
         self._state.update(step.after)
         last = self._undo[-1] if self._undo else None
         if last and merge is not None and last.merge == merge and not self._redo and last is not self._saved:
             last.before = {**step.before, **last.before}
             last.after = {**last.after, **step.after}
+            last.marks += step.marks
             return
         if any(step is self._saved for step in self._redo):
             self._saved = False
@@ -162,6 +177,8 @@ class EditSession:
         target.append(step)
         self._state.update(getattr(step, side))
         self._put_back(getattr(step, side))
+        for mark in step.marks:
+            mark.undone = side == "before"
         return step.label
 
     def _put_back(self, parts: dict) -> None:

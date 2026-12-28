@@ -158,6 +158,21 @@ class TestTypeEditor:
         session.undo()
         assert project.recipes[0].type_id == "crushing" and project.recipes[0].values == {"time": 40, "spot": [1, 2, 3]}
 
+    def test_undoing_new_names(self, session):
+        project = session.project
+        project.recipes[0].values["spot"] = [1, 2, 3]
+        builder = RecipeTypeEditor.open(session, "crushing")
+        builder.rename("grinding")
+        builder.change_field("time", DataField("ticks", default=80))
+        builder.remove_field("spot")
+        builder.save()
+        session.undo()
+        builder.change_field("ticks", DataField("wait", default=80))
+        assert builder.problems() == []
+        builder.save()
+        assert [t.type_id for t in project.recipe_types] == ["grinding"]
+        assert project.recipes[0].type_id == "grinding" and project.recipes[0].values == {"wait": 40}
+
     def test_problems_come_before_saving(self, session):
         builder = RecipeTypeEditor.open(session, "crushing")
         builder.set_inputs(1)

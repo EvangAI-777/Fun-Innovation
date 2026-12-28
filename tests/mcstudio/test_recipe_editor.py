@@ -7,7 +7,7 @@ import pytest
 from full_project import make_full_project
 from mcstudio.export.base import EXPORTERS
 from mcstudio.codegen.compat import McVersion
-from mcstudio.model import Item, ModProject, Potion, PotionEffect, ShapedRecipe
+from mcstudio.model import Item, ModProject, Potion, PotionEffect, ShapedRecipe, ShapelessRecipe
 from mcstudio.visual import EditSession, RecipeEditor, find_items, find_potions
 from mcstudio.visual.recipe import VANILLA_KINDS, slots_of
 
@@ -171,6 +171,33 @@ class TestSaving:
             copy.save()
         with pytest.raises(ValueError, match="no recipe"):
             RecipeEditor.open(session, "sword")
+
+    def test_undoing_a_new_name(self, session):
+        names = lambda: [r.recipe_id for r in session.project.recipes]
+        session.project.add_recipe(ShapelessRecipe("old", ["ruby"], "ruby"))
+        editor = RecipeEditor.open(session, "old")
+        for name in ("new", "newer"):
+            editor.recipe_id = name
+            editor.save()
+        session.undo()
+        session.undo()
+        assert names() == ["old"]
+        assert not any("same ingredients" in p.message for p in editor.problems())
+        editor.save()
+        assert names() == ["newer"]
+        session.undo()
+        session.redo()
+        editor.recipe_id = "newest"
+        editor.save()
+        assert names() == ["newest"]
+        # A new recipe that was taken back is new again
+        editor = RecipeEditor(session, "extra", "crafting_shapeless")
+        editor.place(0, STICK)
+        editor.set_result("ruby")
+        editor.save()
+        session.undo()
+        editor.save()
+        assert names() == ["newest", "extra"]
 
     def test_half_a_recipe(self, session):
         editor = RecipeEditor(session, "sword", "smithing_transform")

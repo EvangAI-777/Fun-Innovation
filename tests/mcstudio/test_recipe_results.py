@@ -4,10 +4,12 @@ import json
 
 import pytest
 
+from mcstudio.cli import main
+from mcstudio.codegen.nbt import check_snbt
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.model import Item, ModProject, ShapelessRecipe, SmeltingRecipe, SmithingRecipe
-from mcstudio.model.recipe import RECIPE_TYPES, recipe_from_dict
-from mcstudio.validate import validate
+from mcstudio.model.recipe import RECIPE_TYPES, BrewingRecipe, recipe_from_dict
+from mcstudio.validate import left_out, validate
 from mcstudio.visual import EditSession, RecipeEditor
 
 
@@ -67,6 +69,18 @@ def test_old_data_packs_make_the_plain_item(project, tmp_path):
     assert files["charge"]["type"] == "minecraft:crafting_shapeless"
 
 
+def test_what_a_data_pack_leaves_out(project, tmp_path, capsys, monkeypatch):
+    project.add_recipe(BrewingRecipe("brew", "ruby", "minecraft:healing"))
+    assert [p.where for p in left_out(project, "datapack")] == ["recipe 'brew'"]
+    project.mc_version = "1.20.4"
+    assert [p.where for p in left_out(project, "datapack")] == ["recipe 'charge'", "recipe 'brew'"]
+    assert left_out(project, "fabric") == []
+    path = str(project.save(tmp_path / "gems.json"))
+    monkeypatch.setattr("sys.argv", ["mcstudio", "export", path, "datapack", "--output", str(tmp_path)])
+    main()
+    assert "makes a plain ruby in a data pack" in capsys.readouterr().err
+
+
 def test_no_registry_without_need(project, tmp_path):
     project.mc_version = "1.20.4"
     del project.recipes[0]
@@ -78,6 +92,28 @@ def test_validation(project):
     assert validate(project) == []
     project.recipes[0].result_nbt = "Charge:5"
     assert ["the nbt of the result must be text like {Charge:5}" in p.message for p in validate(project)] == [True]
+    project.recipes[0].result_nbt = "{Charge:}"
+    assert [p.message.partition(": ")[2] for p in validate(project)] == ["expected a value at '}'"]
+
+
+# Minecraft's own reader, in 1.20.4 and 1.21.4, agrees about every one of these
+@pytest.mark.parametrize("text", [
+    "{}", " { a : 1 , } ", "{Charge:5}", "{'k k':\"it's\",\"é\":a.b}", "{a:[1b,2B],b:[I;1,-2],c:[L;5l],d:[B;true],e:[],f:[I;]}",
+    "{a:[1.5,.5,1e2d],b:[{},{x:1}],c:[[],[1]]}", "{a:[300b,word]}", "{a:'it\\'s \\\\'}",
+])
+def test_data_that_minecraft_reads(text):
+    check_snbt(text)
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("", "expected { at the end"), ("Charge:5", "expected {"), ("{Charge:}", "a value"), ("{Charge:5", "expected } at the end"), ("{:5}", "a name"),
+    ("{'':5}", "a name"), ("{é:5}", "a name"), ("{a 5}", "expected :"), ("{a:5}}", "nothing more"), ("{a:5,,}", "a name"), ("{a:b c}", "expected }"),
+    ("{a:'x}", "a closing '"), (r"{a:'\n'}", "after a"), ("{a:[1,2b]}", "another int, not a byte"), ("{a:[1,99999999999]}", "another int, not a string"),
+    ("{a:[I;1L]}", "another int, not a long"), ("{a:[X;1]}", "B, I or L"), ("{a:[1,", "a value at the end"), ("{a:" * 600, "too many levels"),
+])
+def test_data_that_minecraft_refuses(text, reason):
+    with pytest.raises(ValueError, match=reason):
+        check_snbt(text)
 
 
 def test_editor(project):
