@@ -40,6 +40,8 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
+<!-- Pulled out without its vendor folder? Then the same file comes from the web -->
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>')</script>
 <script type="module">
 
 const statusEl = document.getElementById('status');
