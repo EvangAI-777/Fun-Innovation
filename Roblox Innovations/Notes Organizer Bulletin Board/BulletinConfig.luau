@@ -57,7 +57,8 @@ Config.MaxNotesPerPlayer = 50
 -- Note visibility
 Config.HiddenText = "(hidden)"      -- Shown when Roblox can't filter a text
 Config.PublicByDefault = true     -- New notes start as public
-Config.PrivateNoteTransparency = 0.6  -- How faded private notes look to others
+Config.PrivateNoteTransparency = 0.6  -- How faded private notes look
+Config.PrivateNoteTitle = "Private Note"  -- What others see instead of the title
 
 -- Interaction
 Config.InteractionRange = 12     -- How close you need to be to read/edit a note

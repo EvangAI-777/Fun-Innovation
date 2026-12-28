@@ -289,6 +289,37 @@ closeReadBtn.MouseButton1Click:Connect(function()
     readOverlay.Visible = false
 end)
 
+-- Only the writer of a note gets this button
+local readNoteId: string? = nil
+local readIsPublic = true
+
+local visibilityBtn = Instance.new("TextButton")
+visibilityBtn.Name = "VisibilityButton"
+visibilityBtn.Size = UDim2.new(0, 120, 0, 26)
+visibilityBtn.Position = UDim2.new(0, 10, 1, -43)
+visibilityBtn.BackgroundColor3 = Color3.fromRGB(70, 60, 100)
+visibilityBtn.BorderSizePixel = 0
+visibilityBtn.TextColor3 = Color3.fromRGB(230, 225, 240)
+visibilityBtn.TextSize = 13
+visibilityBtn.Font = Enum.Font.BuilderSansBold
+visibilityBtn.Visible = false
+visibilityBtn.Parent = readOverlay
+
+local vbCorner = Instance.new("UICorner")
+vbCorner.CornerRadius = UDim.new(0, 6)
+vbCorner.Parent = visibilityBtn
+
+local function showVisibility(isPublic: boolean)
+    readIsPublic = isPublic
+    visibilityBtn.Text = if isPublic then "Make private" else "Make public"
+end
+
+visibilityBtn.MouseButton1Click:Connect(function()
+    if not readNoteId then return end
+    toggleVisibilityEvent:FireServer(readNoteId)
+    showVisibility(not readIsPublic)
+end)
+
 -- ===== TOOLBAR (bottom center) =====
 local toolbar = Instance.new("Frame")
 toolbar.Name = "Toolbar"
@@ -594,25 +625,40 @@ local function onPromptTriggered(prompt: ProximityPrompt)
     readTitle.Text = noteData.title
     readBody.Text = noteData.body
     readAuthor.Text = "- " .. noteData.authorName
+    readNoteId = noteId
+    showVisibility(noteData.isPublic)
+    visibilityBtn.Visible = noteData.isOwner
     readOverlay.Visible = true
 end
 
--- Connect to all proximity prompts (existing and future)
-workspace.DescendantAdded:Connect(function(desc)
-    if desc:IsA("ProximityPrompt") and desc.Name == "ReadPrompt" then
-        desc.Triggered:Connect(function()
-            onPromptTriggered(desc)
-        end)
-    end
-end)
+-- The server leaves private texts off the signs. Writers get theirs back, on their own screen only
+local function fillOwnPrivateNote(prompt: ProximityPrompt)
+    local frame = prompt.Parent
+    if not frame or frame:GetAttribute("AuthorId") ~= player.UserId or frame:GetAttribute("IsPublic") then return end
 
--- Also connect existing ones
-for _, desc in workspace:GetDescendants() do
+    local noteData = readNoteEvent:InvokeServer(frame:GetAttribute("NoteId"))
+    local surface = frame.Parent and frame.Parent:WaitForChild("Surface", 5)
+    local gui = surface and surface:WaitForChild("NoteGui", 5)
+    if not noteData or not gui then return end
+
+    gui:WaitForChild("Title").Text = noteData.title
+    gui:WaitForChild("Body").Text = noteData.body
+    prompt.ObjectText = noteData.title
+end
+
+local function connectPrompt(desc: Instance)
     if desc:IsA("ProximityPrompt") and desc.Name == "ReadPrompt" then
         desc.Triggered:Connect(function()
             onPromptTriggered(desc)
         end)
+        task.spawn(fillOwnPrivateNote, desc)
     end
+end
+
+-- Connect to all proximity prompts (existing and future)
+workspace.DescendantAdded:Connect(connectPrompt)
+for _, desc in workspace:GetDescendants() do
+    connectPrompt(desc)
 end
 
 ------------------------------------------------------------------------

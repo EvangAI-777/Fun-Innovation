@@ -1,10 +1,10 @@
 # Notes Organizer Bulletin Board -- Studio Setup
 
-**Version 1.0.4** -- Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
+**Version 1.0.4** -- Private notes are really private, with a button for it. Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
 
 ## Overview
 
-A shared creative space where notes are physical objects. Write a note, click a wall or surface to place it, and it becomes a framed sign anyone can read. Folders become rooms -- separate 3D spaces with themed accent colors and door signs. Notes persist across sessions via DataStore. Other players can read your public notes; private notes appear faded to others.
+A shared creative space where notes are physical objects. Write a note, click a wall or surface to place it, and it becomes a framed sign anyone can read. Folders become rooms -- separate 3D spaces with themed accent colors and door signs. Notes persist across sessions via DataStore. Other players can read your public notes; private notes are faded signs that only their writer can read.
 
 ## Scripts
 
@@ -54,7 +54,7 @@ A shared creative space where notes are physical objects. Write a note, click a 
 | Note creation | Title + body text, assign to a folder/room |
 | Surface placement | Raycast-based; notes snap to walls, floors, any Part surface |
 | Folder rooms | Each folder is a physical room with walls, door, themed accents |
-| Public/private | Toggle visibility; private notes appear faded to non-owners |
+| Public/private | Open your own note and press "Make private". Others then see a faded sign without your text; only you can read it |
 | Persistence | DataStore saves all notes and folders per player |
 | Read overlay | ProximityPrompt opens a clean reading view of any note |
 | Activity feed | Real-time notifications when anyone pins, edits, or removes notes |

@@ -173,13 +173,19 @@ end
 -- Rebuild all physical notes for a player
 ------------------------------------------------------------------------
 
+-- The title for everybody. Only the writer gets to know what a private note says
+local function publicTitle(note): string
+    return if note.isPublic then visibleText(note.authorId, note.title) else Config.PrivateNoteTitle
+end
+
 local function buildNote(note)
     if noteModels[note.id] then
         noteModels[note.id]:Destroy()
     end
     local shown = table.clone(note)
-    shown.title = visibleText(note.authorId, note.title)
-    shown.body = visibleText(note.authorId, note.body)
+    -- What stands on the sign reaches every client, so a private text can't be there at all
+    shown.title = publicTitle(note)
+    shown.body = if note.isPublic then visibleText(note.authorId, note.body) else ""
     noteModels[note.id] = NoteManager.buildNoteModel(shown, notesFolder)
 end
 
@@ -337,7 +343,7 @@ createNoteEvent.OnServerEvent:Connect(function(player, title, body, folderId, po
     buildNote(note)
 
     -- Notify all clients
-    noteUpdatedEvent:FireAllClients("created", player.Name, note.id, visibleText(player.UserId, title))
+    noteUpdatedEvent:FireAllClients("created", player.Name, note.id, publicTitle(note))
 end)
 
 -- Update an existing note
@@ -357,7 +363,7 @@ updateNoteEvent.OnServerEvent:Connect(function(player, noteId, newTitle, newBody
             note.modified = os.time()
             buildNote(note)
 
-            noteUpdatedEvent:FireAllClients("updated", player.Name, noteId, visibleText(player.UserId, note.title))
+            noteUpdatedEvent:FireAllClients("updated", player.Name, noteId, publicTitle(note))
             break
         end
     end
@@ -479,7 +485,7 @@ readNoteEvent.OnServerInvoke = function(player, noteId)
                         modified = note.modified,
                     }
                 else
-                    return { title = "Private Note", body = "This note is private.", authorName = note.authorName, isPublic = false, isOwner = false }
+                    return { title = Config.PrivateNoteTitle, body = "This note is private.", authorName = note.authorName, isPublic = false, isOwner = false }
                 end
             end
         end

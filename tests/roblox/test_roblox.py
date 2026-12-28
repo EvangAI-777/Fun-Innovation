@@ -162,6 +162,12 @@ class TestRobloxRules:
             save = src[src.index("local function savePlayerData("):src.index("SetAsync(")]
             assert re.search(r"if not data or \S*unreadable\S* then return end", save)
 
+    def test_private_note_stays_on_the_server(self):
+        """What stands on a sign reaches every client, faded or not."""
+        src = server_source("Notes Organizer Bulletin Board")
+        assert "shown.title = publicTitle(note)" in src
+        assert 'shown.body = if note.isPublic then visibleText(note.authorId, note.body) else ""' in src
+
 
 # ---------------------------------------------------------------------------
 # Config value sanity checks

@@ -120,7 +120,7 @@ See [`Academic Planner Study Hub/SETUP.md`](./Academic%20Planner%20Study%20Hub/S
 
 ### Notes Organizer Bulletin Board -- Built
 
-Write a note, it becomes a framed object you can place on walls, tables, or floating in mid-air. Folders become rooms. Visit other players' rooms and read their public notes. Private notes appear faded to others. Persistent via DataStore.
+Write a note, it becomes a framed object you can place on walls, tables, or floating in mid-air. Folders become rooms. Visit other players' rooms and read their public notes. Private notes are faded signs that only their writer can read. Persistent via DataStore.
 
 | File | Type | Studio Location |
 |------|------|-----------------|
@@ -164,10 +164,11 @@ Hardening:
 
 ### Code changes (1.0.4 -- checked against Roblox's own docs)
 
-Every class, property, method and enum that the checker could follow, 3,452 uses in all, was looked up on [create.roblox.com](https://create.roblox.com/docs). All of them exist, and none is deprecated. What the docs ask of a game was another story:
+Every class, property, method and enum that the checker could follow, 3,508 uses in all, was looked up on [create.roblox.com](https://create.roblox.com/docs). All of them exist, and none is deprecated. What the docs ask of a game was another story:
 
 - **Players saw each other's text unfiltered** -- in Notes Organizer and Academic Planner. Roblox takes down games that do that. Every note, title, room name, sticky note and class now goes through Roblox's filter before anybody sees it, old saves included. If the filter is down, the text says "(hidden)".
 - **One bad moment could erase a save** -- in all three games that save. If the DataStore couldn't be read when somebody joined, they got an empty save, and that replaced the real one when they left. Now the game tries three times. If that doesn't work, they play with an empty save that never gets stored.
+- **Private notes weren't private, and nobody could make one** -- in Notes Organizer, a private note was only faded, so anybody could still read the sign. There was also no button to make a note private. Now the text never leaves the server for anyone but its writer, and the writer gets the button.
 - **A cut-off character could stop a save** -- long texts are cut to a maximum length, sometimes in the middle of a character like "å" or an emoji. What's left isn't valid text, so nothing got saved. Now the cut is between characters.
 - **A fast player got no folders** -- Notes Organizer and Academic Planner answered "nothing" if the client asked before the save was loaded. Now they wait for it.
 
