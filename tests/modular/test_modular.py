@@ -173,6 +173,8 @@ def test_what_the_desktop_window_got_from_python_is_up_to_date(tmp_path):
     def mods(file):  # without what another Python or zlib says in other letters
         return re.sub(r'"pixels":"[^"]*"|are damaged \([^"]*', "", gzip.decompress(file.read_bytes()).decode())
     assert mods(tmp_path / "mods.json.gz") == mods(desktop / "shared/src/test/resources/mods.json.gz")
+    run(desktop, "tools/save_exports.py", tmp_path, python_path=STUDIO / "src")
+    assert mods(tmp_path / "exports.json.gz") == mods(desktop / "shared/src/test/resources/exports.json.gz")
 
     pytest.importorskip("tkinter")
     run(desktop, "tools/save_pictures.py", tmp_path, python_path=STUDIO / "src")

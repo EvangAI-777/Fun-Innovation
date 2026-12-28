@@ -42,15 +42,6 @@ class ModelTest {
         assertTrue(wrong.isEmpty(), "${wrong.size} are different:\n${wrong.take(5).joinToString("\n")}")
     }
 
-    /** MODS can name a bigger file, made with --all. */
-    @Suppress("UNCHECKED_CAST")
-    private fun cases(): List<Thing> {
-        val file = System.getenv("MODS")?.let { File(it).inputStream() } ?: ModelTest::class.java.getResourceAsStream("/mods.json.gz")!!
-        return Json.read(GZIPInputStream(file).use { it.readBytes().decodeToString() }) as List<Thing>
-    }
-
-    private val NOTHING = Regex("null|There is no ")
-
     @Test
     fun `a wrong value says which one it is`() {
         fun words(vararg block: Pair<String, Any?>) = assertFailsWith<IllegalArgumentException> { Block.read(mapOf(*block)) }.message
@@ -63,3 +54,14 @@ class ModelTest {
         assertFailsWith<IllegalArgumentException> { ModProject.read(listOf(1)) }
     }
 }
+
+/** What Kotlin says about a null that Python lets pass. */
+internal val NOTHING = Regex("null|There is no ")
+
+/** The mods that `tools/save_mods.py` saved. MODS can name a bigger file, made with --all. */
+@Suppress("UNCHECKED_CAST")
+internal fun cases() = Json.read(saved("MODS", "mods.json.gz").use { it.readBytes().decodeToString() }) as List<Thing>
+
+/** A file of the tests, or the one that somebody names instead. */
+internal fun saved(variable: String, name: String) =
+    GZIPInputStream(System.getenv(variable)?.let { File(it).inputStream() } ?: ModelTest::class.java.getResourceAsStream("/$name")!!)
