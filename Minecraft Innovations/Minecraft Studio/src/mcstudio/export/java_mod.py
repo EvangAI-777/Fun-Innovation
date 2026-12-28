@@ -21,6 +21,7 @@ from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
 )
+from mcstudio.codegen.settings import settings_info, settings_path
 from mcstudio.codegen.screens import block_of, generate_menu_class, generate_screen_class, screen_of, text_packet
 from mcstudio.codegen.worldgen import generate_worldgen_files
 from mcstudio.model.block import Block
@@ -133,6 +134,7 @@ class JavaModExporter(Exporter):
                 f"{self.cls}Config",
                 generate_config_class(project.config, self.pkg, self.cls, project.mod_id, loader),
             )
+            self._write_json(self.resources / settings_path(project.mod_id), settings_info(project.mod_id, project.name, loader, project.config))
             if loader in ("fabric", "quilt", "architectury"):
                 self._write_file(
                     self.resources / f"{project.mod_id}.config.json", generate_config_json(project.config),

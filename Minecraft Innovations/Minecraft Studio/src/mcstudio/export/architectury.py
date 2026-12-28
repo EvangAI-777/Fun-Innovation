@@ -416,7 +416,13 @@ dependencies {{
         w.comment("Every loader's own mod class calls this")
         w.open_block("public static void init()")
         if project.config:
+            w.add_import(
+                "dev.architectury.registry.ReloadListenerRegistry", "net.minecraft.server.packs.PackType",
+                "net.minecraft.server.packs.resources.ResourceManagerReloadListener",
+            )
             w.line(f"{self.cls}Config.load();")
+            w.comment("/reload reads the settings again, so nobody has to restart a server for them")
+            w.line(f"ReloadListenerRegistry.register(PackType.SERVER_DATA, (ResourceManagerReloadListener) manager -> {self.cls}Config.load());")
         for present, part in (
             (project.blocks, "Blocks"),
             (self._entity_blocks(), "BlockEntities"),

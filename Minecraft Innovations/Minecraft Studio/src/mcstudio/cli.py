@@ -14,6 +14,7 @@ from mcstudio.model.recipe import ShapedRecipe, ShapelessRecipe, SmeltingRecipe
 from mcstudio.model.loot import LootTable
 from mcstudio.export.base import EXPORTERS, export_project, loader_name
 from mcstudio.validate import ERROR, Problem, left_out, validate
+from mcstudio.visual.server import ServerFolder
 
 
 def _load(path: str) -> ModProject:
@@ -129,6 +130,40 @@ def cmd_window(args: argparse.Namespace) -> None:
     StudioWindow(args.project).run()
 
 
+def cmd_server(args: argparse.Namespace) -> None:
+    """Show or change the settings of the Studio's mods on a server."""
+    try:
+        server = ServerFolder(args.folder)
+        if not args.mod_id:
+            for mod_id, name in server.mods().items():
+                print(f"{mod_id}: {name}")
+            if not server.mods():
+                sys.exit("mcstudio: there are no mods with settings from the Studio in there")
+            return
+        settings = server.settings(args.mod_id)
+        for text in settings.ignored:
+            print(f"The mod ignores this one: {text}", file=sys.stderr)
+        for place in args.reset:
+            settings.reset(*(() if place == "all" else place.rpartition(".")[::2]))
+        for change in args.set:
+            place, found, value = change.partition("=")
+            section, dot, key = place.rpartition(".")
+            if not (found and dot):
+                raise ValueError(f"A change looks like section.key=value, got {change!r}")
+            settings.set(section, key, value)
+        if not (args.set or args.reset):
+            for s in settings.all():
+                notes = ", ".join(filter(None, (s.limits, s.changed and f"comes with {s.default}", s.comment.replace("\n", " "))))
+                print(f"{s.section}.{s.key} = {s.value}" + (f"   ({notes})" if notes else ""))
+            return
+        changes = settings.changes()
+        path = settings.save_to(args.to) if args.to else settings.save()
+    except (OSError, ValueError) as error:
+        sys.exit(f"mcstudio: {error}")
+    print("\n".join(changes) or "Nothing is different.")
+    print(f"Saved {path}. On a server that runs, /reload or a restart makes it count")
+
+
 def cmd_info(args: argparse.Namespace) -> None:
     """Show project information."""
     project = _load(args.project)
@@ -210,6 +245,14 @@ def main() -> None:
     p_info = sub.add_parser("info", help="Show project information")
     p_info.add_argument("project", help="Project JSON file")
 
+    # server
+    p_server = sub.add_parser("server", help="Change the settings of mods on a server, without code")
+    p_server.add_argument("folder", help="The server's folder, the one with mods and config in it")
+    p_server.add_argument("mod_id", nargs="?", help="The mod. Leave it out to see which ones there are")
+    p_server.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE", help="Change a setting (as many times as you like)")
+    p_server.add_argument("--reset", action="append", default=[], metavar="SECTION.KEY", help="Back to what the mod comes with. 'all' resets everything")
+    p_server.add_argument("--to", metavar="FOLDER", help="Save to this server instead, for example after a try on a test server")
+
     # window
     p_window = sub.add_parser("window", help="Open the desktop app")
     p_window.add_argument("project", nargs="?", help="Project JSON file (default: the test mod)")
@@ -230,6 +273,7 @@ def main() -> None:
         "export": cmd_export,
         "validate": cmd_validate,
         "info": cmd_info,
+        "server": cmd_server,
         "window": cmd_window,
         "loaders": cmd_loaders,
     }

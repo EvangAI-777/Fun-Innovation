@@ -129,7 +129,10 @@ rootProject.name = '{self.project.mod_id}'
     def _write_startup(self, w) -> None:
         project = self.project
         if project.config:
+            w.add_import("net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents")
             w.line(f"{self.cls}Config.load();")
+            w.comment("/reload reads the settings again, so nobody has to restart a server for them")
+            w.line(f"ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {self.cls}Config.load());")
         for present, part in (
             (project.blocks, "Blocks"),
             (self._entity_blocks(), "BlockEntities"),
