@@ -47,6 +47,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Zero/minimal dependencies** — This is intentional. AutoMuse and Minecraft Studio have zero deps. GeoVox uses only numpy + Pillow. Don't add dependencies unless absolutely necessary.
 - **WE DON'T DOWNGRADE FROM DOCS** — When the docs promise something the code doesn't do yet, fix the code so it does. Don't water the docs down to match the code. We upgrade everything so it goes up to that.
 - **A roadmap is a promise, not a product spec** — Some lines in the docs describe what's there today, and some say where the project is going. If a description is wrong, fix it. If a promise isn't kept yet, that's work left to do, not a mistake in the docs.
+- **Do the task that was given** — When Charlie gives tasks, do them, as they were given. Don't come up with your own version of a task that doesn't help. If something doesn't fit or can't be done, say so and ask, instead of quietly changing it.
 - **Claude suggests, Charlie decides** — Suggest anything. But before cutting, shrinking or moving something in a roadmap or plan, ask first, even if it feels like tidying up.
 - **Rules go in here right away** — When Charlie says how something should be done from now on, write it in this file right then. A rule that's only in the chat gets lost when the chat is shortened.
 - **Names that Windows allows** — No file or folder name may end with a dot or a space, or contain `< > : " | ? *`. One folder called `Misc.` kept Windows from downloading the whole repo.
