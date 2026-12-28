@@ -58,7 +58,7 @@ A tree view of the mod's registry entries, organized by type. Mirrors Roblox Stu
 | GUI | Screen registry | Custom screens and HUDs |
 | Networking | Channel registry | Custom packet definitions |
 | Data Packs | File system | Functions, tags, advancements |
-| Resource Pack | File system | Textures, models, sounds, lang |
+| Resource Pack | File system | Textures, models, sounds, lang, looks for blocks, shaders |
 
 **Behavior:**
 - Double-click opens the appropriate visual editor or code file
@@ -181,6 +181,12 @@ No-code tools that generate Java/Kotlin source behind the scenes. All visual edi
 - Live preview on the block in 3D, in a 3x3 tile, in the hand and on a mob
 - Generates: the PNG files of the mod's resources
 
+#### Looks and Colors (`src/visual/look.py`)
+- A texture for each side of a block, with `top`, `bottom`, `ends` and `around` for several at once
+- Block states: a model, a turn and a chance for every state of any block, and a list of the states that are missing
+- Color filters for the world: saturation, contrast, brightness, tint, steps, with a preview that does the shader's math
+- Generates: `blockstates` and model files, and shaders for each Minecraft version
+
 #### Seed Scrubber (`src/visual/seeds.py`)
 - A slider through seeds, with the biome map, shares of the land and the nearest biome of a kind
 - Teleport to biome transitions: the next border between two biomes, as a `/tp` command
@@ -223,7 +229,7 @@ Each exporter generates a complete, buildable project:
 | Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions |
 | Architectury (`src/export/architectury/`) | Architectury Loom | Common module on the Architectury API, `@ExpectPlatform`, a small module per loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
-| Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides |
+| Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides, shaders |
 
 **Multiloader (Architectury):**
 - Common module with shared code (Studio abstraction layer compiled to Architectury API)
@@ -323,6 +329,7 @@ The Python prototype implements the **Project Model** and **Export Engine** subs
 | 3D Viewport | -- | Not started (Layer 7) |
 | Code Editor | -- | Not started (Layer 5) |
 | Visual Editors -- Textures, seeds, server settings | `mcstudio.visual.texture`, `seeds` and `server`, with simple panels in the first window | Done |
+| Block looks, color filters and shaders | `mcstudio.visual.look` and `mcstudio.codegen.shaders`, looked at in the real game | Done |
 | Visual Editors -- APIs | `mcstudio.visual` -- every editor in section 5, with undo and previews | Done |
 | Visual Editors -- Panels, sync with code | -- | Not started (Layer 6) |
 | Testing Environment | -- | Not started (Layer 8) |
@@ -332,7 +339,7 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1558 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
+1632 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
 
 *Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 

@@ -1,12 +1,12 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.5.2 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.5.3 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.5.2)
+## Where We Are (v0.5.3)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1558 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1632 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -17,7 +17,8 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Th
 - Quilt export: quilt.mod.json, Quilt's own library (QSL) where it exists and Fabric API on Quilt Loader where it doesn't yet, ModContainer initializer, event callbacks, JSON config, advancements
 - Architectury export: one Gradle project with a common module and a module per loader, Architectury API registries, events, networking and screens, attachments through @ExpectPlatform, biome changes in each loader's own way
 - Data pack export: recipes, loot tables, tags, worldgen JSONs, advancements
-- Resource pack export: pack.mcmeta, blockstate/model JSONs, lang file, textures, sounds.json
+- Resource pack export: pack.mcmeta, blockstate/model JSONs, lang file, textures, sounds.json, shaders
+- Blocks with a picture on each side, other looks for any block and any of its states, and color filters for the whole world
 - Textures: draw them in the Studio, or get placeholders (stdlib-only PNG reader and writer)
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
@@ -70,6 +71,9 @@ Build the editor logic as Python APIs that manipulate the model programmatically
 | GUI editor API (drag with snapping and guides, slot and field binding, button wiring to packets) | Medium | **Done** (`mcstudio.visual.ScreenEditor`) |
 | Particle editor API (shapes, gradient, sliders, preview with the game's own physics) | Medium | **Done** (`mcstudio.visual.ParticleEditor`) |
 | Texture editor with live preview (paint tools, templates, on the block, in the hand, on a mob) | Medium | **Done** (`mcstudio.visual.TextureEditor`) |
+| A picture for each side of a block | Small | **Done** (`BlockEditor.set_sides`, and the "Side" menu in the window) |
+| Block looks: models, turns and chance for every state, Minecraft's blocks too | Medium | **Done** (`mcstudio.visual.LookEditor`) |
+| Colors of the world, and shaders of your own in resource packs and mods | Medium | **Done** (`mcstudio.visual.ColorEditor`, `mcstudio.codegen.shaders`) |
 | Seed scrubbing (biome map per seed, teleport to biome transitions) | Medium | **Done** (`mcstudio.visual.SeedScrubber`) |
 | Settings mode for server owners (a mod's config with explanations and limits, no code) | Medium | **Done** (`mcstudio.visual.ServerFolder`, `mcstudio server`) |
 | Java data generation classes (`RecipeProvider`, `LootTableProvider`) for people who go on in code | Medium | **Done** (`mcstudio.codegen.datagen`, `gradle generateData`) |
@@ -217,7 +221,7 @@ Each layer is a usable product on its own:
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
-- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation.
+- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation. v0.5.3 adds a picture for each side of a block, looks for blocks, and shaders.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.

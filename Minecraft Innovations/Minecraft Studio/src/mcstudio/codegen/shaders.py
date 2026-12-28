@@ -29,13 +29,13 @@ def filter_shaders(look: ColorFilter, version: McVersion) -> dict[str, str]:
         FOG: _fog(look, version),
         "core/position.vsh": _sky_shape(version),
         "core/position.fsh": _SKY,
-        # Sun, moon and world border
+        # The world border, and until 1.21.1 the sun and the moon
         "core/position_tex.fsh": _simple("uniform sampler2D Sampler0;\n", "in vec2 texCoord0;\n", "texture(Sampler0, texCoord0)", "color.a == 0.0", "studio_light(color * ColorModulator)"),
         # The colors of a sunrise
         "core/position_color.fsh": _simple("", "in vec4 vertexColor;\n", "vertexColor", "color.a == 0.0", "studio_see(color * ColorModulator)"),
-        # The sky of the End
+        # The sky of the End, and since 1.21.2 the sun and the moon
         "core/position_tex_color.fsh": _simple(
-            "uniform sampler2D Sampler0;\n", "in vec2 texCoord0;\nin vec4 vertexColor;\n", "texture(Sampler0, texCoord0) * vertexColor", invisible, "studio_see(color * ColorModulator)"),
+            "uniform sampler2D Sampler0;\n", "in vec2 texCoord0;\nin vec4 vertexColor;\n", "texture(Sampler0, texCoord0) * vertexColor", invisible, "studio_light(color * ColorModulator)"),
         "core/rendertype_translucent_moving_block.fsh": _simple(
             "uniform sampler2D Sampler0;\n", "in vec4 vertexColor;\nin vec2 texCoord0;\n", "texture(Sampler0, texCoord0) * vertexColor", "", "studio_see(color * ColorModulator)"),
         "core/rendertype_lightning.fsh": _simple(
