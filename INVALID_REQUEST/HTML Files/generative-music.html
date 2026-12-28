@@ -981,6 +981,7 @@
                 currentStep = 0;
             }
             isPlaying = true;
+            document.getElementById('start-overlay').classList.add('hidden'); // Whichever way it was started
 
             schedulerInterval = setInterval(scheduleNotes, 25);
 
@@ -1046,7 +1047,6 @@
         const startOverlay = document.getElementById('start-overlay');
         startOverlay.addEventListener('click', () => {
             if (isPlaying) return;
-            startOverlay.classList.add('hidden');
             startMusic();
         });
         startOverlay.addEventListener('keydown', (e) => {
