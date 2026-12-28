@@ -1,0 +1,113 @@
+name: Minecraft Studio for Windows
+
+# Builds mcstudio.exe, starts it, and tries out the whole window.
+# Pushing a tag such as mcstudio-v0.5.1 also makes a release with it.
+
+on:
+  push:
+    tags: ["mcstudio-v*"]
+  pull_request:
+    paths:
+      - "Minecraft Innovations/Minecraft Studio/**"
+      - "tests/mcstudio/**"
+      - ".github/workflows/mcstudio-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: Minecraft Innovations/Minecraft Studio
+
+jobs:
+  build:
+    name: Build and try mcstudio.exe
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(python -c "import sys; sys.path.insert(0, 'src'); import mcstudio; print(mcstudio.__version__)")
+          test "$GITHUB_REF_NAME" = "mcstudio-v$version" || { echo "The tag is $GITHUB_REF_NAME, but the Studio is $version"; exit 1; }
+      - name: Install
+        run: pip install -e . pytest pyinstaller==6.22.3
+      - name: Run the tests on Windows
+        run: python -m pytest ../../tests/mcstudio/ -q
+      - name: Build
+        run: pyinstaller packaging/mcstudio.spec
+      - name: Move it away from Python
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/try" && cp dist/mcstudio.exe "$RUNNER_TEMP/try/"
+      - name: Use it in a terminal
+        shell: bash
+        working-directory: ${{ runner.temp }}/try
+        run: |
+          export PATH="/c/Windows/System32:/usr/bin"
+          ./mcstudio.exe --version
+          ./mcstudio.exe new shiny --name "Shiny Things"
+          ./mcstudio.exe add-block shiny.json ruby_ore
+          ./mcstudio.exe validate shiny.json
+          ./mcstudio.exe export shiny.json fabric --output out
+          test -f out/shiny-fabric/build.gradle
+      - name: Try the whole window
+        shell: bash
+        working-directory: ${{ runner.temp }}/try
+        run: ./mcstudio.exe window --check check
+      - name: Double-click it, and take a picture
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/try
+        run: |
+          Start-Process ./mcstudio.exe
+          $title = $null
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            $title = (Get-Process mcstudio -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "*Minecraft Studio*").MainWindowTitle
+            if ($title) { break }
+          }
+          if (-not $title) { throw "The window never showed up" }
+          Write-Output "The window is called: $title"
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($size.Location, [System.Drawing.Point]::Empty, $size.Size)
+          $picture.Save("$PWD/window.png")
+          Stop-Process -Name mcstudio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcstudio-windows
+          path: |
+            ${{ runner.temp }}/try/mcstudio.exe
+            ${{ runner.temp }}/try/window.png
+            ${{ runner.temp }}/try/check/report.txt
+
+  release:
+    name: Release it
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcstudio-windows
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" mcstudio.exe --verify-tag \
+            --title "Minecraft Studio ${GITHUB_REF_NAME#mcstudio-v}" \
+            --notes "Download \`mcstudio.exe\` and double-click it. It needs no Python and no installation. It opens with the Studio's own test mod, so there is something to look at right away. Windows may warn you that it doesn't know the publisher, because the file isn't signed."
