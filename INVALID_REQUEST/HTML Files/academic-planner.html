@@ -485,7 +485,7 @@
         <p class="credit">
             Template created by Taylor University student Charles Harrell Johnson III
         </p>
-    </div>
+    </main>
 
     <!-- Import Modal -->
     <div class="modal" id="import-modal">
@@ -710,12 +710,25 @@
 
         // Save to localStorage
         function saveData() {
-            localStorage.setItem('academicSchedule', JSON.stringify(assignments));
+            clearTimeout(saveTimeout);
+            saveTimeout = null;
+            try {
+                localStorage.setItem('academicSchedule', JSON.stringify(assignments));
+            } catch (e) {
+                showSaveStatus("Couldn't save! Export your schedule to keep it.");
+                return;
+            }
             showSaveStatus('Saved!');
         }
 
+        // Closing the page right after typing must not lose the last words
+        window.addEventListener('pagehide', () => {
+            if (document.activeElement) document.activeElement.blur();
+            if (saveTimeout) saveData();
+        });
+
         // Auto-save with debounce
-        let saveTimeout;
+        let saveTimeout = null;
         function autoSave() {
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
@@ -740,8 +753,11 @@
             if (saved) {
                 try {
                     assignments = JSON.parse(saved);
+                    if (!Array.isArray(assignments)) throw new Error('Not a list');
                 } catch (e) {
+                    // Unreadable, but not ours to throw away: set it aside before anything is saved over it
                     assignments = [];
+                    try { localStorage.setItem('academicSchedule-unreadable', saved); } catch (full) { /* No room for a copy */ }
                 }
             }
 
@@ -816,7 +832,13 @@
             try {
                 const parsed = JSON.parse(data);
                 if (Array.isArray(parsed)) {
-                    assignments = parsed;
+                    // Every row gets all its fields and a new ID, also when the file has none
+                    const fields = ['abbreviation', 'className', 'assignment', 'dueDate', 'dueTime'];
+                    assignments = parsed.filter(row => row && typeof row === 'object').map(row => {
+                        const item = createAssignment();
+                        fields.forEach(field => { item[field] = String(row[field] ?? ''); });
+                        return item;
+                    });
                     renderTable();
                     saveData();
                     closeImportModal();
