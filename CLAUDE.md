@@ -78,6 +78,9 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **A new Minecraft means all of it** — For every new version, go through everything in the game (data, pictures, models, sounds, shaders, structures, commands, names and the code our mods call) and check it against everything the Studio makes and reads. Do that first, before fixing single things. All the loaders and Architectury have to match, wherever it matters.
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
+- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric is done for 1.21.11 and 26.4.1. Then come NeoForge, Forge, Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
+- **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing.
+- **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
 - **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
@@ -98,6 +101,8 @@ Claude's own, so they don't happen twice:
 - **Asked and kept going** — Claude asked Charlie a question and went on to the next step without waiting.
 - **Too much at once** — Long runs of work with long reports made it hard for Charlie to step in.
 - **The wrong tone** — When Charlie points at a problem, fix it and say so shortly. No defending.
+- **Called Codex when Charlie didn't want it** — One long command committed, pushed, changed the PR and called Codex. Charlie's "don't have codex do anything yet" had to wait in the queue, and stopping came too late. That's where the pausing rules in the Style Notes come from.
+- **Pushed with a known difference** — Claude had seen that one sentence in the exports was different and pushed anyway. CI went red. Fix it first, or say so first.
 
 ## Commit & Push Strategy
 
@@ -217,5 +222,9 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - **Talk light** — "I got these three things done: x, y, z. What do you think?" Details are fine, heaviness isn't: no judging words, no long confessions about a mistake. Say it, fix it, move on.
 - **No fire hose** — One thing at a time, then stop, so Charlie can step in. Choices that are Charlie's get asked before the work goes on.
 - **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on. Ask it once: when a GitHub ping comes in before the answer, don't ask again.
+- **Small commands** — Charlie's messages wait until the running command is done, and Stop breaks it halfway. So keep commands short, and don't chain things that belong to different steps. That way there's room to step in.
+- **Big steps on their own** — Pushing, changing a PR, calling Codex and merging are each a command of their own. Say in a few words what's next right before it, and read any new message first.
+- **Pausing** — When Charlie says pause, or that usage limits are close: finish the small step you're in, save the work on GitHub, say where things are, and stop. Start nothing new until Charlie says go on.
+- **"No Codex" means a draft** — When Charlie doesn't want Codex yet, keep the PR a draft and don't mark it ready. Codex starts when a PR is opened or marked ready. Charlie says when it's time.
 - **Keep it simple** — Say things short and plain, so Charlie gets a chance to speak.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
