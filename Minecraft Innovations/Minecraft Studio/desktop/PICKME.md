@@ -71,7 +71,7 @@ Layer 4 goes in four steps:
 - [x] The mod data moves to Kotlin
 - [x] The exporters move to Kotlin, all 7 of them. Each makes the same files as the Python one
 - [x] Adding things in the window: blocks, items, mobs and recipes, and editing lists
-- [x] Your own keyboard shortcuts, and everything for the v0.6.0 release. Charlie makes the release itself
+- [x] Your own keyboard shortcuts, and everything for the v0.6.0 release. Charlie makes the release itself, and did on 2026-12-28
 
 With Java 21 and Gradle 8.14: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
