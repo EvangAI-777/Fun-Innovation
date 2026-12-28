@@ -410,8 +410,9 @@ noteUpdatedEvent.OnClientEvent:Connect(function(action, authorName, noteId, note
         -- Resolve pending folder ID for the local player
         if authorName == player.Name then
             for _, f in myFolders do
-                if f.id == "pending" and f.name == noteTitle then
+                if f.id == "pending" then
                     f.id = noteId
+                    f.name = noteTitle  -- the filtered name, like on the door
                     break
                 end
             end

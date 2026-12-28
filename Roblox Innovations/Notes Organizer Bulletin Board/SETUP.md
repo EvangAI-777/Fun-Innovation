@@ -1,6 +1,6 @@
 # Notes Organizer Bulletin Board -- Studio Setup
 
-**Version 1.0.3** -- Multi-player room overlap fix, pending folder ID resolution, position input validation, DataStore error logging
+**Version 1.0.4** -- Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
 
 ## Overview
 
