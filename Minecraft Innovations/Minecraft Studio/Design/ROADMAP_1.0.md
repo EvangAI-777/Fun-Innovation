@@ -1,12 +1,12 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.5.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.5.1 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.5.0)
+## Where We Are (v0.5.1)
 
-Layers 1-3 are complete. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1377 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1406 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -76,10 +76,11 @@ Before the Java/Kotlin transition, the Python export engine ships as `mcstudio.e
 
 | Task | Effort | Priority |
 |------|--------|----------|
-| PyInstaller/Nuitka build configuration | Small | Critical |
-| GitHub Actions workflow: build + upload release artifact | Small | Critical |
-| GitHub Release automation on tag push | Small | High |
-| Smoke tests for the built binary | Small | High |
+| A first window: project tree, pictures, properties, new/open/save, undo, check and export | Medium | ✓ Done |
+| PyInstaller/Nuitka build configuration | Small | ✓ Done (PyInstaller) |
+| GitHub Actions workflow: build + upload release artifact | Small | ✓ Done |
+| GitHub Release automation on tag push | Small | ✓ Done, waiting for the first `mcstudio-v*` tag |
+| Smoke tests for the built binary | Small | ✓ Done: the terminal, the whole window, and a double-click |
 
 ### Language Transition Point
 
@@ -171,7 +172,7 @@ The Python model and export engine remain as the reference implementation and ca
 | 1 | v0.3.0 | **Done** -- entity/worldgen codegen, lang, tags, creative tabs |
 | 2 | v0.4.0 | **Done** -- events, configs, advancements, Quilt, resource pack |
 | 3 | v0.5.0 | **Done** -- headless editor APIs, validation, undo |
-| Binary | v0.5.x | CI-built `mcstudio.exe` desktop IDE via PyInstaller/Nuitka |
+| Binary | v0.5.x | **First window done (v0.5.1)** -- CI-built `mcstudio.exe` desktop IDE via PyInstaller |
 | 4 | v0.6.0 | Java/Kotlin port, desktop app shell, Explorer/Properties |
 | 5 | v0.7.0 | Code editor with ECJ, autocomplete |
 | 6 | v0.8.0 | Visual editor GUIs, bidirectional sync |
@@ -196,8 +197,8 @@ Each layer is a usable product on its own:
 
 - **v0.3.0** -- **Shipped.** Complete CLI tool for generating mod projects with entity/worldgen codegen, lang files, tags, and creative tabs.
 - **v0.4.0** -- **Shipped.** Abstraction layer with events, configs, advancements, sounds, commands, block entities, data attachments, packets, screens, and Quilt, Architectury and resource pack exporters. 7 export targets.
-- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1377 tests.
-- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases.
+- **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1406 tests.
+- **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. Downloadable from GitHub Releases once a version is tagged. The first window is in v0.5.1.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
