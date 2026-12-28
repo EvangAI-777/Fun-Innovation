@@ -11,7 +11,7 @@ INVALID_REQUEST/          — Original 7 projects (HTML apps + Python CLI tools)
 Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
-  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.2)
+  Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.5.3)
     desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
@@ -23,7 +23,7 @@ OMNI INNOVATIONS/
   The Kitchen/            — First-person horror game, two levels (HTML/JS + bundled three.js, v0.3.0)
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
-tests/                    — All test suites (2778 tests across 7 suites)
+tests/modular/            — Pulls every project out on its own and tests it (each project's tests are in its own tests/ folder)
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -31,14 +31,14 @@ tests/                    — All test suites (2778 tests across 7 suites)
 
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
-make test             # Run all 7 test suites (2778 tests)
+make test             # Run all 7 test suites (2939 tests)
 make test-geovox      # GeoVox tests (89 tests)
-make test-roblox      # Roblox static analysis (125 tests)
+make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (70 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1558 tests)
-make test-omniversal  # Omniversal suite (464 tests)
-make test-modular     # Every project works when pulled out on its own (45 tests)
+make test-mcstudio    # Minecraft Studio tests (1632 tests)
+make test-omniversal  # Omniversal suite (465 tests)
+make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -58,7 +58,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Roblox rules** — Text that players write goes through Roblox's filter before anybody else sees it, and private text only goes to its writer. A save that can't be read is never overwritten. Nobody has played the games in Studio yet: what needs a person is in `FUNME.md` and in each `SETUP.md`. Tick things off there.
 - **Compose Desktop** — Charlie picked it over JavaFX for Minecraft Studio's Layer 4 and everything after it.
 - **Python packages** — GeoVox, AutoMuse, and Minecraft Studio are installable packages with CLI entry points (`geovox`, `automuse`, `mcstudio`).
-- **Tests live in `tests/`** — All test files are in the top-level `tests/` directory, organized by project. AutoMuse and Minecraft Studio tests must run from their package directory (see Makefile).
+- **Tests live with their project** — Each project has a `tests/` folder of its own, so they come along when somebody pulls it out. Run them from the project's folder (see Makefile). Only the tests of the whole repo are in the top-level `tests/modular/`. The 7 Roblox games each have the same `pretend_roblox.luau`, `pretend_roblox.py` and `test_scripts.py`: change one, and copy it to the other six.
 
 ## CI & Deployment
 

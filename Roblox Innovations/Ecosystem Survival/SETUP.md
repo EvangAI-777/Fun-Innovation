@@ -131,7 +131,7 @@ Nobody has played this in Roblox Studio yet. [How the seven games were checked i
 - [ ] Play a herbivore and a predator for 10 minutes each. Is it too easy, or too hard?
 - [ ] Play a plant for 10 minutes. Is standing still fun? Do you look out from the top as you grow?
 - [ ] Two plants next to each other: does growing taller really feel like a race?
-- [ ] Does the ecosystem feel alive after half an hour? (In a pretend Roblox it did, 6 times out of 6. Before 1.1.0 every animal was gone after ten minutes.)
+- [ ] Does the ecosystem feel alive after half an hour? (In a pretend Roblox it does, every time the tests run. Before 1.1.0 every animal was gone after ten minutes.)
 - [ ] What happens when you run out of energy: red screen, then back after 5 seconds?
 - [ ] Can you play it on a phone? The buttons are there, but nobody has pressed them.
 
