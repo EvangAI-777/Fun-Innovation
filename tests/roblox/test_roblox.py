@@ -137,6 +137,33 @@ class TestDeprecatedAPIs:
 
 
 # ---------------------------------------------------------------------------
+# Roblox's own rules
+# ---------------------------------------------------------------------------
+
+def server_source(project: str) -> str:
+    return "\n".join(read(f) for f in luau_files(project) if f.stem.endswith("Server"))
+
+
+class TestRobloxRules:
+    """What create.roblox.com/docs asks of every game."""
+
+    @pytest.mark.parametrize("project", PROJECTS)
+    def test_written_text_gets_filtered(self, project: str):
+        """Roblox removes games that show players unfiltered text."""
+        if any('Instance.new("TextBox")' in read(f) for f in luau_files(project)):
+            src = server_source(project)
+            assert "FilterStringAsync(" in src and "GetNonChatStringForBroadcastAsync(" in src
+
+    @pytest.mark.parametrize("project", PROJECTS)
+    def test_unreadable_save_is_never_replaced(self, project: str):
+        """When the DataStore can't be read, the player's real save has to survive."""
+        src = server_source(project)
+        if "SetAsync(" in src:
+            save = src[src.index("local function savePlayerData("):src.index("SetAsync(")]
+            assert re.search(r"if not data or \S*unreadable\S* then return end", save)
+
+
+# ---------------------------------------------------------------------------
 # Config value sanity checks
 # ---------------------------------------------------------------------------
 

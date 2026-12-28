@@ -420,7 +420,7 @@ end
 -- Build sticky note on desk
 ------------------------------------------------------------------------
 
-function Manager.buildStickyNote(assignment: any, deskPart: Part, slotIndex: number): Part
+function Manager.buildStickyNote(assignment: any, deskPart: Part, slotIndex: number, shown: { [string]: string }): Part
     -- Arrange notes in a grid on the desk surface
     local cols = 2
     local row = math.floor((slotIndex - 1) / cols)
@@ -492,7 +492,7 @@ function Manager.buildStickyNote(assignment: any, deskPart: Part, slotIndex: num
     abbrevLabel.Size = UDim2.new(0.9, 0, 0, 20)
     abbrevLabel.BackgroundTransparency = 1
     abbrevLabel.TextColor3 = Color3.fromRGB(30, 30, 30)
-    abbrevLabel.Text = assignment.abbreviation or ""
+    abbrevLabel.Text = shown.abbreviation
     abbrevLabel.TextSize = 16
     abbrevLabel.Font = Enum.Font.BuilderSansBold
     abbrevLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -504,7 +504,7 @@ function Manager.buildStickyNote(assignment: any, deskPart: Part, slotIndex: num
     nameLabel.Size = UDim2.new(0.9, 0, 0, 30)
     nameLabel.BackgroundTransparency = 1
     nameLabel.TextColor3 = Color3.fromRGB(40, 40, 40)
-    nameLabel.Text = assignment.assignment or ""
+    nameLabel.Text = shown.assignment
     nameLabel.TextSize = 13
     nameLabel.Font = Enum.Font.BuilderSans
     nameLabel.TextWrapped = true
@@ -517,7 +517,7 @@ function Manager.buildStickyNote(assignment: any, deskPart: Part, slotIndex: num
     dateLabel.Size = UDim2.new(0.9, 0, 0, 16)
     dateLabel.BackgroundTransparency = 1
     dateLabel.TextColor3 = Color3.fromRGB(60, 60, 60)
-    dateLabel.Text = if assignment.dueDate ~= "" then ("Due: " .. assignment.dueDate) else ""
+    dateLabel.Text = if shown.dueDate ~= "" then ("Due: " .. shown.dueDate) else ""
     dateLabel.TextSize = 11
     dateLabel.Font = Enum.Font.BuilderSans
     dateLabel.LayoutOrder = 3

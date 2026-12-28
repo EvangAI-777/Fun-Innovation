@@ -86,6 +86,7 @@ Config.DueSoonThreshold = 86400 * 2 -- 2 days
 ------------------------------------------------------------------------
 
 Config.MaxAssignmentsPerPlayer = 50
+Config.HiddenText = "(hidden)" -- shown when Roblox can't filter a text
 Config.MaxClassNameLength = 60
 Config.MaxAssignmentNameLength = 100
 Config.MaxAbbrevLength = 20

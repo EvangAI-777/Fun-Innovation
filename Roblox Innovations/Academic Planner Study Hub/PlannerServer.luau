@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("PlannerConfig"))
@@ -128,34 +129,78 @@ for i = 1, Config.MaxStudyRooms do
 end
 
 ------------------------------------------------------------------------
+-- Text filtering
+------------------------------------------------------------------------
+
+-- Roblox removes games that show unfiltered text of one player to others:
+-- https://create.roblox.com/docs/ui/text-filtering
+-- The saves keep what was written, and everybody sees the filtered version.
+local filteredTexts: { [number]: { [string]: string } } = {}  -- userId -> written -> filtered
+
+-- Asks Roblox once per text. Yields, and the writer has to be in the game.
+local function filterText(player: Player, text: string)
+    local known = filteredTexts[player.UserId]
+    if not known or text == "" or known[text] then return end
+    local ok, result = pcall(function()
+        return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+    end)
+    if ok then
+        known[text] = result
+    else
+        warn("[StudyHub] Failed to filter a text of " .. player.Name .. ": " .. tostring(result))
+    end
+end
+
+-- What everybody may see. A text that couldn't be filtered stays hidden.
+local function visibleText(userId: number, text: string): string
+    if text == "" then return "" end
+    local known = filteredTexts[userId]
+    return known and known[text] or Config.HiddenText
+end
+
+-- Cuts a text without leaving half a character, which couldn't be saved
+local function cutText(text: string, most: number): string
+    text = string.sub(text, 1, most)
+    local length, broken = utf8.len(text)
+    return if length then text else string.sub(text, 1, broken - 1)
+end
+
+------------------------------------------------------------------------
 -- Data persistence
 ------------------------------------------------------------------------
 
+-- Players whose save couldn't be read. They play with an empty one, and it never replaces the real one
+local unreadableSaves: { [number]: boolean } = {}
+
 local function loadPlayerData(player: Player): any
     local key = "planner_" .. tostring(player.UserId)
-    local success, data = pcall(function()
-        return plannerStore:GetAsync(key)
-    end)
-
-    if not success then
-        warn("[StudyHub] Failed to load data for " .. player.Name .. ": " .. tostring(data))
-    elseif data then
-        local parsed = Manager.deserialize(data)
-        if parsed then return parsed end
+    local success, data
+    for attempt = 1, 3 do
+        success, data = pcall(function()
+            return plannerStore:GetAsync(key)
+        end)
+        if success or attempt == 3 then break end
+        task.wait(2 ^ attempt)
     end
 
+    if success and data == nil then
+        return Manager.newPlayerData()  -- somebody new
+    end
+    local parsed = if success then Manager.deserialize(data) else nil
+    if parsed then return parsed end
+
+    unreadableSaves[player.UserId] = true
+    warn("[StudyHub] Failed to load data for " .. player.Name .. ", so nothing gets saved this time: " .. tostring(data))
     return Manager.newPlayerData()
 end
 
 local function savePlayerData(player: Player)
     local data = playerDataCache[player.UserId]
-    if not data then return end
+    if not data or unreadableSaves[player.UserId] then return end
 
     local key = "planner_" .. tostring(player.UserId)
-    local serialized = Manager.serialize(data)
-
     local ok, err = pcall(function()
-        plannerStore:SetAsync(key, serialized)
+        plannerStore:SetAsync(key, Manager.serialize(data))
     end)
     if not ok then
         warn("[StudyHub] Failed to save data for " .. player.Name .. ": " .. tostring(err))
@@ -172,20 +217,14 @@ local function getDeskPart(dormIndex: number): Part?
     return model:FindFirstChild("DeskTop")
 end
 
+local deskBuilds: { [number]: number } = {}  -- userId -> how often the desk was built, to know the newest
+
 local function rebuildPlayerDesk(player: Player)
     local data = playerDataCache[player.UserId]
     if not data then return end
 
     local dormIndex = playerDorms[player.UserId]
     if not dormIndex then return end
-
-    -- Remove old sticky notes for this player
-    for _, a in data.assignments do
-        if stickyNoteModels[a.id] then
-            stickyNoteModels[a.id]:Destroy()
-            stickyNoteModels[a.id] = nil
-        end
-    end
 
     local desk = getDeskPart(dormIndex)
     if not desk then return end
@@ -209,10 +248,32 @@ local function rebuildPlayerDesk(player: Player)
         return (a.created or 0) < (b.created or 0)
     end)
 
+    -- Filtering takes a moment. If the desk changed in the meantime, a newer build is on its way
+    local build = (deskBuilds[player.UserId] or 0) + 1
+    deskBuilds[player.UserId] = build
     for i, assignment in sorted do
         if i > 8 then break end -- max 8 on desk
-        local note = Manager.buildStickyNote(assignment, desk, i)
-        stickyNoteModels[assignment.id] = note
+        filterText(player, assignment.abbreviation)
+        filterText(player, assignment.assignment)
+        filterText(player, assignment.dueDate)
+    end
+    if playerDataCache[player.UserId] ~= data or deskBuilds[player.UserId] ~= build then return end
+
+    -- Remove old sticky notes for this player
+    for _, a in data.assignments do
+        if stickyNoteModels[a.id] then
+            stickyNoteModels[a.id]:Destroy()
+            stickyNoteModels[a.id] = nil
+        end
+    end
+
+    for i, assignment in sorted do
+        if i > 8 then break end
+        stickyNoteModels[assignment.id] = Manager.buildStickyNote(assignment, desk, i, {
+            abbreviation = visibleText(player.UserId, assignment.abbreviation),
+            assignment = visibleText(player.UserId, assignment.assignment),
+            dueDate = visibleText(player.UserId, assignment.dueDate),
+        })
     end
 end
 
@@ -229,7 +290,7 @@ local function updateLibraryBoard()
             local classSet = {}
             for _, a in data.assignments do
                 if a.abbreviation and a.abbreviation ~= "" and not a.completed then
-                    classSet[a.abbreviation] = true
+                    classSet[visibleText(userId, a.abbreviation)] = true
                 end
             end
             local classes = {}
@@ -255,6 +316,8 @@ end
 
 local function onPlayerAdded(player: Player)
     local data = loadPlayerData(player)
+    if not player.Parent then return end  -- left while it was loading
+    filteredTexts[player.UserId] = {}
     playerDataCache[player.UserId] = data
 
     -- Assign a dorm room
@@ -268,6 +331,9 @@ local function onPlayerAdded(player: Player)
 
     -- Build desk sticky notes
     rebuildPlayerDesk(player)
+    for _, a in table.clone(data.assignments) do
+        filterText(player, a.abbreviation)  -- the library shows these
+    end
 
     -- Update library board
     updateLibraryBoard()
@@ -303,7 +369,10 @@ local function onPlayerRemoving(player: Player)
     end
 
     playerDorms[player.UserId] = nil
+    deskBuilds[player.UserId] = nil
     playerDataCache[player.UserId] = nil
+    filteredTexts[player.UserId] = nil
+    unreadableSaves[player.UserId] = nil
 
     updateLibraryBoard()
 end
@@ -393,11 +462,15 @@ createAssignmentEvent.OnServerEvent:Connect(function(player, abbreviation, class
     if type(dueDate) ~= "string" then dueDate = "" end
     if type(dueTime) ~= "string" then dueTime = "" end
 
-    abbreviation = string.sub(abbreviation, 1, Config.MaxAbbrevLength)
-    className = string.sub(className, 1, Config.MaxClassNameLength)
-    assignmentName = string.sub(assignmentName, 1, Config.MaxAssignmentNameLength)
-    dueDate = string.sub(dueDate, 1, 20)
-    dueTime = string.sub(dueTime, 1, 20)
+    abbreviation = cutText(abbreviation, Config.MaxAbbrevLength)
+    className = cutText(className, Config.MaxClassNameLength)
+    assignmentName = cutText(assignmentName, Config.MaxAssignmentNameLength)
+    dueDate = cutText(dueDate, 20)
+    dueTime = cutText(dueTime, 20)
+
+    filterText(player, abbreviation)
+    -- A lot can happen while Roblox filters
+    if playerDataCache[player.UserId] ~= data or #data.assignments >= Config.MaxAssignmentsPerPlayer then return end
 
     local assignment = {
         id = Manager.generateId(),
@@ -439,7 +512,11 @@ updateAssignmentEvent.OnServerEvent:Connect(function(player, assignmentId, field
         dueDate = 20,
         dueTime = 20,
     }
-    value = string.sub(value, 1, maxLens[field] or 100)
+    value = cutText(value, maxLens[field] or 100)
+    if field == "abbreviation" then
+        filterText(player, value)
+        if playerDataCache[player.UserId] ~= data then return end
+    end
 
     for _, a in data.assignments do
         if a.id == assignmentId then
@@ -504,6 +581,9 @@ end
 ------------------------------------------------------------------------
 
 requestDataEvent.OnServerInvoke = function(player)
+    while player.Parent and not playerDataCache[player.UserId] do
+        task.wait(0.1)  -- the client can be faster than the DataStore
+    end
     local data = playerDataCache[player.UserId]
     if not data then return nil end
     return Manager.serialize(data)

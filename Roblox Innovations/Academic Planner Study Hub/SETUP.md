@@ -1,6 +1,6 @@
 # Academic Planner Study Hub -- Studio Setup
 
-**Version 1.0.3** -- DataStore error logging added (save/load failures now `warn()` instead of silently discarding)
+**Version 1.0.4** -- Everybody sees filtered text only, as Roblox requires. A save that can't be read never gets replaced
 
 ## Overview
 
