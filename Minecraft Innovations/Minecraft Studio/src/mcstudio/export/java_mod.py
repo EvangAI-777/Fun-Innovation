@@ -21,6 +21,7 @@ from mcstudio.codegen.particles import generate_particle_class
 from mcstudio.codegen.potions import generate_brewing_class
 from mcstudio.codegen.recipes import generate_recipe_class, nbt_serializers, wrap_with_nbt
 from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.newer_java import newer_java
 from mcstudio.codegen.network import (
     generate_client_network_class, generate_network_class, generate_packet_class,
 )
@@ -36,6 +37,7 @@ from mcstudio.model.project import ModProject
 from .base import _full_name, _tag_table, Exporter, full_block_id, full_entity_id, full_item_id, full_sound_id
 
 GRADLE_VERSION = "8.14.3"
+NEWER_GRADLE_VERSION = "9.9.4"  # for Minecraft 1.21.11 and up
 
 
 def groovy_string(text: str) -> str:
@@ -68,7 +70,7 @@ class JavaModExporter(Exporter):
             self.root / "gradle" / "wrapper" / "gradle-wrapper.properties",
             "distributionBase=GRADLE_USER_HOME\n"
             "distributionPath=wrapper/dists\n"
-            f"distributionUrl=https\\://services.gradle.org/distributions/gradle-{GRADLE_VERSION}-bin.zip\n"
+            f"distributionUrl=https\\://services.gradle.org/distributions/gradle-{NEWER_GRADLE_VERSION if self.mc.newer else GRADLE_VERSION}-bin.zip\n"
             "zipStoreBase=GRADLE_USER_HOME\n"
             "zipStorePath=wrapper/dists\n",
         )
@@ -94,7 +96,7 @@ class JavaModExporter(Exporter):
         if project.particles:
             self._write_particle_registry()
             for particle in project.particles:
-                self._write_java(particle.java_class_name, generate_particle_class(particle, self.pkg), "client")
+                self._write_java(particle.java_class_name, generate_particle_class(particle, self.pkg, self.mc), "client")
         if project.entities:
             self._write_entities()
         if self._has_client_class():
@@ -108,14 +110,14 @@ class JavaModExporter(Exporter):
             )
         if project.attachments:
             for attachment in project.attachments:
-                self._write_java(attachment.java_class_name, generate_data_class(attachment, self.pkg, loader))
+                self._write_java(attachment.java_class_name, generate_data_class(attachment, self.pkg, loader, self.mc))
             self._write_java(
                 f"{self.cls}Attachments",
                 generate_attachments_class(project.attachments, self.pkg, self.cls, loader, self.mc),
             )
         for screen in project.screens:
             block = block_of(project, screen)
-            self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get))
+            self._write_java(screen.menu_class_name, generate_menu_class(screen, block, self.pkg, self.cls, self.get, self.mc))
             self._write_java(
                 screen.screen_class_name, generate_screen_class(screen, block, self.pkg, self.cls, self.mc, self.project.packets), "client",
             )
@@ -267,7 +269,8 @@ tasks.register('generateData', Copy) {{
         return wrap_with_nbt(project, recipe, data) if recipe.result_nbt and not version.modern else data
 
     def _brews(self) -> bool:
-        return any(isinstance(r, BrewingRecipe) for r in self.project.recipes)
+        """Whether the mod needs Java for its brewing. 26.4 has recipe files for it."""
+        return not self.mc.newest and any(isinstance(r, BrewingRecipe) for r in self.project.recipes)
 
     def _write_brewing(self, sub_package: str = "") -> None:
         """Every loader has its own way to add brewing recipes."""
@@ -288,7 +291,7 @@ tasks.register('generateData', Copy) {{
 
     def _write_java(self, name: str, code: str, sub_package: str = "") -> None:
         folder = self.module / "src" / "main" / "java" / self.pkg.replace(".", "/") / sub_package
-        self._write_file(folder / f"{name}.java", code)
+        self._write_file(folder / f"{name}.java", newer_java(code, self.mc))
 
     def _writer(self, *imports: str, sub_package: str = "") -> JavaWriter:
         w = JavaWriter()

@@ -82,7 +82,7 @@ class TestEveryTarget:
         assert items.is_dir() == McVersion(target[1]).at_least("1.21.4")
 
     def test_java_release(self, exports, target):
-        expected = "21" if target[1].startswith("1.21") else "17"
+        expected = "25" if target[1].startswith("26") else "21" if target[1].startswith("1.21") else "17"
         build = (exports[target] / "build.gradle").read_text()
         assert re.search(rf"(release = |of\(){expected}\b", build)
 
@@ -96,8 +96,10 @@ class TestEveryTarget:
         model = _json(root, "assets/fullmod/models/block/slick/ice-block.2.json")
         if target[0] in ("fabric", "quilt"):
             assert "render_type" not in model
-            assert re.search(r"putBlock\(FullmodBlocks\.SLICK_ICE_BLOCK_2, RenderType\.cutout\(\)\)",
-                             _java(root, "FullmodClient"))
+            # 26.4 sees the holes in the picture by itself
+            how = {"26.4.1": None, "1.21.11": r"ChunkSectionLayer\.CUTOUT"}.get(target[1], r"RenderType\.cutout\(\)")
+            found = re.search(r"putBlock\(FullmodBlocks\.SLICK_ICE_BLOCK_2, (.+)\);", _java(root, "FullmodClient"))
+            assert re.fullmatch(how, found[1]) if how else not found
         else:
             assert model["render_type"] == "minecraft:cutout"
         assert "render_type" not in _json(root, "assets/fullmod/models/block/magic_ore.json")

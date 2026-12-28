@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.potions import new_potion, write_effect_lookup
-from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, write_nbt_serializers, write_simple_type
+from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, new_serializer, write_nbt_serializers, write_simple_type
 from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import to_java_string, to_pascal_case
 from mcstudio.codegen.worldgen import generate_fabric_biome_modifications, unique_features
@@ -16,9 +16,14 @@ from .base import _register
 from .java_mod import JavaModExporter, groovy_string
 
 
+_CLIENT_REGISTRIES = "net.minecraft.client.core.registries"
+
+
 @_register
 class FabricExporter(JavaModExporter):
     versions = {
+        "26.4.1": {"fabric_api": "0.170.1+26.4.1", "loader": "0.20.1", "loom": "1.20.2"},
+        "1.21.11": {"fabric_api": "0.141.7+1.21.11", "loader": "0.20.1", "loom": "1.20.2"},
         "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.16.10", "loom": "1.9.2"},
         "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.16.10", "loom": "1.9.2"},
         "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.16.10", "loom": "1.9.2"},
@@ -41,8 +46,12 @@ class FabricExporter(JavaModExporter):
         return "".join(f"{indent}maven {{ url = '{url}' }}\n" for url in self.mavens)
 
     def _build_gradle(self) -> str:
+        # Minecraft 26.1 and up comes with its real names, so there's nothing to translate
+        named = self.mc.at_least("26.1")
+        plugin = "net.fabricmc.fabric-loom" if named else self.loom_plugin
+        mappings, dependency = ("", "implementation") if named else ("    mappings loom.officialMojangMappings()\n", "modImplementation")
         return f"""plugins {{
-    id '{self.loom_plugin}' version '{self.pins["loom"]}'
+    id '{plugin}' version '{self.pins["loom"]}'
 }}
 
 version = {groovy_string(self.project.version)}
@@ -57,9 +66,8 @@ repositories {{
 
 dependencies {{
     minecraft 'com.mojang:minecraft:{self.project.mc_version}'
-    mappings loom.officialMojangMappings()
-    modImplementation '{self.loader_artifact}:{self.pins["loader"]}'
-    modImplementation '{self._api_artifact()}'
+{mappings}    {dependency} '{self.loader_artifact}:{self.pins["loader"]}'
+    {dependency} '{self._api_artifact()}'
 }}
 
 java {{
@@ -103,7 +111,7 @@ rootProject.name = '{self.project.mod_id}'
 """
 
     def _has_client_class(self) -> bool:
-        return bool(self.project.entities or self._transparent_blocks() or self.project.screens or self.project.particles or split(self.packets)[1])
+        return bool(self.project.entities or self._transparent_blocks() and not self.mc.newest or self.project.screens or self.project.particles or split(self.packets)[1])
 
     def _entrypoints(self) -> dict[str, list[str]]:
         points = {"main": [f"{self.pkg}.{self.cls}"]}
@@ -300,7 +308,7 @@ rootProject.name = '{self.project.mod_id}'
             w.field("public static final", f"RecipeType<{recipe}>", name,
                     self._register_expr("RECIPE_TYPE", kind.type_id, new_recipe_type(self.project, kind)))
             w.field("public static final", f"RecipeSerializer<{recipe}>", f"{name}_SERIALIZER",
-                    self._register_expr("RECIPE_SERIALIZER", kind.type_id, f"new {recipe}.Serializer()"))
+                    self._register_expr("RECIPE_SERIALIZER", kind.type_id, new_serializer(kind, self.mc)))
         for name, java_class in nbt_serializers(self.project, self.mc):
             value = self._register_expr("RECIPE_SERIALIZER", name, f"new {java_class}()")
             w.field("public static final", "RecipeSerializer<?>", name.upper(), value)
@@ -417,7 +425,12 @@ rootProject.name = '{self.project.mod_id}'
             w.add_import(
                 "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry", f"{self.pkg}.{self.cls}Entities",
             )
-        if blocks:
+        if self.mc.newest:
+            pass  # 26.4 sees for itself in a block's picture that it has holes
+        elif blocks and self.mc.newer:
+            w.add_import(f"{self.pkg}.{self.cls}Blocks", "net.minecraft.client.renderer.chunk.ChunkSectionLayer")
+            w.add_import("net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap")
+        elif blocks:
             w.add_import(
                 "net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap",
                 "net.minecraft.client.renderer.RenderType", f"{self.pkg}.{self.cls}Blocks",
@@ -425,10 +438,17 @@ rootProject.name = '{self.project.mod_id}'
         w.open_block(f"public class {self.cls}Client implements ClientModInitializer")
         w.annotation("Override")
         w.open_block("public void onInitializeClient()")
-        for block in blocks:
-            w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
+        for block in blocks if not self.mc.newest else ():
+            if self.mc.newer:
+                w.line(f"BlockRenderLayerMap.putBlock({self.cls}Blocks.{block}, ChunkSectionLayer.CUTOUT);")
+            else:
+                w.line(f"BlockRenderLayerMap.INSTANCE.putBlock({self.cls}Blocks.{block}, RenderType.cutout());")
         for entity in self.project.entities:
-            w.line(f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
+            where = ""
+            if self.mc.newest:
+                w.add_import(f"{_CLIENT_REGISTRIES}.BuiltInClientRegistries")
+                where = "BuiltInClientRegistries.ENTITY_RENDERER, "
+            w.line(f"EntityRendererRegistry.register({where}{self.cls}Entities.{entity.java_constant}, {entity.java_class_name}Renderer::new);")
         for particle in self.project.particles:
             w.add_import("net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry", f"{self.pkg}.{self.cls}Particles")
             w.line(
@@ -437,7 +457,11 @@ rootProject.name = '{self.project.mod_id}'
             )
         for screen in self.project.screens:
             w.add_import("net.minecraft.client.gui.screens.MenuScreens", f"{self.pkg}.{self.cls}Screens")
-            w.line(f"MenuScreens.register({self.cls}Screens.{screen.java_constant}, {screen.screen_class_name}::new);")
+            where = ""
+            if self.mc.newest:
+                w.add_import(f"{_CLIENT_REGISTRIES}.BuiltInClientRegistries", "net.minecraft.core.WritableRegistry")
+                where = "(WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN, "
+            w.line(f"MenuScreens.register({where}{self.cls}Screens.{screen.java_constant}, {screen.screen_class_name}::new);")
         if split(self.packets)[1]:
             w.line(f"{self.cls}ClientNetwork.register();")
         w.close_block()
