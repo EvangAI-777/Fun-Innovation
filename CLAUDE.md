@@ -12,7 +12,7 @@ Roblox Innovations/       — 7 multiplayer Roblox reimaginings (Luau)
 Minecraft Innovations/
   GeoVox/                 — Voxel pipeline (Python, v0.3.0)
   Minecraft Studio/       — Mod IDE with multi-loader export (Python, v0.6.0)
-    desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop)
+    desktop/              — Its next window, Layer 4 (Kotlin, Compose Desktop), released with v0.6.0
 Audio Innovations/
   AutoMuse/               — Music composition engine (Python, v0.3.0)
 OMNI INNOVATIONS/
@@ -65,14 +65,17 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## CI & Deployment
 
 - **CI** (`.github/workflows/ci.yml`) runs on push to main/master and on PRs. Jobs: GeoVox (Python 3.10 + 3.12), Roblox, Originals, Omniversal, Modular, AutoMuse, Minecraft Studio.
+- **Node.js 24** — Every GitHub action we use runs on it, and so do the tests that run JavaScript (Originals, Omniversal, Modular). When GitHub warns that something is retiring, it shows up as a warning on the runs, even when they're green. `setup-gradle` stays on `cache-provider: basic`, the open source one.
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
 - **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
-- **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe.
+- **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe, and since v0.6.0 the new window too, as `mcstudio-window.zip`. Give Charlie the link with the tag filled in (`https://github.com/EvangAI-777/Fun-Innovation/releases/new?tag=mcstudio-v<version>`) and the text to paste, in chat. Afterwards, check that both files are there.
 - **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Mathematics, Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
 
 ## Checking Things for Real
 
 - **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **Skipped isn't passed** — When tests get skipped, say which ones and why, and see whether what's missing can be installed. Luau was one command away.
+- **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
@@ -89,6 +92,7 @@ Claude's own, so they don't happen twice:
 
 - **Wrote over the past** — While updating docs, Claude replaced older words, version histories, open questions and plans in several projects. Charlie noticed, and they were put back. Look at the removed lines before every commit.
 - **Lost three buttons** — A restyle of the Omniversal Calculator in February 2026 dropped x², |x| and ±. They came back in v1.5.0. After a restyle, count what the old version could do.
+- **Fixed one case at a time** — The calculator's ± and x² came back from Codex twice, because Claude fixed the example and not the whole kind of mistake. 20,000 random formulas settled it.
 - **Asked and kept going** — Claude asked Charlie a question and went on to the next step without waiting.
 - **Too much at once** — Long runs of work with long reports made it hard for Charlie to step in.
 - **The wrong tone** — When Charlie points at a problem, fix it and say so shortly. No defending.
