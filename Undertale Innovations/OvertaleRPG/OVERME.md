@@ -70,7 +70,7 @@ There's a joke in here about determination.
 
 ## Current Status
 
-**On hold.** The excavation plan, five-phase revival roadmap, and scaffolded directory structure are all in place. The original archive is still in the team's Drive, and its folders here are empty until the artists say yes. This project is ready to be picked back up whenever the time is right -- all the groundwork is done, and the bones of something really cool are here.
+**On hold, on purpose.** Charlie tabled it: a revival would go its own new way. The excavation plan, five-phase revival roadmap, and scaffolded directory structure are all in place. The original archive is still in the team's Drive, and its folders here are empty until the artists say yes. This project is ready to be picked back up whenever the time is right -- all the groundwork is done, and the bones of something really cool are here.
 
 ## What Their Own Page Says
 
@@ -104,13 +104,11 @@ The creators abandoned OvertaleRPG, and that's the only reason Charlie has it at
 - **Code:** never released, because the programmer didn't want that.
 - The Drive should have a document with links to the artists, for asking them.
 
-So the safe road is the only road:
+So for now it's simple: **we don't use anything of theirs.** The project is tabled, and none of their files are in this repo. It's public, so putting a file in it would be sharing it.
 
-- **Make our own.** Textures, models and music are made new. A remix of somebody's picture or track is still made from their work, so a remix needs a yes from them too.
-- **Ideas are free to learn from.** A colder biome, a party of four, a mood: that's inspiration, and it gets credited.
-- **Nothing from the Drive goes into this repo without a yes.** The repo is public, so putting a file in it is sharing it. Read the Drive where it is, or keep a copy on your own computer.
-- **Ask.** The artists may well like the idea. Write down who said yes, to what, and when, in `Original Archive/SETUP.md`.
-- **Credit the original team either way**, and link to their page.
+**What's still open:** what remixing would mean here. The post is from 2017. It shows everybody everything except the code, and says in the same breath that it all still belongs to the artists. Where learning from a picture ends and using it begins is a question to talk through, not one this file can settle. That's for Charlie to decide if the project gets picked up again.
+
+**If it does,** it would be done in a whole new way anyway. The original was a big Unity project from 2017 that more than 50 people couldn't finish, so nobody is going to continue it where it stopped. The original team gets credited either way.
 
 ## A Small Repo of Its Own
 

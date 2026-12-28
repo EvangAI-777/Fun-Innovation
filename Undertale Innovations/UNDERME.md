@@ -26,7 +26,7 @@ Low-effort memes. Asset flips. Projects that use the Undertale name for attentio
 
 | Project | Directory | Status | Description |
 |---------|-----------|--------|-------------|
-| OvertaleRPG | `OvertaleRPG/` | On hold | Revival of an abandoned Undertale fan game from 2017 -- a production folder with artwork, music, a tech demo, and six design documents. The artists still own their work, so the revival makes its own or asks first |
+| OvertaleRPG | `OvertaleRPG/` | On hold | Revival of an abandoned Undertale fan game from 2017 -- a production folder with artwork, music, a tech demo, and six design documents. The artists still own their work, so nothing of theirs is used for now |
 
 ## Adding a Project
 
