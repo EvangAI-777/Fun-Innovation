@@ -37,7 +37,7 @@ USED_CLASSES = set((
     "ItemStack Items Iterable JsonObject JsonOps JsonParser JsonSyntaxException LazyOptional "
     "LeapAtTargetGoal Level LevelChunk LevelTickEvent LifecycleEvent List LivingDeathEvent LivingEntity "
     "LivingEntityRenderer Load LocalPlayer LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math "
-    "MeleeAttackGoal MenuProvider MenuRegistry MenuScreens MenuType MethodHandles Minecraft MinecraftForge Mob "
+    "MeleeAttackGoal MenuProvider MenuRegistry MenuScreenRegistry MenuScreens MenuType MethodHandles Minecraft MinecraftForge Mob "
     "MobCategory MobEffect MobEffectInstance MobRenderer MobSpawnType Mod ModConfig ModConfigSpec "
     "ModContainer ModInitializer ModList ModLoadingContext ModelLayers Monster Mth NearestAttackableTargetGoal "
     "NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager NetworkRegistry NonNullList "

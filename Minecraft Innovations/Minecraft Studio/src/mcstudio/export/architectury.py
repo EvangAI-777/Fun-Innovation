@@ -465,12 +465,14 @@ dependencies {{
         w = self._writer(sub_package="client")
         w.open_block(f"public class {self.cls}Client")
         w.open_block("public static void register()")
+        layer_import, layer = (
+            ("net.minecraft.client.renderer.chunk.ChunkSectionLayer", "ChunkSectionLayer.CUTOUT") if self.mc.newer
+            else ("net.minecraft.client.renderer.RenderType", "RenderType.cutout()"))
         for block in self._transparent_blocks():
             w.add_import(
-                "dev.architectury.registry.client.rendering.RenderTypeRegistry",
-                "net.minecraft.client.renderer.RenderType", f"{self.pkg}.{self.cls}Blocks",
+                "dev.architectury.registry.client.rendering.RenderTypeRegistry", layer_import, f"{self.pkg}.{self.cls}Blocks",
             )
-            w.line(f"{self.cls}Blocks.{block}.listen(block -> RenderTypeRegistry.register(RenderType.cutout(), block));")
+            w.line(f"{self.cls}Blocks.{block}.listen(block -> RenderTypeRegistry.register({layer}, block));")
         for entity in self.project.entities:
             w.add_import(
                 "dev.architectury.registry.client.level.entity.EntityRendererRegistry", f"{self.pkg}.{self.cls}Entities",
@@ -479,11 +481,12 @@ dependencies {{
                 f"EntityRendererRegistry.register({self.cls}Entities.{entity.java_constant}, "
                 f"{entity.java_class_name}Renderer::new);"
             )
+        screens = "client.gui.MenuScreenRegistry" if self.mc.newer else "menu.MenuRegistry"
         for screen in self.project.screens:
-            w.add_import("dev.architectury.registry.menu.MenuRegistry", f"{self.pkg}.{self.cls}Screens")
+            w.add_import(f"dev.architectury.registry.{screens}", f"{self.pkg}.{self.cls}Screens")
             w.line(
                 f"{self.cls}Screens.{screen.java_constant}.listen("
-                f"menu -> MenuRegistry.registerScreenFactory(menu, {screen.screen_class_name}::new));"
+                f"menu -> {screens.rsplit('.', 1)[-1]}.registerScreenFactory(menu, {screen.screen_class_name}::new));"
             )
         if split(self.packets)[1]:
             w.line(f"{self.cls}ClientNetwork.register();")
