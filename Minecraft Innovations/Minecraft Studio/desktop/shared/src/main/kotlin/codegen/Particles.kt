@@ -12,16 +12,24 @@ private const val ANY_WAY = "new Vec3(random.nextGaussian(), random.nextGaussian
 const val NEW_TYPE = "new SimpleParticleType(false) {}"
 
 /** The particle and its factory, which only exist in a player's game. */
-fun generateParticleClass(particle: Particle, pkg: String): String {
+fun generateParticleClass(particle: Particle, pkg: String, version: McVersion): String {
     val p = particle
     val name = particle.javaClassName
     val w = JavaWriter("$pkg.client")
     w.addImport(
         "net.minecraft.client.multiplayer.ClientLevel", "net.minecraft.client.particle.Particle",
-        "net.minecraft.client.particle.ParticleProvider", "net.minecraft.client.particle.ParticleRenderType",
-        "net.minecraft.client.particle.SpriteSet", "net.minecraft.client.particle.TextureSheetParticle",
+        "net.minecraft.client.particle.ParticleProvider", "net.minecraft.client.particle.SpriteSet",
+        "net.minecraft.client.particle.TextureSheetParticle",
         "net.minecraft.core.particles.SimpleParticleType",
     )
+    // Since 1.21.9 a particle gets its picture right away, and says itself how it's drawn
+    val (picture, wanted, random) =
+        if (version.newer) Triple(", TextureAtlasSprite picture", ", picture", ", RandomSource random") else Triple("", "", "")
+    if (version.newer) {
+        w.addImport("net.minecraft.client.renderer.texture.TextureAtlasSprite", "net.minecraft.util.RandomSource")
+    } else {
+        w.addImport("net.minecraft.client.particle.ParticleRenderType")
+    }
     val gradient = p.colors.size > 1
     val changes = gradient || p.fadeOut
     w.block("public class $name extends TextureSheetParticle") {
@@ -30,8 +38,8 @@ fun generateParticleClass(particle: Particle, pkg: String): String {
             w.field("private static final", "int[]", "COLORS", "{" + p.colors.joinToString { "0x${hex(it)}" } + "}")
             w.line()
         }
-        w.block("protected $name(ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ)") {
-            w.line("super(level, x, y, z);")
+        w.block("protected $name(ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ$picture)") {
+            w.line("super(level, x, y, z$wanted);")
             for (axis in "xyz") {
                 w.line("${axis}d = speed${axis.uppercase()};")
             }
@@ -78,8 +86,10 @@ fun generateParticleClass(particle: Particle, pkg: String): String {
         }
         w.line()
         w.annotation("Override")
-        w.block("public ParticleRenderType getRenderType()") {
-            w.line("return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;")
+        if (version.newer) {
+            w.block("protected Layer getLayer()") { w.line("return Layer.TRANSLUCENT;") }
+        } else {
+            w.block("public ParticleRenderType getRenderType()") { w.line("return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;") }
         }
         w.line()
         w.block("public static class Provider implements ParticleProvider<SimpleParticleType>") {
@@ -91,8 +101,12 @@ fun generateParticleClass(particle: Particle, pkg: String): String {
             w.line()
             w.annotation("Override")
             w.block(
-                "public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ)",
+                "public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double speedX, double speedY, double speedZ$random)",
             ) {
+                if (version.newer) {
+                    w.line("return new $name(level, x, y, z, speedX, speedY, speedZ, sprites.get(random));")
+                    return@block
+                }
                 w.line("$name particle = new $name(level, x, y, z, speedX, speedY, speedZ);")
                 w.line("particle.pickSprite(sprites);")
                 w.line("return particle;")

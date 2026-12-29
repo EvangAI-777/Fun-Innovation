@@ -1,4 +1,6 @@
-"""The validator. What counts as an error was checked against real 1.21.4 and 1.20.4 servers."""
+"""The validator. What counts as an error was checked against real 1.21.4 and 1.20.4 servers.
+The names it knows come from Minecraft's own reports for every version we export for, 1.21.11 and 26.4.1 included.
+"""
 
 import sys
 

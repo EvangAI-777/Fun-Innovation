@@ -13,7 +13,7 @@ See [`GeoVox/VOXELME.md`](./GeoVox/VOXELME.md) for the GeoVox project overview a
 
 See [`Minecraft Studio/STUDYME.md`](./Minecraft%20Studio/STUDYME.md) for the Minecraft Studio overview, [`Minecraft Studio/Design/ARCHITECTURE.md`](./Minecraft%20Studio/Design/ARCHITECTURE.md) for the full technical design, and [`Minecraft Studio/Design/ROADMAP_1.0.md`](./Minecraft%20Studio/Design/ROADMAP_1.0.md) for the roadmap to v1.0.
 
-Minecraft Studio exports for Minecraft 1.20.1 up to 26.4.1. For the two newest, 1.21.11 and 26.4.1, it goes one mod loader at a time: Fabric, NeoForge and Forge have both, Quilt has 1.21.11, and Architectury is next. Architectury has 1.21.11 now, and 26.4.1 is what's next for it. It has both since 2026-12-29.
+Minecraft Studio exports for Minecraft 1.20.1 up to 26.4.1. For the two newest, 1.21.11 and 26.4.1, it goes one mod loader at a time: Fabric, NeoForge and Forge have both, Quilt has 1.21.11, and Architectury is next. Architectury has 1.21.11 now, and 26.4.1 is what's next for it. It has both since 2026-12-29. The new window exports for all of these too, since the same day.
 
 ## Distribution Vision
 
@@ -38,7 +38,7 @@ Everything here is modular. Every project is a small repo of its own: pull its f
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished, and Layer 4 built, by Claude (Opus 5.6) and Charlie, December 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished, and Layer 4 built, by Claude (Opus 5.6) and Charlie, December 2026. Minecraft 1.21.11 and 26.4.1, for the mod loaders and in both windows, by the same two, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*
 

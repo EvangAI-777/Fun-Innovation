@@ -201,7 +201,7 @@ Charlie's ask, from December 2026: export for the newest Minecraft too, next to 
 | Data packs and resource packs for the newest Minecraft | Medium | High |
 | Fabric, NeoForge, Forge, Quilt and Architectury for it, each as soon as that loader is ready | Large | High |
 | The names that Check knows, for the newest Minecraft | Small | High |
-| The same in Kotlin, for the new window | Medium | High |
+| The same in Kotlin, for the new window -- **done**, on 2026-12-29 | Medium | High |
 | Build the test mod for it, and run it in a real server and a real game window, like the others | Large | High |
 | 1.20.1, 1.20.4, 1.21.3 and 1.21.4 keep working | Medium | High |
 
@@ -232,6 +232,8 @@ That second run passed as well, with nothing blocked, and its pictures look the 
 The older ones are done (1.21.4, 1.21.3 and 1.20.4, 2026-12-29): built, data, server and window with every half, nothing blocked, and the pictures match between Fabric, NeoForge and Forge. So Architectury's round in Python is through, and Kotlin is next.
 
 The Fabric half runs on Quilt, tried on 1.21.11 with the finished jar in a normal Quilt server and a normal Quilt game (Quilt Loader 0.30.2, 2026-12-29). For that the mod now asks for Fabric Loader 0.17.3 or newer there instead of 0.20.1. The normal Fabric export does the same.
+
+The Kotlin window is done as well (2026-12-29). It has 1.21.11 and 26.4.1 for every loader that has them, and it writes the same files as the Python side: 96,696 exports compared, every mod for every loader and version, and all of them the same. The window itself was opened, and exported the example mod for each version, too. Next are the older combinations once more, and then the release.
 
 Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, and the loaders and tools that follow them):
 

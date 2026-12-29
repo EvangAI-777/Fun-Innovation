@@ -14,12 +14,16 @@ private val TARGETS = mapOf(
 val ATTACHMENT_FIELDS = setOf("tag", "class")
 
 /** The class with an attachment's values, and how they are saved. */
-fun generateDataClass(attachment: Attachment, pkg: String, loader: String): String {
+fun generateDataClass(attachment: Attachment, pkg: String, loader: String, version: McVersion): String {
     val name = attachment.javaClassName
     val w = JavaWriter(pkg)
     w.addImport("net.minecraft.nbt.CompoundTag")
     w.addImports(importsOf(attachment.fields))
     w.line()
+    if (loader == "forge" && version.newer) {
+        w.addImport("net.minecraftforge.common.capabilities.AutoRegisterCapability")
+        w.annotation("AutoRegisterCapability")
+    }
     w.block("public class $name") {
         if (loader != "forge") {
             w.addImport("com.mojang.serialization.Codec")
@@ -46,7 +50,7 @@ fun generateDataClass(attachment: Attachment, pkg: String, loader: String): Stri
         }
         w.line()
         w.block("public final void load(CompoundTag tag)") {
-            writeLoad(w, attachment.fields)
+            writeLoad(w, attachment.fields, version)
         }
     }
     return w.build()
@@ -141,7 +145,12 @@ private fun writeNeoforge(w: JavaWriter, attachments: List<Attachment>, clsName:
     w.line()
     for (a in attachments) {
         val name = a.javaClassName
-        var value = "AttachmentType.builder(() -> new $name()).serialize($name.CODEC)"
+        var codec = "$name.CODEC"
+        if (version.newer) {
+            w.addImport("com.mojang.serialization.MapCodec")
+            codec = "MapCodec.assumeMapUnsafe($codec)"  // it is one: a CompoundTag
+        }
+        var value = "AttachmentType.builder(() -> new $name()).serialize($codec)"
         if (a.copyOnDeath) {
             value += ".copyOnDeath()"
         }
@@ -157,15 +166,21 @@ private fun writeNeoforge(w: JavaWriter, attachments: List<Attachment>, clsName:
     }
 }
 
+/** Forge's event for giving data to a kind of thing. */
+private fun attaching(target: String) =
+    "AttachCapabilitiesEvent." + mapOf("Entity" to "Entities", "LevelChunk" to "LevelChunks", "Level" to "Levels").getValue(target)
+
 private fun writeForge(w: JavaWriter, attachments: List<Attachment>, clsName: String, version: McVersion, cls: String) {
     val capabilities = "net.minecraftforge.common.capabilities"
     w.addImport(
         "java.util.function.BiConsumer", "java.util.function.Function", "net.minecraft.core.Direction", "net.minecraft.nbt.CompoundTag",
-        "net.minecraftforge.common.MinecraftForge", "$capabilities.Capability", "$capabilities.CapabilityManager",
-        "$capabilities.CapabilityToken", "$capabilities.ICapabilitySerializable", "$capabilities.RegisterCapabilitiesEvent",
-        "net.minecraftforge.common.util.LazyOptional", "net.minecraftforge.event.AttachCapabilitiesEvent",
-        "net.minecraftforge.eventbus.api.IEventBus",
+        "$capabilities.Capability", "$capabilities.CapabilityManager", "$capabilities.CapabilityToken",
+        "$capabilities.ICapabilitySerializable", "net.minecraftforge.common.util.LazyOptional",
+        "net.minecraftforge.event.AttachCapabilitiesEvent",
     )
+    // Each event has a bus of its own since 1.21.6, and an annotation registers the data
+    w.addImport(if (version.newer) "net.minecraftforge.eventbus.api.bus.BusGroup" else "net.minecraftforge.eventbus.api.IEventBus")
+    if (!version.newer) w.addImport("net.minecraftforge.common.MinecraftForge", "$capabilities.RegisterCapabilitiesEvent")
     for (a in attachments) {
         w.field(
             "public static final", "Capability<${a.javaClassName}>", a.javaConstant, "CapabilityManager.get(new CapabilityToken<>() {})",
@@ -180,17 +195,23 @@ private fun writeForge(w: JavaWriter, attachments: List<Attachment>, clsName: St
         Triple("Level" to "net.minecraft.world.level.Level", "attachToLevel", AttachmentTarget.WORLD),
     ).filter { (_, _, kind) -> attachments.any { it.target == kind } || kind == AttachmentTarget.ENTITY && players.isNotEmpty() }
     w.line()
-    w.block("public static void register(IEventBus modEventBus)") {
-        w.line("modEventBus.addListener($cls::registerCapabilities);")
+    w.block("public static void register(${if (version.newer) "BusGroup" else "IEventBus"} modEventBus)") {
+        if (!version.newer) w.line("modEventBus.addListener($cls::registerCapabilities);")
         for ((target, method) in groups) {
-            w.line("MinecraftForge.EVENT_BUS.addGenericListener(${target.first}.class, $cls::$method);")
+            w.line(
+                if (version.newer) "${attaching(target.first)}.BUS.addListener($cls::$method);"
+                else "MinecraftForge.EVENT_BUS.addGenericListener(${target.first}.class, $cls::$method);",
+            )
         }
-        if (players.isNotEmpty()) w.line("MinecraftForge.EVENT_BUS.addListener($cls::copyToNewPlayer);")
+        val clone = if (version.newer) "PlayerEvent.Clone.BUS" else "MinecraftForge.EVENT_BUS"
+        if (players.isNotEmpty()) w.line("$clone.addListener($cls::copyToNewPlayer);")
     }
-    w.line()
-    w.block("private static void registerCapabilities(RegisterCapabilitiesEvent event)") {
-        for (a in attachments) {
-            w.line("event.register(${a.javaClassName}.class);")
+    if (!version.newer) {
+        w.line()
+        w.block("private static void registerCapabilities(RegisterCapabilitiesEvent event)") {
+            for (a in attachments) {
+                w.line("event.register(${a.javaClassName}.class);")
+            }
         }
     }
     fun attach(a: Attachment) {
@@ -201,7 +222,8 @@ private fun writeForge(w: JavaWriter, attachments: List<Attachment>, clsName: St
     for ((target, method, kind) in groups) {
         w.addImport(target.second)
         w.line()
-        w.block("private static void $method(AttachCapabilitiesEvent<${target.first}> event)") {
+        val event = if (version.newer) attaching(target.first) else "AttachCapabilitiesEvent<${target.first}>"
+        w.block("private static void $method($event event)") {
             attachments.filter { it.target == kind }.forEach(::attach)
             if (kind == AttachmentTarget.ENTITY && players.isNotEmpty()) {
                 w.block("if (event.getObject() instanceof Player)") { players.forEach(::attach) }

@@ -12,15 +12,40 @@ import mcstudio.model.*
  */
 
 internal val ARCHITECTURY: Pins = mapOf(
+    "26.4.1" to mapOf("architectury" to "23.3.6"),
+    "1.21.11" to mapOf("architectury" to "19.0.1"),
     "1.21.4" to mapOf("architectury" to "15.0.3"),
     "1.21.3" to mapOf("architectury" to "14.0.4"),
     // The last version that Architectury also has for Forge
     "1.20.4" to mapOf("architectury" to "11.1.17", "forge" to "yes"),
 )
 
-private const val LOOM = "1.10.455"
-private const val PLUGIN = "3.4.164"
-private const val SHADOW = "8.3.6"
+/** The versions of Loom, of Architectury's own plugin and of Shadow. */
+private val TOOLS = Triple("1.10.455", "3.4.164", "8.3.6")
+private val NEWER_TOOLS = Triple("1.17.495", "3.5.171", "9.6.1")  // for Minecraft 1.21.11 and up, with Gradle 9
+
+private const val FINISHED_JAR = """shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = 'dev-shadow'
+}
+
+remapJar {
+    inputFile.set shadowJar.archiveFile
+}
+"""
+
+// Minecraft 26.1 and up comes with its real names, so there's nothing to translate at the end
+private const val FINISHED_JAR_NAMED = """jar {
+    archiveClassifier = 'dev'
+}
+
+shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = null
+}
+
+assemble.dependsOn shadowJar
+"""
 
 /** One loader's module: its build file, what describes the mod to the loader, and the class that starts it. */
 internal interface LoaderModule {
@@ -46,6 +71,7 @@ private fun <M> M.writeModule(writeParticleClass: () -> Unit) where M : JavaModE
 
 private fun LoaderModule.moduleGradle(dependencies: List<String>, extra: String = ""): String {
     val lines = dependencies.joinToString("") { "    $it\n" }
+    val elements = if (shared.named) "" else ", configuration: 'namedElements'"
     // Forge makes a module of everything it finds at runtime, and Architectury already gives it the shared code
     val runtime = if (loader == "forge") "" else "    runtimeClasspath.extendsFrom common\n"
     return """plugins {
@@ -72,20 +98,12 @@ $runtime    development$label.extendsFrom common
 }
 
 dependencies {
-$lines    modImplementation 'dev.architectury:architectury-$loader:${shared.pins["architectury"]}'
-    common(project(path: ':common', configuration: 'namedElements')) { transitive = false }
+$lines    ${shared.dependency} 'dev.architectury:architectury-$loader:${shared.pins["architectury"]}'
+    common(project(path: ':common'$elements)) { transitive = false }
     shadowBundle project(path: ':common', configuration: 'transformProduction$label')
 }
 
-shadowJar {
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = 'dev-shadow'
-}
-
-remapJar {
-    inputFile.set shadowJar.archiveFile
-}
-"""
+${if (shared.named) FINISHED_JAR_NAMED else FINISHED_JAR}"""
 }
 
 /** What draws the particles. Architectury has a registry for it, but in 15.0.3 (for 1.21.4) that does nothing. */
@@ -112,9 +130,9 @@ private fun <M> M.writeBusClass(imports: List<String>, parameters: String, first
             if (brews) w.line(startBrewing)
             if (shared.hasClientClass) {
                 w.addImports(distImports + "$pkg.client.${cls}Client")
-                w.line("if (FMLEnvironment.dist == Dist.CLIENT) ${cls}Client.register();")
+                w.line("if (FMLEnvironment.$dist == Dist.CLIENT) ${cls}Client.register();")
             }
-            if (project.particles.isNotEmpty()) w.line("if (FMLEnvironment.dist == Dist.CLIENT) $cls${label}Particles.register(modEventBus);")
+            if (project.particles.isNotEmpty()) w.line("if (FMLEnvironment.$dist == Dist.CLIENT) $cls${label}Particles.register(modEventBus);")
             if (needsOwnPack) {
                 w.line("${cls}Packs.register(modEventBus);")
                 writePackClass(loader)
@@ -135,8 +153,8 @@ private class FabricModule(override val shared: ArchitecturyExporter) : FabricEx
         val widener = "\nloom {\n    accessWidenerPath = file('src/main/resources/${shared.widener}')\n}\n"
         return moduleGradle(
             listOf(
-                "modImplementation 'net.fabricmc:fabric-loader:${pins["loader"]}'",
-                "modImplementation 'net.fabricmc.fabric-api:fabric-api:${pins["fabric_api"]}'",
+                "${shared.dependency} 'net.fabricmc:fabric-loader:${pins["loader"]}'",
+                "${shared.dependency} 'net.fabricmc.fabric-api:fabric-api:${pins["fabric_api"]}'",
             ),
             if (shared.needsWidener) widener else "",
         ) + dataRun("../common/src/main/resources")
@@ -144,11 +162,8 @@ private class FabricModule(override val shared: ArchitecturyExporter) : FabricEx
 
     override fun metadata(): Thing {
         if (!shared.needsWidener) return super.metadata()
-        val pkg = "net/minecraft/world/level/block/entity"
-        files.text(
-                "$resources/${shared.widener}",
-                "accessWidener v2 named\naccessible method $pkg/BlockEntityType <init> (L$pkg/BlockEntityType\$BlockEntitySupplier;Ljava/util/Set;)V\n",
-        )
+        val names = if (shared.named) "official" else "named"
+        files.text("$resources/${shared.widener}", "accessWidener v2 $names\n" + shared.opened.joinToString(""))
         return super.metadata() + ("accessWidener" to shared.widener)
     }
 
@@ -233,7 +248,33 @@ private class NeoForgeModule(override val shared: ArchitecturyExporter) : NeoFor
     override val root get() = "${shared.root}/$loader"
     override val requires get() = shared.needs
 
-    override fun write() = writeModule { writeParticleClass(label) }
+    override fun write() = writeModule { if (mc.newest) writeNewestParticleClass() else writeParticleClass(label) }
+
+    private fun writeNewestParticleClass() {
+        val (register, particles) = "DependentDeferredRegister" to "${cls}Particles"
+        val w = writer(
+            "$busPackage.IEventBus", "net.neoforged.neoforge.client.registries.$register", "$pkg.$cls", "$pkg.$particles",
+            "net.minecraft.core.particles.ParticleType", "net.minecraft.core.particles.SimpleParticleType",
+            "net.minecraft.core.registries.Registries", "net.neoforged.neoforge.registries.DeferredHolder",
+            more = project.particles.map { "$pkg.client.${it.javaClassName}" }, subPackage = loader,
+        )
+        val name = "${cls}NeoForgeParticles"
+        val holder = "DeferredHolder.<ParticleType<?>, SimpleParticleType>create"
+        w.block("public class $name") {
+            w.field("private static final", "$register.ParticleProviders", "PARTICLES", "$register.createParticleProviders($namespace)")
+            w.line()
+            w.block("public static void register(IEventBus modEventBus)") {
+                for (particle in project.particles) {
+                    w.line(
+                        "PARTICLES.registerSpriteRegistration($holder(Registries.PARTICLE_TYPE, $particles.${particle.javaConstant}.getId()), ${particle.javaClassName}.Provider::new);",
+                    )
+                }
+                w.line("PARTICLES.register(modEventBus);")
+            }
+        }
+        writeJava(name, w.build(), loader)
+    }
+
     override fun buildGradle(): String = moduleGradle(listOf("neoForge 'net.neoforged:neoforge:${pins["neoforge"]}'"))
     override fun writeModClass() = writeBusClass(listOf("net.neoforged.fml.common.Mod"), "IEventBus modEventBus") {}
 }
@@ -282,8 +323,24 @@ class ArchitecturyExporter(project: ModProject, files: Files) : DeferredExporter
     override val module get() = "$root/common"
     internal val widener = "$modId.accesswidener"
 
-    // Minecraft only lets itself create block entity types since 1.21.2
-    internal val needsWidener = mc.modern && entityBlocks.isNotEmpty()
+    /** Whether Minecraft comes with its real names. */
+    internal val named = mc.atLeast("26.1")
+    internal val dependency = if (named) "implementation" else "modImplementation"
+
+    /** What the shared code uses of Minecraft that is closed there. The loaders' own libraries open the most of it. */
+    internal val opened: List<String> = buildList {
+        val level = "net/minecraft/world/level"
+        // Minecraft only lets itself create block entity types since 1.21.2
+        if (mc.modern && entityBlocks.isNotEmpty()) {
+            val type = "$level/block/entity/BlockEntityType"
+            add("accessible method $type <init> (L$type\$BlockEntitySupplier;Ljava/util/Set;)V\n")
+        }
+        // For the Java data generation: what a treasure map is when it leads nowhere
+        if (mc.newest && dataTables.hasMaps) {
+            add("accessible method $level/storage/loot/functions/SetItemFunction <init> (Ljava/util/Optional;Lnet/minecraft/core/Holder;)V\n")
+        }
+    }
+    internal val needsWidener = opened.isNotEmpty()
 
     /** What every loader's module needs. */
     internal val needs = mapOf("architectury" to pins.getValue("architectury"))
@@ -297,10 +354,14 @@ class ArchitecturyExporter(project: ModProject, files: Files) : DeferredExporter
 
     // --- Gradle and metadata ---
     override fun buildGradle(): String {
+        val (loom, plugin, shadow) = if (mc.newer) NEWER_TOOLS else TOOLS
+        val loomId = if (named) "dev.architectury.loom-no-remap" else "dev.architectury.loom"
+        val license = if (named) "" else "    loom {\n        silentMojangMappingsLicense()\n    }\n\n"
+        val mappings = if (named) "" else "        mappings loom.officialMojangMappings()\n"
         return """plugins {
-    id 'dev.architectury.loom' version '$LOOM' apply false
-    id 'architectury-plugin' version '$PLUGIN'
-    id 'com.gradleup.shadow' version '$SHADOW' apply false
+    id '$loomId' version '$loom' apply false
+    id 'architectury-plugin' version '$plugin'
+    id 'com.gradleup.shadow' version '$shadow' apply false
 }
 
 architectury {
@@ -313,7 +374,7 @@ allprojects {
 }
 
 subprojects {
-    apply plugin: 'dev.architectury.loom'
+    apply plugin: '$loomId'
     apply plugin: 'architectury-plugin'
 
     base {
@@ -338,14 +399,9 @@ subprojects {
         }
     }
 
-    loom {
-        silentMojangMappingsLicense()
-    }
-
-    dependencies {
+$license    dependencies {
         minecraft 'com.mojang:minecraft:${project.mcVersion}'
-        mappings loom.officialMojangMappings()
-    }
+$mappings    }
 
     java {
         withSourcesJar()
@@ -389,8 +445,8 @@ $modules"""
 $loom
 dependencies {
     // Only for its @Environment annotation. Shared code can't use anything else of Fabric's
-    modImplementation 'net.fabricmc:fabric-loader:${FABRIC.getValue(project.mcVersion)["loader"]}'
-    modImplementation 'dev.architectury:architectury:${pins["architectury"]}'
+    $dependency 'net.fabricmc:fabric-loader:${FABRIC.getValue(project.mcVersion)["loader"]}'
+    $dependency 'dev.architectury:architectury:${pins["architectury"]}'
 }
 """)
         for (module in modules) {
@@ -400,7 +456,7 @@ dependencies {
     }
 
     // --- Startup ---
-    override val hasClientClass get() = super.hasClientClass || transparentBlocks.isNotEmpty() || clientPackets.isNotEmpty()
+    override val hasClientClass get() = super.hasClientClass || transparentBlocks.isNotEmpty() && !mc.newest || clientPackets.isNotEmpty()
 
     override fun writeModClass() {
         val w = writer()
@@ -428,21 +484,23 @@ dependencies {
         val w = writer(subPackage = "client")
         w.block("public class ${cls}Client") {
             w.block("public static void register()") {
-                for (block in transparentBlocks) {
-                    w.addImport(
-                        "dev.architectury.registry.client.rendering.RenderTypeRegistry", "net.minecraft.client.renderer.RenderType",
-                        "$pkg.${cls}Blocks",
-                    )
-                    w.line("${cls}Blocks.$block.listen(block -> RenderTypeRegistry.register(RenderType.cutout(), block));")
+                val (layerImport, layer) =
+                    if (mc.newer) "net.minecraft.client.renderer.chunk.ChunkSectionLayer" to "ChunkSectionLayer.CUTOUT"
+                    else "net.minecraft.client.renderer.RenderType" to "RenderType.cutout()"
+                // 26.4 sees the holes in a picture by itself
+                for (block in if (mc.newest) emptyList() else transparentBlocks) {
+                    w.addImport("dev.architectury.registry.client.rendering.RenderTypeRegistry", layerImport, "$pkg.${cls}Blocks")
+                    w.line("${cls}Blocks.$block.listen(block -> RenderTypeRegistry.register($layer, block));")
                 }
                 for (entity in project.entities) {
                     w.addImport("dev.architectury.registry.client.level.entity.EntityRendererRegistry", "$pkg.${cls}Entities")
                     w.line("EntityRendererRegistry.register(${cls}Entities.${entity.javaConstant}, ${entity.javaClassName}Renderer::new);")
                 }
+                val registry = if (mc.newer) "client.gui.MenuScreenRegistry" else "menu.MenuRegistry"
                 for (screen in project.screens) {
-                    w.addImport("dev.architectury.registry.menu.MenuRegistry", "$pkg.${cls}Screens")
+                    w.addImport("dev.architectury.registry.$registry", "$pkg.${cls}Screens")
                     w.line(
-                        "${cls}Screens.${screen.javaConstant}.listen(menu -> MenuRegistry.registerScreenFactory(menu, ${screen.screenClassName}::new));",
+                        "${cls}Screens.${screen.javaConstant}.listen(menu -> ${registry.substringAfterLast('.')}.registerScreenFactory(menu, ${screen.screenClassName}::new));",
                     )
                 }
                 if (clientPackets.isNotEmpty()) w.line("${cls}ClientNetwork.register();")

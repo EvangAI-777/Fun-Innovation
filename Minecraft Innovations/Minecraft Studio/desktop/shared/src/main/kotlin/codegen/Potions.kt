@@ -2,7 +2,7 @@ package mcstudio.codegen
 
 import mcstudio.model.*
 
-// Potion Java codegen -- a mod's own potions, and how to brew them. Minecraft has no data files for either.
+// Potion Java codegen -- a mod's own potions, and how to brew them. Minecraft has no data files for either (since 26.4 it has some for brewing).
 
 /** The end of the potion's translation keys. */
 fun potionName(project: ModProject, potion: Potion): String = "${project.modId}.${potion.potionId.replace("/", ".")}"
@@ -67,9 +67,11 @@ fun generateBrewingClass(project: ModProject, mc: McVersion, pkg: String, cls: S
             } else {
                 Triple("net.minecraftforge", "MinecraftForge", "BrewingRecipeRegisterEvent")
             }
-            w.addImport("$root.common.$bus", "$root.event.brewing.$event")
+            val ownBus = loader == "forge" && mc.newer  // each of Forge's events has its own now
+            w.addImport("$root.event.brewing.$event")
+            if (!ownBus) w.addImport("$root.common.$bus")
             w.block("public static void register()") {
-                w.line("$bus.EVENT_BUS.addListener($cls::addRecipes);")
+                w.line("${if (ownBus) "$event.BUS" else "$bus.EVENT_BUS"}.addListener($cls::addRecipes);")
             }
             w.line()
             w.block("private static void addRecipes($event event)") {

@@ -1,5 +1,7 @@
 package mcstudio.export
 
+import mcstudio.codegen.McVersion
+import mcstudio.codegen.isMob
 import mcstudio.model.*
 import kotlin.math.max
 import kotlin.math.min
@@ -21,6 +23,27 @@ private val MATERIAL_COLORS = mapOf(
 )
 private val ITEM_COLOR = listOf(200, 180, 120)
 private val SIDE_LIGHT = mapOf("up" to 1.12, "all" to 1.0, "down" to 0.72)
+
+// Minecraft had a blank egg for every mob until 1.21.4. Since 1.21.5 each egg needs a picture of its own
+private val EGG = """
+................
+......####......
+.....######.....
+....##oo####....
+....#oo#####....
+...######oo##...
+...#o####oo##...
+..##oo########..
+..######o#####..
+..#####ooo#oo#..
+..#oo###o##oo#..
+..#oo#########..
+...######oo##...
+....#o###oo#....
+.....######.....
+................
+""".trim().lines().joinToString("")
+private val EGG_COLORS = mapOf('.' to listOf(0, 0, 0, 0), '#' to listOf(0x33, 0x33, 0x33, 255), 'o' to listOf(0x99, 0x99, 0x99, 255))
 
 class Picture(val width: Int, val height: Int, val pixels: ByteArray)
 
@@ -51,7 +74,14 @@ fun placeholders(project: ModProject): Map<String, Picture> {
     for (item in project.items) {
         add("item/${item.itemId}", if (item.isFood) listOf(200, 120, 80) else if (item.isTool) listOf(160, 160, 170) else ITEM_COLOR)
     }
-    for (entity in project.entities) add("entity/${entity.entityId}", listOf(110, 110, 130), 64, 64)  // the size the humanoid model reads
+    val ownEggs = McVersion(project.mcVersion).atLeast("1.21.5")
+    for (entity in project.entities) {
+        add("entity/${entity.entityId}", listOf(110, 110, 130), 64, 64)  // the size the humanoid model reads
+        if (ownEggs && isMob(entity)) {
+            val pixels = EGG.flatMap(EGG_COLORS::getValue).map(Int::toByte).toByteArray()
+            found["item/${entity.entityId}_spawn_egg"] = Picture(16, 16, pixels)
+        }
+    }
     // White, so that it shows in the particle's own colors
     for (particle in project.particles) add("particle/${particle.particleId}", listOf(255, 255, 255), 8, 8)
     for (image in project.screens.flatMap { it.ofType(WidgetType.IMAGE) }) {

@@ -141,7 +141,7 @@ fun generateClientNetworkClass(packets: List<Packet>, pkg: String, clsName: Stri
                 for (p in toClient) {
                     val name = p.javaClassName
                     if (new) {
-                        w.line("NetworkManager.registerReceiver(NetworkManager.serverToClient(), $name.TYPE, $name.CODEC,")
+                        w.line("NetworkManager.registerReceiver(NetworkManager.${if (version.newest) "s2c" else "serverToClient"}(), $name.TYPE, $name.CODEC,")
                         w.line("    (packet, context) -> context.queue(() -> handle(packet)));")
                     } else {
                         w.block("NetworkManager.registerReceiver(NetworkManager.serverToClient(), $name.ID, (buffer, context) ->", ");") {
@@ -165,7 +165,7 @@ fun generateClientNetworkClass(packets: List<Packet>, pkg: String, clsName: Stri
                     "ClientPlayNetworking.send($it.ID, buffer);",
                 )
                 loader == "neoforge" ->
-                    listOf(if (new) "PacketDistributor.sendToServer(packet);" else "PacketDistributor.SERVER.noArg().send(packet);")
+                    listOf(if (new) "${if (version.newer) "Client" else ""}PacketDistributor.sendToServer(packet);" else "PacketDistributor.SERVER.noArg().send(packet);")
                 !version.atLeast("1.20.2") -> listOf("${clsName}Network.CHANNEL.sendToServer(packet);")
                 else -> listOf("${clsName}Network.CHANNEL.send(packet, PacketDistributor.SERVER.noArg());")
             }
@@ -176,7 +176,7 @@ fun generateClientNetworkClass(packets: List<Packet>, pkg: String, clsName: Stri
             } else if (loader == "architectury" && !new) {
                 w.addImport("io.netty.buffer.Unpooled", "net.minecraft.network.FriendlyByteBuf")
             } else if (loader == "neoforge") {
-                w.addImport("net.neoforged.neoforge.network.PacketDistributor")
+                w.addImport("net.neoforged.neoforge.${if (version.newer) "client.network.Client" else "network."}PacketDistributor")
             } else if (loader == "forge") {
                 w.addImport("$pkg.${clsName}Network")
                 if (version.atLeast("1.20.2")) w.addImport("net.minecraftforge.network.PacketDistributor")
@@ -251,7 +251,7 @@ private fun writeArchitectury(w: JavaWriter, packets: List<Packet>, clsName: Str
         for (p in toServer) {
             val name = p.javaClassName
             if (new) {
-                w.line("NetworkManager.registerReceiver(NetworkManager.clientToServer(), $name.TYPE, $name.CODEC,")
+                w.line("NetworkManager.registerReceiver(NetworkManager.${if (version.newest) "c2s" else "clientToServer"}(), $name.TYPE, $name.CODEC,")
                 w.line("    (packet, context) -> context.queue(() -> packet.handle((ServerPlayer) context.getPlayer())));")
             } else {
                 w.block("NetworkManager.registerReceiver(NetworkManager.clientToServer(), $name.ID, (buffer, context) ->", ");") {

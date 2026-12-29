@@ -197,10 +197,16 @@ fun generateRecipeClass(kind: CustomRecipeType, pkg: String, cls: String, mc: Mc
         "net.minecraft.world.level.Level", "$CRAFTING.Ingredient", "$CRAFTING.Recipe", "$CRAFTING.RecipeSerializer", "$CRAFTING.RecipeType",
     )
     w.addImports(importsOf(kind.fields))
-    val parts = listOfNotNull(("ResourceLocation" to "id").takeIf { old }, "List<Ingredient>" to "ingredients", "ItemStack" to "result") +
+    val made = if (mc.newest) "ItemStackTemplate" else "ItemStack"  // items get their components after 26.4 has read the recipes
+    if (mc.newest) w.addImport("net.minecraft.world.item.ItemStackTemplate")
+    val parts = listOfNotNull(("ResourceLocation" to "id").takeIf { old }, "List<Ingredient>" to "ingredients", made to "result") +
         kind.fields.map { it.javaType to it.javaName }
     if (old) w.addImport("net.minecraft.resources.ResourceLocation")
     w.block("public class $name implements Recipe<${if (mc.modern) "$name.$container" else container}>") {
+        if (mc.newest) {
+            writeCodec(w, kind, mc)
+            w.line()
+        }
         for ((javaType, part) in parts) {
             w.line("public final $javaType $part;")
         }
@@ -234,7 +240,13 @@ fun generateRecipeClass(kind: CustomRecipeType, pkg: String, cls: String, mc: Mc
             "for (int i = 0; i < slots.$size(); i++) {", "    ItemStack stack = slots.getItem(i);",
             "    if (i < ingredients.size() ? !ingredients.get(i).test(stack) : !stack.isEmpty()) return false;", "}", "return true;",
         )
-        method("ItemStack assemble($container slots, $registries registries)", "return result.copy();")
+        if (mc.newest) {
+            method("ItemStack assemble(Input slots)", "return result.create();")
+            method("String group()", "return \"\";")
+            method("boolean showNotification()", "return false;")
+        } else {
+            method("ItemStack assemble($container slots, $registries registries)", "return result.copy();")
+        }
         w.line()
         w.line("// Keeps it out of the recipe book, which only knows Minecraft's own machines")
         w.line("@Override")
@@ -252,9 +264,9 @@ fun generateRecipeClass(kind: CustomRecipeType, pkg: String, cls: String, mc: Mc
         )
         if (mc.modern) {
             w.addImport(
-                "net.minecraft.core.HolderLookup", "$CRAFTING.PlacementInfo", "$CRAFTING.RecipeBookCategories",
-                "$CRAFTING.RecipeBookCategory", "$CRAFTING.RecipeInput",
+                "$CRAFTING.PlacementInfo", "$CRAFTING.RecipeBookCategories", "$CRAFTING.RecipeBookCategory", "$CRAFTING.RecipeInput",
             )
+            if (!mc.newest) w.addImport("net.minecraft.core.HolderLookup")
             method("PlacementInfo placementInfo()", "return PlacementInfo.NOT_PLACEABLE;")
             method("RecipeBookCategory recipeBookCategory()", "return RecipeBookCategories.CRAFTING_MISC;")
             w.line()
@@ -272,14 +284,16 @@ fun generateRecipeClass(kind: CustomRecipeType, pkg: String, cls: String, mc: Mc
             method("boolean canCraftInDimensions(int width, int height)", "return true;")
             if (old) method("ResourceLocation getId()", "return id;")
         }
-        w.line()
-        w.block("public static class Serializer implements RecipeSerializer<$name>") {
-            if (old) {
-                writeJsonReader(w, kind)
-            } else {
-                writeCodec(w, kind, mc)
+        if (!mc.newest) {
+            w.line()
+            w.block("public static class Serializer implements RecipeSerializer<$name>") {
+                if (old) {
+                    writeJsonReader(w, kind)
+                } else {
+                    writeCodec(w, kind, mc)
+                }
+                if (!mc.modern) writeBuffer(w, kind, old)
             }
-            if (!mc.modern) writeBuffer(w, kind, old)
         }
     }
     return w.build()
@@ -297,7 +311,8 @@ private fun writeCodec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) {
         return if (mc.modern) "$codec.optionalFieldOf($key, $default)" else "ExtraCodecs.strictOptionalField($codec, $key, $default)"
     }
     var ingredient = "CODEC"
-    var result = "ItemStack.STRICT_CODEC"
+    var result = if (mc.newest) "ItemStackTemplate.CODEC" else "ItemStack.STRICT_CODEC"
+    val access = if (mc.newest) "public" else "private"
     if (!mc.modern) {
         ingredient = "CODEC_NONEMPTY"
         result = "ItemStack.ITEM_WITH_COUNT_CODEC"
@@ -309,15 +324,17 @@ private fun writeCodec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) {
     ) + kind.fields.map { "${optional(it)}.forGetter(r -> r.${it.javaName})" }
     if (kind.fields.any { it.dataType != DataType.BLOCK_POS }) w.addImport("com.mojang.serialization.Codec")
     w.line(
-        "private static final $codec<$name> CODEC = RecordCodecBuilder.${if (mc.modern) "mapCodec" else "create"}(recipe -> recipe.group(",
+        "$access static final $codec<$name> CODEC = RecordCodecBuilder.${if (mc.modern) "mapCodec" else "create"}(recipe -> recipe.group(",
     )
     lines.dropLast(1).forEach { w.line("    $it,") }
     w.line("    ${lines.last()}")
     w.line(").apply(recipe, $name::new));")
-    w.line()
-    w.line("@Override")
-    w.block("public $codec<$name> codec()") {
-        w.line("return CODEC;")
+    if (!mc.newest) {
+        w.line()
+        w.line("@Override")
+        w.block("public $codec<$name> codec()") {
+            w.line("return CODEC;")
+        }
     }
     if (mc.modern) {
         w.addImport(
@@ -326,7 +343,8 @@ private fun writeCodec(w: JavaWriter, kind: CustomRecipeType, mc: McVersion) {
         )
         val stream = "StreamCodec<RegistryFriendlyByteBuf, $name>"
         w.line()
-        w.line("private static final $stream STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());")
+        w.line("$access static final $stream STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());")
+        if (mc.newest) return
         w.line()
         w.line("@Override")
         w.block("public $stream streamCodec()") {
@@ -377,6 +395,12 @@ private fun writeBuffer(w: JavaWriter, kind: CustomRecipeType, old: Boolean) {
             w.line("${bufferWrite(f).replace("(${f.javaName})", "(recipe.${f.javaName})")};")
         }
     }
+}
+
+/** What a recipe type is registered with. 26.4 takes the two codecs as they are. */
+fun newSerializer(kind: CustomRecipeType, mc: McVersion): String {
+    val name = kind.javaClassName
+    return if (mc.newest) "new RecipeSerializer<>($name.CODEC, $name.STREAM_CODEC)" else "new $name.Serializer()"
 }
 
 /** A recipe type is only a name. Minecraft wants it to say its ID in error messages. */

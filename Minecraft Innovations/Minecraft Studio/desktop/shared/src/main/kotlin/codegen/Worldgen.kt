@@ -290,7 +290,7 @@ fun generatePlacedFeatureJson(feature: PlacedFeature, modId: String, version: Mc
 }
 
 /** Every worldgen JSON of a project, keyed by its path under `data/<mod_id>/`. */
-fun generateWorldgenFiles(project: ModProject, version: McVersion): Map<String, Thing> {
+fun generateWorldgenFiles(project: ModProject, version: McVersion): Map<String, Any?> {
     val files: MutableMap<String, Thing> = mutableMapOf()
     if (project.biomes.isEmpty()) return files
     val ownBlocks = project.blocks.map { it.blockId }.toSet()
@@ -318,7 +318,7 @@ fun generateWorldgenFiles(project: ModProject, version: McVersion): Map<String, 
         for ((path, data) in made) files["worldgen/$path"] = data
     }
     files["dimension/${project.modId}.json"] = generateDimensionJson(project.biomes, project.modId, settings)
-    return files
+    return worldgenFiles(files, version)
 }
 
 /** Each feature once, even when several biomes share it. */

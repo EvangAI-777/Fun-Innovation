@@ -33,6 +33,14 @@ fun toolClass(item: Item): Pair<String, Boolean> {
     return "SwordItem" to true
 }
 
+// What the data and resource packs are made and tried for. The mod loaders each have a list of their own
+const val PACK_VERSIONS = "1.20 to 1.21.4, 1.21.11 and 26.4.1"
+
+fun packsSupport(version: String): Boolean {
+    val asked = McVersion(version)
+    return asked.atLeast("1.20") && McVersion("1.21.4").atLeast(version) || version in listOf("1.21.11", "26.4.1")
+}
+
 /** Answers questions about the Java API and data format of one Minecraft version. */
 class McVersion(val name: String) {
     private val number = numberOf(name)
@@ -42,22 +50,39 @@ class McVersion(val name: String) {
 
     fun atLeast(version: String): Boolean = number >= numberOf(version)
 
-    val java: Int get() = if (atLeast("1.20.5")) 21 else 17
+    val java: Int get() = if (atLeast("26.1")) 25 else if (atLeast("1.20.5")) 21 else 17
 
-    val dataPackFormat: Int get() = pick(
-        mapOf("1.21.4" to 61, "1.21.2" to 57, "1.21" to 48, "1.20.5" to 41, "1.20.3" to 26, "1.20.2" to 18, "1.20" to 15),
+    // From 1.21.9 on a pack format has a second number, for small changes
+
+    val dataPackFormat: Any get() = pick(
+        mapOf(
+            "26.4" to listOf(129, 0), "1.21.11" to listOf(94, 1),
+            "1.21.4" to 61, "1.21.2" to 57, "1.21" to 48, "1.20.5" to 41, "1.20.3" to 26, "1.20.2" to 18, "1.20" to 15,
+        ),
     )
 
-    val resourcePackFormat: Int get() = pick(
-        mapOf("1.21.4" to 46, "1.21.2" to 42, "1.21" to 34, "1.20.5" to 32, "1.20.3" to 22, "1.20.2" to 18, "1.20" to 15),
+    val resourcePackFormat: Any get() = pick(
+        mapOf(
+            "26.4" to listOf(104, 0), "1.21.11" to listOf(75, 0),
+            "1.21.4" to 46, "1.21.2" to 42, "1.21" to 34, "1.20.5" to 32, "1.20.3" to 22, "1.20.2" to 18, "1.20" to 15,
+        ),
     )
 
-    private fun pick(table: Map<String, Int>): Int = table.entries.find { atLeast(it.key) }?.value ?: table.values.last()
+    /** What pack.mcmeta says about the versions a pack is for. */
+    fun packFormats(number: Any): Thing = if (number is Int) mapOf("pack_format" to number) else mapOf("min_format" to number, "max_format" to number)
+
+    private fun pick(table: Map<String, Any>): Any = table.entries.find { atLeast(it.key) }?.value ?: table.values.last()
 
     // --- Java API ---
     // Mod exporters support 1.20.x and 1.21.2+, so one question separates the two APIs.
     /** True from 1.21.2 on: IDs live in properties, items use components, renderers use render states. */
     val modern: Boolean get() = atLeast("1.21.2")
+
+    /** True for 1.21.11 and up: saved data goes through ValueInput and ValueOutput, and tools are plain items. */
+    val newer: Boolean get() = atLeast("1.21.11")
+
+    /** True for 26.4 and up, which came with names of its own and moved a lot around. */
+    val newest: Boolean get() = atLeast("26.4")
 
     /** Expression for a ResourceLocation. `namespace` is Java, `path` is plain text. */
     fun location(namespace: String, path: String): String {
@@ -149,6 +174,7 @@ class McVersion(val name: String) {
             val (toolClass, wholeDamage) = toolClass(item)
             val damage = tool.attackDamage
             val tier = tool.tier.id.uppercase()
+            val kind = toolTag(item).removeSuffix("s")
             val material: String
             val damageExpr: String
             if (modern) {
@@ -159,6 +185,9 @@ class McVersion(val name: String) {
             } else {
                 material = "Tiers.$tier"
                 damageExpr = if (wholeDamage) round(damage.d).toLong().toString() else "${float(damage)}"
+            }
+            if (newest || newer && kind in listOf("sword", "pickaxe")) {
+                return "new Item($props.$kind($material, $damageExpr, ${float(tool.attackSpeed)}))"
             }
             call = "new $toolClass($material, $damageExpr, ${float(tool.attackSpeed)}, $props)"
         }
@@ -213,7 +242,9 @@ class McVersion(val name: String) {
         }
         if (items.any { it.isTool }) {
             imports.add("net.minecraft.world.item.${if (modern) "ToolMaterial" else "Tiers"}")
-            imports += items.filter { it.isTool }.map { "net.minecraft.world.item.${toolClass(it).first}" }
+            // Swords and pickaxes are plain items since 1.21.5, and all tools since 26.4
+            val kept = items.filter { it.isTool && !newest && !(newer && toolTag(it) in listOf("swords", "pickaxes")) }
+            imports += kept.map { "net.minecraft.world.item.${toolClass(it).first}" }
         }
         return imports
     }
@@ -226,10 +257,12 @@ class McVersion(val name: String) {
         return "$builder.build(${toJavaString(entity.entityId)})"
     }
 
-    /** Constructor arguments of a spawn egg. Its colors moved to the item model in 1.21.4. */
+    /** Constructor arguments of a spawn egg. Its colors moved to the item model in 1.21.4, and its mob into the properties. */
     fun spawnEggArgs(entity: EntityType, typeExpr: String, namespace: String): String {
+        val properties = newItemProperties(namespace, entity.entityId + "_spawn_egg")
+        if (newer) return "$properties.${if (newest) "spawns" else "spawnEgg"}($typeExpr)"
         val colors = if (atLeast("1.21.4")) "" else SPAWN_EGG_COLORS.joinToString("") { "0x${hex(it)}, " }
-        return "$typeExpr, $colors${newItemProperties(namespace, entity.entityId + "_spawn_egg")}"
+        return "$typeExpr, $colors$properties"
     }
 
     /** Expression and import for `ON_GROUND` or `IN_WATER`. */

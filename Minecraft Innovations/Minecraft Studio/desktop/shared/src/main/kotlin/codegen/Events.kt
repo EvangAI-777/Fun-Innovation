@@ -191,8 +191,12 @@ private fun writeArchitecturyEvents(w: JavaWriter, handlers: List<EventHandler>,
         // Architectury has no priorities. It runs listeners in the order they came, so this keeps the mod's own order
         for (h in handlers.sortedBy { it.priority }) {
             val info = ARCHITECTURY_EVENTS.getValue(h.eventType)
-            val clicked = version.modern && h.eventType == EventType.PLAYER_INTERACT_BLOCK
-            val params = info.params + if (version.modern && h.eventType == EventType.PLAYER_RESPAWN) ", removalReason" else ""
+            val clicked = version.modern && !version.newest && h.eventType == EventType.PLAYER_INTERACT_BLOCK
+            val params = when {
+                version.modern && h.eventType == EventType.PLAYER_RESPAWN -> "${info.params}, removalReason"
+                version.newest && h.eventType == EventType.BLOCK_BREAK -> "world, pos, state, player"
+                else -> info.params
+            }
             w.addImport("dev.architectury.event.events.common.${info.type}")
             w.addImports(if (clicked) listOf("net.minecraft.world.InteractionResult") else info.imports)
             w.comment(h.handlerName)
@@ -207,16 +211,20 @@ private fun writeArchitecturyEvents(w: JavaWriter, handlers: List<EventHandler>,
 private fun writeBusEvents(w: JavaWriter, handlers: List<EventHandler>, loader: String, version: McVersion) {
     val forge = loader == "forge"
     val events = if (forge) FORGE_EVENTS else NEOFORGE_EVENTS
-    val bus = if (forge) "net.minecraftforge.eventbus.api" else "net.neoforged.bus.api"
+    val listener = forge && version.newer
+    val bus = if (listener) "net.minecraftforge.eventbus.api.listener" else if (forge) "net.minecraftforge.eventbus.api" else "net.neoforged.bus.api"
+    val priority = if (listener) "Priority" else "EventPriority"
     w.addImport("$bus.SubscribeEvent")
     for (h in handlers) {
         var eventClass = events.getValue(h.eventType).type
         var guard: String? = null
-        if (h.eventType in SERVER_ONLY) {
+        val bothSides = !forge && version.newest && h.eventType == EventType.BLOCK_BREAK
+        if (bothSides) eventClass = "net.neoforged.neoforge.event.level.block.BreakBlockEvent"
+        if (h.eventType in SERVER_ONLY || bothSides) {
             guard = "if (event.getLevel().isClientSide()) return;"
         } else if (h.eventType == EventType.WORLD_TICK) {
             if (version.modern) {
-                val level = if (forge) "event.level" else "event.getLevel()"
+                val level = if (listener) "event.level()" else if (forge) "event.level" else "event.getLevel()"
                 guard = "if ($level.isClientSide()) return;"
             } else {
                 val pkg = if (forge) "net.minecraftforge" else "net.neoforged.neoforge"
@@ -228,8 +236,8 @@ private fun writeBusEvents(w: JavaWriter, handlers: List<EventHandler>, loader: 
         w.addImport(eventClass)
         var annotation = "SubscribeEvent"
         if (h.priority != EventPriority.NORMAL) {
-            w.addImport("$bus.EventPriority")
-            annotation += "(priority = EventPriority.${h.priority.name})"
+            w.addImport("$bus.$priority")
+            annotation += "(priority = $priority.${h.priority.name})"
         }
         w.line()
         w.annotation(annotation)

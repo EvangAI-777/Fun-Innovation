@@ -7,7 +7,7 @@ class DataPackExporter(project: ModProject, files: Files) : Exporter(project, fi
     override val loader = "datapack"
 
     override fun write() {
-        val pack = mapOf("pack_format" to mc.dataPackFormat, "description" to project.description.ifEmpty { "${project.name} data pack" })
+        val pack = mc.packFormats(mc.dataPackFormat) + ("description" to project.description.ifEmpty { "${project.name} data pack" })
         files.json("$root/pack.mcmeta", mapOf("pack" to pack))
         writeData("$root/data")
     }
@@ -18,9 +18,9 @@ class ResourcePackExporter(project: ModProject, files: Files) : Exporter(project
     override val loader = "resourcepack"
 
     override fun write() {
-        val pack = mapOf("pack_format" to mc.resourcePackFormat, "description" to project.description.ifEmpty { "${project.name} resource pack" })
+        val pack = mc.packFormats(mc.resourcePackFormat) + ("description" to project.description.ifEmpty { "${project.name} resource pack" })
         files.json("$root/pack.mcmeta", mapOf("pack" to pack))
         writeAssets("$root/assets")
-        if (project.sounds.isEmpty()) files.json("$root/assets/$modId/sounds.json", emptyMap())
+        if (project.sounds.isEmpty()) files.json("$root/assets/$modId/sounds.json", emptyMap<String, Any?>())
     }
 }

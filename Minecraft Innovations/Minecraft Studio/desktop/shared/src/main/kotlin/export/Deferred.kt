@@ -23,6 +23,12 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
     /** The class with the game's EVENT_BUS, and its import. */
     internal abstract val eventBus: Pair<String, String>
 
+    /** Where FMLEnvironment says which side this is. */
+    internal open val dist get() = "dist"
+
+    /** What the mod gets to register its things with. */
+    internal open val busType get() = "IEventBus"
+
     /** What a DeferredRegister is given to register itself. */
     internal open val bus = "modEventBus"
 
@@ -47,7 +53,7 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
     internal fun plainBlockModel(block: Block?, sides: Map<String, String>): Thing = super.blockModel(block, sides)
 
     override fun blockModel(block: Block?, sides: Map<String, String>): Thing =
-        plainBlockModel(block, sides).let { if (block?.transparent == true) it + ("render_type" to "minecraft:cutout") else it }
+        plainBlockModel(block, sides).let { if (block?.transparent == true && !mc.newest) it + ("render_type" to "minecraft:cutout") else it }
 
     /** Write `registerScreens`, the listener that says which screen shows which menu. */
     internal abstract fun writeScreenFactories(w: JavaWriter, calls: List<String>)
@@ -56,14 +62,14 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
     /** What describes the mod to the loader, and its resources to the game. */
     internal fun writeInfo(name: String, required: String) {
         files.text("$resources/META-INF/$name", toml(required))
-        files.json(
-            "$resources/pack.mcmeta", mapOf("pack" to mapOf("description" to project.description, "pack_format" to mc.resourcePackFormat)),
-        )
+        // One file for the mod's resources and its data. The loaders' own have the number for data in it, and NeoForge complains about others
+        val formats = mc.packFormats(if (mc.newer) mc.dataPackFormat else mc.resourcePackFormat)
+        files.json("$resources/pack.mcmeta", mapOf("pack" to mapOf("description" to project.description) + formats))
     }
 
     // --- Mod class ---
     override fun writeModClass() {
-        val w = writer("$busPackage.IEventBus")
+        val w = writer("$busPackage.$busType")
         w.annotation("Mod($cls.MOD_ID)")
         modClass(w, "public class $cls") {
             val constructor = constructor(w)
@@ -74,23 +80,30 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
                 if (packets.isNotEmpty()) w.line("${cls}Network.register(${if (loader == "neoforge") "modEventBus" else ""});")
                 if (hasClientClass) {
                     w.addImports(distImports + "$pkg.client.${cls}Client")
-                    w.line("if (FMLEnvironment.dist == Dist.CLIENT) ${cls}Client.register(modEventBus);")
+                    w.line("if (FMLEnvironment.$dist == Dist.CLIENT) ${cls}Client.register(modEventBus);")
                 }
                 if (generatesData) {
                     w.addImport("$pkg.datagen.${cls}DataGenerator")
-                    w.line("modEventBus.addListener(${cls}DataGenerator::gather);")
+                    w.line(listen("GatherDataEvent", "${cls}DataGenerator::gather"))
                 }
                 if (needsOwnPack) w.line("${cls}Packs.register(modEventBus);")
-                val (busClass, busImport) = eventBus
-                if (project.eventHandlers.isNotEmpty() || project.commands.isNotEmpty()) w.addImport(busImport)
-                if (project.eventHandlers.isNotEmpty()) w.line("$busClass.EVENT_BUS.register(${cls}Events.class);")
-                if (project.commands.isNotEmpty()) w.line("$busClass.EVENT_BUS.addListener(${cls}Commands::register);")
+                listenToTheGame(w)
                 if (project.config != null) w.line(constructor.registerConfig)
                 w.line(greeting)
             }
         }
         writeJava(cls, w.build())
         if (needsOwnPack) writePackClass()
+    }
+
+    /** The line that gives one of the loader's events to a method. */
+    internal open fun listen(event: String, method: String): String = "modEventBus.addListener($method);"
+
+    internal open fun listenToTheGame(w: JavaWriter) {
+        val (busClass, busImport) = eventBus
+        if (project.eventHandlers.isNotEmpty() || project.commands.isNotEmpty()) w.addImport(busImport)
+        if (project.eventHandlers.isNotEmpty()) w.line("$busClass.EVENT_BUS.register(${cls}Events.class);")
+        if (project.commands.isNotEmpty()) w.line("$busClass.EVENT_BUS.addListener(${cls}Commands::register);")
     }
 
     /** In 1.20.4 NeoForge puts the mods' files under Minecraft's, and a mod that changes one of Minecraft's changes nothing. */
@@ -138,8 +151,8 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
         w.block("public class $cls$part") {
             val lines = inside()
             w.line()
-            if (bus.isNotEmpty()) w.addImport("$busPackage.IEventBus")
-            w.block("public static void register(${if (bus.isEmpty()) "" else "IEventBus $bus"})") { lines.forEach(w::line) }
+            if (bus.isNotEmpty()) w.addImport("$busPackage.$busType")
+            w.block("public static void register(${if (bus.isEmpty()) "" else "$busType $bus"})") { lines.forEach(w::line) }
         }
         writeJava("$cls$part", w.build())
     }
@@ -210,7 +223,7 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
                 w.line("if (event.getTabKey() == CreativeModeTabs.${item.creativeTab.name}) event.accept(${item.javaConstant}.get());")
             }
         }
-        return listOf("modEventBus.addListener(${cls}Items::addToTabs);")
+        return listOf(listen("BuildCreativeModeTabContentsEvent", "${cls}Items::addToTabs"))
     }
 
     override fun writeSoundRegistry() {
@@ -279,13 +292,14 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
             for (kind in project.recipeTypes) {
                 val name = kind.javaConstant
                 val recipe = kind.javaClassName
+                val made = if (mc.newest) "() -> ${newSerializer(kind, mc)}" else "$recipe.Serializer::new"
                 w.field(
                     "public static final", holder("RecipeType<?>", "RecipeType<$recipe>"), name,
                     "TYPES.register(\"${kind.typeId}\", () -> ${newRecipeType(project, kind)})",
                 )
                 w.field(
                     "public static final", holder("RecipeSerializer<?>", "RecipeSerializer<$recipe>"), "${name}_SERIALIZER",
-                    "SERIALIZERS.register(\"${kind.typeId}\", $recipe.Serializer::new)",
+                    "SERIALIZERS.register(\"${kind.typeId}\", $made)",
                 )
             }
             if (project.recipeTypes.isNotEmpty()) writeSimpleType(w)
@@ -312,7 +326,12 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
                     val (creator, method) = menuType.let { it.substringBeforeLast('.') to it.substringAfterLast('.') }
                     w.addImport(creator)
                     val create = "${creator.substringAfterLast('.')}.$method"
-                    value = "$create((id, inventory, buffer) -> new $menu(id, inventory, buffer.readBlockPos()))"
+                    if (mc.newest && loader == "architectury") {
+                        w.addImport("net.minecraft.core.BlockPos")
+                        value = "$create((id, inventory, pos) -> new $menu(id, inventory, pos), BlockPos.STREAM_CODEC)"
+                    } else {
+                        value = "$create((id, inventory, buffer) -> new $menu(id, inventory, buffer.readBlockPos()))"
+                    }
                 } else {
                     w.addImport("net.minecraft.world.flag.FeatureFlags")
                     value = "new MenuType<>($menu::new, FeatureFlags.VANILLA_SET)"
@@ -371,9 +390,9 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
                 w.line("event.put(${entity.javaConstant}.get(), $attributes.build());")
             }
         }
-        val lines = mutableListOf("modEventBus.addListener(${cls}Entities::registerAttributes);")
+        val lines = mutableListOf(listen("EntityAttributeCreationEvent", "${cls}Entities::registerAttributes"))
         if (spawningMobs.isNotEmpty()) {
-            lines.add("modEventBus.addListener(${cls}Entities::registerSpawnPlacements);")
+            lines.add(listen(spawnPlacementEvent.substringAfterLast('.'), "${cls}Entities::registerSpawnPlacements"))
             writeSpawnPlacements(w)
         }
         return lines
@@ -397,16 +416,16 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
     }
 
     override fun writeClientClass() {
-        val w = writer("$busPackage.IEventBus", subPackage = "client")
+        val w = writer("$busPackage.$busType", subPackage = "client")
         val client = "${cls}Client"
         val entities = project.entities
         val screens = project.screens
         val particles = project.particles
         w.block("public class $client") {
-            w.block("public static void register(IEventBus modEventBus)") {
-                if (entities.isNotEmpty()) w.line("modEventBus.addListener($client::registerRenderers);")
-                if (screens.isNotEmpty()) w.line("modEventBus.addListener($client::registerScreens);")
-                if (particles.isNotEmpty()) w.line("modEventBus.addListener($client::registerParticles);")
+            w.block("public static void register($busType modEventBus)") {
+                if (entities.isNotEmpty()) w.line(listen("EntityRenderersEvent.RegisterRenderers", "$client::registerRenderers"))
+                if (screens.isNotEmpty()) w.line(listen("FMLClientSetupEvent", "$client::registerScreens"))
+                if (particles.isNotEmpty()) w.line(listen("RegisterParticleProvidersEvent", "$client::registerParticles"))
             }
             if (entities.isNotEmpty()) {
                 w.addImport("$rootPackage.client.event.EntityRenderersEvent", "$pkg.${cls}Entities")
@@ -483,15 +502,16 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
             // One modifier takes either a list of biomes or one tag
             val (tags, ids) = spawnBiomes(rules).partition { it.startsWith("#") }
             val groups = (if (ids.isEmpty()) emptyList<Any>() else listOf(ids)) + tags
+            val size = if (mc.newest) mapOf("count" to groupSize(rules.minGroup, rules.maxGroup))
+                else mapOf("minCount" to rules.minGroup, "maxCount" to rules.maxGroup)
+            val spawner = mapOf("type" to "$modId:${entity.entityId}", "weight" to rules.weight) + size
             groups.ifEmpty { listOf("#minecraft:is_overworld") }.forEachIndexed { i, biomes ->
                 files.json(
                     "$folder/spawn_${entity.entityId}${if (i > 0) "_${i + 1}" else ""}.json",
                     mapOf(
                         "type" to "$loader:add_spawns", "biomes" to biomes,
-                        "spawners" to mapOf(
-                            "type" to "$modId:${entity.entityId}", "weight" to rules.weight, "minCount" to rules.minGroup,
-                            "maxCount" to rules.maxGroup,
-                        ),
+                        // Forge takes one alone only until 1.21.4
+                        "spawners" to if (loader == "forge" && mc.newer) listOf(spawner) else spawner,
                     ),
                 )
             }
