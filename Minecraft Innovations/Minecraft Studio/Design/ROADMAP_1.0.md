@@ -219,6 +219,8 @@ Quilt's round was the first one with all the older versions in it, for every loa
 
 Architectury has both new versions already (19.0.1 for 1.21.11 and 23.3.6 for 26.4.1), for Fabric and NeoForge. It has no version for Quilt, and its Forge version ends at 1.20.4. Quilt can run Fabric mods, so Architectury's round also tries the Fabric half on Quilt. Charlie said yes to that on 2026-12-29.
 
+Where Architectury is: the project for 1.21.11 builds, with Architectury Loom 1.17.495, the Architectury plugin 3.5.171 and Shadow 9.6.1, because the older ones don't go with Gradle 9. Screens have a place of their own in the new API (`MenuScreenRegistry`), and see-through blocks use Minecraft's new layers. Still to come for it: its generated data, the real server and the game window. Then 26.4.1, the older versions, the Fabric half on Quilt, and the same in Kotlin.
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
