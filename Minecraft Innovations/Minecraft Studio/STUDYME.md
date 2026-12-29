@@ -559,7 +559,7 @@ This project is modular: it's a small repo inside a bigger one. Take this folder
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window, Layer 4 with the new window, and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window, Layer 4 with the new window, and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026. So are the exports for Minecraft 1.21.11 and 26.4.1, one mod loader at a time, and then in the new window.*
 
 *Because every coordinate system eventually leads to Minecraft.*
 

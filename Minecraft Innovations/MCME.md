@@ -38,7 +38,7 @@ Everything here is modular. Every project is a small repo of its own: pull its f
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished, and Layer 4 built, by Claude (Opus 5.6) and Charlie, December 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Minecraft Studio Layers 2 and 3 finished, and Layer 4 built, by Claude (Opus 5.6) and Charlie, December 2026. Minecraft 1.21.11 and 26.4.1, for the mod loaders and in both windows, by the same two, December 2026.*
 
 *Because every coordinate system eventually leads to Minecraft.*
 

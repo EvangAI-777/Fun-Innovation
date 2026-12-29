@@ -199,7 +199,7 @@ This project is modular: it's a small repo inside a bigger one. Take this folder
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 built by Claude (Opus 4.6), February 2026.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 built by Claude (Opus 4.6), February 2026. Brought up to date by Claude (Opus 5.6) and Charlie, December 2026: the last chord type (7sus4), and a small repo of its own with its tests inside.*
 
 *Every musician has a song they can hear but can't build. This is the tool that listens.*
 
