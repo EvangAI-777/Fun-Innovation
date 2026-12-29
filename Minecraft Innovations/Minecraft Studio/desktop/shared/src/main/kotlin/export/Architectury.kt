@@ -115,6 +115,10 @@ private fun <M> M.writeBusClass(imports: List<String>, parameters: String, first
                 w.line("if (FMLEnvironment.dist == Dist.CLIENT) ${cls}Client.register();")
             }
             if (project.particles.isNotEmpty()) w.line("if (FMLEnvironment.dist == Dist.CLIENT) $cls${label}Particles.register(modEventBus);")
+            if (needsOwnPack) {
+                w.line("${cls}Packs.register(modEventBus);")
+                writePackClass(loader)
+            }
         }
     }
     writeJava("$cls$label", w.build(), loader)

@@ -245,6 +245,9 @@ class _NeoForgeModule(_LoaderModule, NeoForgeExporter):
         w.open_block(f"public class {self.cls}NeoForge")
         w.open_block(f"public {self.cls}NeoForge(IEventBus modEventBus)")
         self._write_bus_startup(w)
+        if self._needs_own_pack():
+            w.line(f"{self.cls}Packs.register(modEventBus);")
+            self._write_pack_class("neoforge")
         w.close_block()
         w.close_block()
         self._write_java(f"{self.cls}NeoForge", w.build(), "neoforge")

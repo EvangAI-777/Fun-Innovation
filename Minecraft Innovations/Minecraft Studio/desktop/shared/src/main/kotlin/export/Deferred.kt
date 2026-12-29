@@ -80,6 +80,7 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
                     w.addImport("$pkg.datagen.${cls}DataGenerator")
                     w.line("modEventBus.addListener(${cls}DataGenerator::gather);")
                 }
+                if (needsOwnPack) w.line("${cls}Packs.register(modEventBus);")
                 val (busClass, busImport) = eventBus
                 if (project.eventHandlers.isNotEmpty() || project.commands.isNotEmpty()) w.addImport(busImport)
                 if (project.eventHandlers.isNotEmpty()) w.line("$busClass.EVENT_BUS.register(${cls}Events.class);")
@@ -89,6 +90,39 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
             }
         }
         writeJava(cls, w.build())
+        if (needsOwnPack) writePackClass()
+    }
+
+    /** In 1.20.4 NeoForge puts the mods' files under Minecraft's, and a mod that changes one of Minecraft's changes nothing. */
+    internal val needsOwnPack get() = loader == "neoforge" && !mc.modern && project.changesMinecraft
+
+    internal fun writePackClass(subPackage: String = "") {
+        val name = "${cls}Packs"
+        val w = writer(
+            "java.nio.file.Path", "java.util.Set", "net.minecraft.network.chat.Component", "net.minecraft.server.packs.PackType",
+            "net.minecraft.server.packs.PathPackResources", "net.minecraft.server.packs.repository.BuiltInPackSource",
+            "net.minecraft.server.packs.repository.Pack", "net.minecraft.server.packs.repository.PackSource",
+            "net.neoforged.bus.api.IEventBus", "net.neoforged.fml.ModList", "net.neoforged.neoforge.event.AddPackFindersEvent",
+            more = if (subPackage.isEmpty()) emptyList() else listOf("$pkg.$cls"), subPackage = subPackage,
+        )
+        w.comment("NeoForge for 1.20.4 puts the mods' files under Minecraft's own. This puts what the mod changes in Minecraft on top")
+        w.block("public class $name") {
+            w.block("public static void register(IEventBus modEventBus)") { w.line("modEventBus.addListener($name::addPack);") }
+            w.line()
+            w.block("private static void addPack(AddPackFindersEvent event)") {
+                w.line("if (event.getPackType() != PackType.CLIENT_RESOURCES) return;")
+                w.line("Path files = ModList.get().getModFileById($namespace).getFile().getSecureJar().getRootPath();")
+                w.line("event.addRepositorySource(packs -> packs.accept(Pack.readMetaAndCreate(")
+                w.line("    $namespace + \"_changes\", Component.literal(${toJavaString(project.name)}), true,")
+                w.line("    BuiltInPackSource.fromName(id -> new PathPackResources(id, files, true) {")
+                w.line("        @Override")
+                w.line("        public Set<String> getNamespaces(PackType type) {")
+                w.line("            return Set.of(\"minecraft\");")
+                w.line("        }")
+                w.line("    }), PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN)));")
+            }
+        }
+        writeJava(name, w.build(), subPackage)
     }
 
     internal val startBrewing get() = "${cls}Brewing.register(${if (mc.modern) "" else "modEventBus"});"

@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
@@ -243,7 +244,9 @@ public class ClientChecks {
         window.takeScreenshot("sunrise");
         window.command("time set noon");
         window.command("execute in minecraft:the_end run tp @p 0.5 120 0.5 0 10");
-        window.waitTicks(80);
+        // Without its ground the End borrows the blue fog of the plains
+        window.waitFor("the ground of the End", c -> c.level.getBlockState(new BlockPos(0, 50, 0)).is(Blocks.END_STONE));
+        window.waitTicks(60);
         window.takeScreenshot("end");
     }
 }

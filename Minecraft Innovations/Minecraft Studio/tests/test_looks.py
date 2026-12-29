@@ -182,6 +182,41 @@ class TestLooks:
             session.project.add_block_look(BlockLook("gems:ruby_log"))
 
 
+class TestOnTopOfMinecraft:
+    """On 1.20.4 NeoForge puts the mods' files under Minecraft's. Every repainted block kept its old look, and only the real window showed it."""
+
+    CHANGES = {
+        "a look": lambda p: p.add_block_look(BlockLook("minecraft:gold_block", [LookVariant(sides={"all": "crate"})])),
+        "the colors": lambda p: setattr(p, "color_filter", ColorFilter(saturation=0)),
+        "a shader": lambda p: p.add_shader(Shader("core/rendertype_solid.fsh", "void main() {}")),
+    }
+
+    def packs(self, project, loader, folder):
+        root = export_project(project, loader, folder)
+        starts = [f for f in root.rglob("*.java") if "Packs.register(modEventBus);" in f.read_text()]
+        found = list(root.rglob("*Packs.java"))
+        assert len(starts) == len(found)  # a pack that nobody registers does nothing
+        return [f.read_text() for f in found]
+
+    @pytest.mark.parametrize("loader", ["neoforge", "architectury"])
+    @pytest.mark.parametrize("change", CHANGES)
+    def test_on_1_20_4(self, tmp_path, loader, change):
+        project = ModProject("gems", "Gems", mc_version="1.20.4")
+        self.CHANGES[change](project)
+        (code,) = self.packs(project, loader, tmp_path)
+        assert "Pack.Position.TOP" in code and 'Set.of("minecraft")' in code
+
+    def test_only_where_it_is_needed(self, tmp_path):
+        own = ModProject("gems", "Gems", mc_version="1.20.4")
+        own.add_block(Block("crate"))
+        own.add_block_look(BlockLook("crate", [LookVariant(sides={"all": "crate"})]))
+        assert not self.packs(own, "neoforge", tmp_path / "own")
+        for loader, version in (("neoforge", "1.21.3"), ("neoforge", "1.21.11"), ("forge", "1.20.4"), ("fabric", "1.20.4")):
+            project = ModProject("gems", "Gems", mc_version=version)
+            self.CHANGES["the colors"](project)
+            assert not self.packs(project, loader, tmp_path / loader / version)
+
+
 class TestColors:
     def test_all_ready_made_ones(self, session):
         colors = ColorEditor(session)
