@@ -13,23 +13,11 @@ from __future__ import annotations
 from .base import _register
 from .fabric import FabricExporter
 
-# Quilt Loom 1.15.1 looks at the number of LWJGL to see whether an old Minecraft needs a newer one, and trips over the
-# "3.4.3-mojang" that Minecraft 26.4 has. Its other steps are all still there
-_LIBRARY_STEPS = """
-// All of Quilt Loom's own steps except LWJGL3Upgrade, which can't read Minecraft's "3.4.3-mojang" and isn't needed here
-def loomLibrary = 'net.fabricmc.loom.configuration.providers.minecraft.library.'
-def loomLibraryStep = loom.class.classLoader.loadClass(loomLibrary + 'LibraryProcessorManager$LibraryProcessorFactory')
-loom.libraryProcessors = ['ArmNatives', 'RiscVNatives', 'LegacyASM', 'LoomNativeSupport', 'LWJGL2Maven', 'ObjcBridgeUpgrade', 'RuntimeLog4j'].collect { name ->
-    def step = loom.class.classLoader.loadClass(loomLibrary + 'processors.' + name + 'LibraryProcessor')
-    return { platform, context -> step.newInstance(platform, context) }.asType(loomLibraryStep)
-}
-"""
-
 
 @_register
 class QuiltExporter(FabricExporter):
+    # 26.4.1 comes once a Quilt Loader stands in for Fabric Loader 0.20, which Fabric API needs there (0.30.2 is a 0.19.5)
     versions = {
-        "26.4.1": {"fabric_api": "0.170.1+26.4.1", "loader": "0.30.2", "loom": "1.15.1"},
         "1.21.11": {"fabric_api": "0.141.7+1.21.11", "loader": "0.30.2", "loom": "1.15.1"},
         "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.29.2", "loom": "1.11.1"},
         "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.29.2", "loom": "1.11.1"},
@@ -37,7 +25,6 @@ class QuiltExporter(FabricExporter):
     }
 
     loom_plugin = "org.quiltmc.loom"
-    named_loom_plugin = "org.quiltmc.loom.no_remap"
     loader_artifact = "org.quiltmc:quilt-loader"
     mavens = ["https://maven.quiltmc.org/repository/release/", "https://maven.fabricmc.net/"]
 
@@ -48,9 +35,6 @@ class QuiltExporter(FabricExporter):
     def _own_library(self) -> bool:
         """Whether Quilt has its own library for this Minecraft version."""
         return "qfapi" in self.pins
-
-    def _build_gradle(self) -> str:
-        return super()._build_gradle() + (_LIBRARY_STEPS if self.mc.newest else "")
 
     def _api_artifact(self) -> str:
         if self._own_library:
