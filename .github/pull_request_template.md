@@ -69,6 +69,17 @@
 - [ ] CI is green and Codex is clean on the newest commit
 - [ ] Check audit: every box in this description was gone through again just now, and none is left empty
 
+## Check audit
+
+<!-- The very last step before merging, on the newest commit. Read this description from GitHub again and go through every box in it. -->
+
+- [ ] Every test above was really run on the newest commit, or run again if something changed since, and its result is written next to it
+- [ ] Every test this PR needs is in the list, the home page and the ones that are easy to forget included
+- [ ] Nothing was skipped, or it says what and why
+- [ ] What wasn't tested is said, and Charlie knows
+- [ ] CI is green and Codex is clean on the newest commit
+- [ ] No box is left empty: `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -F -- '- [ ]'` finds nothing
+
 ## After merging
 
 <!-- These can only be done once it's on main, so they're a list and not boxes. Say in the PR how they went. -->
