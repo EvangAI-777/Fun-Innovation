@@ -535,6 +535,7 @@ The desktop app has a second window now, made in Kotlin with Compose Desktop. It
 - **Move the panels** wherever you want them, and pick light or dark.
 - **Your own shortcuts**: press Shortcuts, click one, and press the keys you want for it. The window remembers them.
 - **Export** to all 7 targets, with the same files as the Python side.
+- **Minecraft 1.21.11 and 26.4.1** are in the window too, since 2026-12-29. Change `mc_version` in the properties and press Export. The window has the same versions for every loader as `mcstudio loaders` lists.
 
 Some things only `mcstudio.exe` can do so far: Check, drawing textures, other looks and colors, seeds, and the settings of a server's mods. How we got here is in [`desktop/PICKME.md`](./desktop/PICKME.md).
 

@@ -36,6 +36,7 @@ New in the Compose one since then:
 - Click a list in the properties to open it. The + puts one more in, and the × takes one out.
 - Take out removes the whole thing you picked. Undo brings it back.
 - Press Export, pick a loader, and get a whole project. The window doesn't look for mistakes yet, so run `mcstudio validate` or press Check in `mcstudio.exe` first.
+- Change `mc_version` in the mod's properties to 1.21.11 or 26.4.1, and export for the newest Minecrafts.
 
 What counted was how it feels: does it scroll nicely, does the text look good, is it nice to drag things around?
 
@@ -64,7 +65,8 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 - `compose/` is the window.
 - The village and the particles are saved pictures from the Python side, made by `tools/save_pictures.py`.
 - `tools/save_mods.py` asks Python what becomes of 3,292 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 9,372. The two differ in one thing: Python lets a `null` pass in many places where it means nothing, and Kotlin says which one it is.
-- `tools/save_exports.py` has Python export those mods, each for another loader and Minecraft version, and the example mod for all of them. A test has Kotlin make the same files: every line, every pixel and every structure. If something is different, `--files` saves the files too, and then the test says which line it is.
+- `tools/save_exports.py` has Python export those mods, each for another loader and Minecraft version, and the example mod for all of them. A test has Kotlin make the same files: every line, every pixel and every structure. If something is different, `--files` saves the files too, and then the test says which line it is. With `--everywhere` every mod goes to every loader and version. On 2026-12-29, when 1.21.11 and 26.4.1 came to the window, that was 96,696 exports, and all of them were the same.
+- `--check` also exports the example mod from the window itself, for every loader and every Minecraft version. When a loader doesn't have a version, the window has to say so and make no files.
 
 Layer 4 goes in four steps:
 
@@ -72,6 +74,10 @@ Layer 4 goes in four steps:
 - [x] The exporters move to Kotlin, all 7 of them. Each makes the same files as the Python one
 - [x] Adding things in the window: blocks, items, mobs and recipes, and editing lists
 - [x] Your own keyboard shortcuts, and everything for the v0.6.0 release. Charlie makes the release itself, and did on 2026-12-28
+
+And since then:
+
+- [x] Minecraft 1.21.11 and 26.4.1 in the window, for every loader that has them
 
 With Java 21 and Gradle 9.9: `gradle :compose:run`, `gradle :shared:test` for the tests, and `gradle :compose:packageApp` for a finished app. Start the app with `--check some_folder` to let it click through itself.
 
