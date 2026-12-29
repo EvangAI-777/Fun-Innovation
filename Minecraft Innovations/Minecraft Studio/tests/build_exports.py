@@ -113,6 +113,9 @@ loom.runs {{ gameTestServer {{
 """
 
 
+# The newer NeoForge has a program of its own that starts the test server. Its normal one just waits for players
+NEWER_NEOFORGE_START = "loom.runs.gameTestServer { forgeTemplate 'gameTestServer' }\n"
+
 # Minecraft only lets the mob's own package ask for these
 MOB_SOUNDS = """package com.fullmod.fullmod;
 
@@ -388,6 +391,8 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
         f.write(QSL_RUN if qsl else NEWER_FORGE_RUN if loader == "forge" and mc.newer and not shared else (SHARED_RUNS if shared else RUNS)[loader])
+        if shared and loader == "neoforge" and mc.newer:
+            f.write(NEWER_NEOFORGE_START)
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
