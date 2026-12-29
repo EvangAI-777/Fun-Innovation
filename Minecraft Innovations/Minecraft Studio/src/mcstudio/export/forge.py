@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from mcstudio.codegen.java import JavaWriter
+from mcstudio.model.loot import LootFunction
 
 from .base import _register
 from .deferred import DeferredExporter
@@ -44,7 +45,7 @@ class ForgeExporter(DeferredExporter):
         if not self.mc.newer:
             return super()._listen(event, method)
         # A few still belong to the mod that listens
-        bus = "getBus(modEventBus)" if event in ("GatherDataEvent", "FMLClientSetupEvent", "RegisterParticleProvidersEvent") else "BUS"
+        bus = "getBus(modEventBus)" if event in ("GatherDataEvent", "FMLClientSetupEvent") else "BUS"
         return f"{event}.{bus}.addListener({method});"
 
     def _listen_to_the_game(self, w: JavaWriter) -> None:
@@ -61,14 +62,19 @@ class ForgeExporter(DeferredExporter):
 
     # --- Gradle and metadata ---
 
+    def _gradle_properties(self) -> str:
+        # Forge looks for a mod's classes and its mods.toml in the same place, and ForgeGradle 7 only puts them together when it's told to
+        return super()._gradle_properties() + "net.minecraftforge.gradle.merge-source-sets=true\n" * self.mc.newer
+
     def _build_gradle_newer(self) -> str:
-        """For ForgeGradle 7. It knows Minecraft's own names, puts the classes and the resources together, and finds the mod by itself."""
+        """For ForgeGradle 7. It finds the mod by itself."""
         mod_id = self.project.mod_id
         vendor = groovy_string(", ".join(self.project.authors) or mod_id)
-        opened = "    accessTransformers = files('src/main/resources/META-INF/accesstransformer.cfg')\n" if self._opens_particles() else ""
+        opened = "    accessTransformers = files('src/main/resources/META-INF/accesstransformer.cfg')\n" if self._opened() else ""
         mappings = "" if self.mc.newest else f"    mappings channel: 'official', version: '{self.project.mc_version}'\n"
+        # Forge 26.4 stumbles over its own client registries when it's asked for the server's data alone
         data = "" if not self._generates_data else f"""        register('data') {{
-            args '--mod', '{mod_id}', '--server', '--output', file('build/datagen'), '--existing', file('src/main/resources')
+            args '--mod', '{mod_id}', '--all', '--output', file('build/datagen'), '--existing', file('src/main/resources')
         }}
 """
         return f"""plugins {{
@@ -130,9 +136,24 @@ tasks.withType(JavaCompile).configureEach {{
 }}
 {self._data_task('runData')}"""
 
-    def _opens_particles(self) -> bool:
-        """Forge 26.4 has no way yet to register a particle that has pictures, so the mod opens up Minecraft's own."""
-        return self.mc.newest and bool(self.project.particles)
+    def _opened(self) -> list[str]:
+        """What the mod uses of Minecraft that Forge 26.4 leaves closed, as its access transformer has it."""
+        if not self.mc.newest:
+            return []
+        lines = []
+        if self.project.particles:
+            lines += [
+                "# Forge has no way yet to register a particle that has pictures. This is how Minecraft registers its own",
+                "public net.minecraft.client.particle.ParticleResources register(Lnet/minecraft/core/WritableRegistry;"
+                "Lnet/minecraft/core/particles/ParticleType;Lnet/minecraft/client/particle/ParticleResources$SpriteParticleRegistration;)V",
+            ]
+        entries = [e for t in self.data_tables for p in t.pools for e in p.entries]
+        if any(LootFunction.EXPLORATION_MAP in e.functions for e in entries):
+            lines += [
+                "# For the Java data generation: what a treasure map is when it leads nowhere",
+                "public net.minecraft.world.level.storage.loot.functions.SetItemFunction <init>(Ljava/util/Optional;Lnet/minecraft/core/Holder;)V",
+            ]
+        return lines
 
     def _build_gradle(self) -> str:
         if self.mc.newer:
@@ -227,12 +248,8 @@ rootProject.name = '{self.project.mod_id}'
         # One file for the mod's resources and its data, and Forge's own has the number for data in it
         formats = self.mc.pack_formats(self.mc.data_pack_format if self.mc.newer else self.mc.resource_pack_format)
         self._write_json(self.resources / "pack.mcmeta", {"pack": {"description": self.project.description, **formats}})
-        if self._opens_particles():
-            self._write_file(self.resources / "META-INF" / "accesstransformer.cfg", (
-                "# Forge has no way yet to register a particle that has pictures. This is how Minecraft registers its own\n"
-                "public net.minecraft.client.particle.ParticleResources register(Lnet/minecraft/core/WritableRegistry;"
-                "Lnet/minecraft/core/particles/ParticleType;Lnet/minecraft/client/particle/ParticleResources$SpriteParticleRegistration;)V\n"
-            ))
+        if opened := self._opened():
+            self._write_file(self.resources / "META-INF" / "accesstransformer.cfg", "\n".join(opened) + "\n")
 
     # --- Java ---
 

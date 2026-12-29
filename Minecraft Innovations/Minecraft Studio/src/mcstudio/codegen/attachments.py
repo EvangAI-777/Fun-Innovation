@@ -24,7 +24,7 @@ def generate_data_class(attachment: Attachment, pkg: str, loader: str, version: 
     w.set_package(pkg)
     w.add_import("net.minecraft.nbt.CompoundTag", *data.imports(attachment.fields))
     w.line()
-    if loader == "forge" and version.newest:
+    if loader == "forge" and version.newer:
         w.add_import("net.minecraftforge.common.capabilities.AutoRegisterCapability")
         w.annotation("AutoRegisterCapability")
     w.open_block(f"public class {name}")
@@ -181,12 +181,10 @@ def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, ve
         "net.minecraftforge.common.util.LazyOptional",
         "net.minecraftforge.event.AttachCapabilitiesEvent",
     )
-    # Each event has a bus of its own since 1.21.6, and in 26.4 an annotation registers the data
+    # Each event has a bus of its own since 1.21.6, and an annotation registers the data
     w.add_import("net.minecraftforge.eventbus.api.bus.BusGroup" if version.newer else "net.minecraftforge.eventbus.api.IEventBus")
     if not version.newer:
-        w.add_import("net.minecraftforge.common.MinecraftForge")
-    if not version.newest:
-        w.add_import(f"{capabilities}.RegisterCapabilitiesEvent")
+        w.add_import("net.minecraftforge.common.MinecraftForge", f"{capabilities}.RegisterCapabilitiesEvent")
     for a in attachments:
         w.field(
             "public static final", f"Capability<{a.java_class_name}>", a.java_constant,
@@ -206,9 +204,8 @@ def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, ve
     groups = [g for g in groups if g[3] or g[4]]
     w.line()
     w.open_block(f"public static void register({'BusGroup' if version.newer else 'IEventBus'} modEventBus)")
-    if not version.newest:
-        listen = "RegisterCapabilitiesEvent.BUS" if version.newer else "modEventBus"
-        w.line(f"{listen}.addListener({cls}::registerCapabilities);")
+    if not version.newer:
+        w.line(f"modEventBus.addListener({cls}::registerCapabilities);")
     for target, _, method, _, _ in groups:
         if version.newer:
             w.line(f"{_attaching(target)}.BUS.addListener({cls}::{method});")
@@ -217,7 +214,7 @@ def _write_forge(w: JavaWriter, attachments: list[Attachment], cls_name: str, ve
     if players:
         w.line(f"{'PlayerEvent.Clone.BUS' if version.newer else 'MinecraftForge.EVENT_BUS'}.addListener({cls}::copyToNewPlayer);")
     w.close_block()
-    if not version.newest:
+    if not version.newer:
         w.line()
         w.open_block("private static void registerCapabilities(RegisterCapabilitiesEvent event)")
         for a in attachments:

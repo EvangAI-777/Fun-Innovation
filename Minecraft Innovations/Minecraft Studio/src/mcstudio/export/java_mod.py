@@ -65,7 +65,7 @@ class JavaModExporter(Exporter):
 
         self._write_file(self.root / "build.gradle", self._build_gradle())
         self._write_file(self.root / "settings.gradle", self._settings_gradle())
-        self._write_file(self.root / "gradle.properties", "org.gradle.jvmargs=-Xmx3G\n")
+        self._write_file(self.root / "gradle.properties", self._gradle_properties())
         self._write_file(
             self.root / "gradle" / "wrapper" / "gradle-wrapper.properties",
             "distributionBase=GRADLE_USER_HOME\n"
@@ -225,6 +225,9 @@ class JavaModExporter(Exporter):
     @property
     def _generates_data(self) -> bool:
         return bool(self.data_recipes or self.data_tables)
+
+    def _gradle_properties(self) -> str:
+        return "org.gradle.jvmargs=-Xmx3G\n"
 
     def _write_data_generation(self) -> None:
         """Java classes that make the recipes and loot tables again, for whoever goes on in Java."""
