@@ -16,6 +16,7 @@ from mcstudio.codegen.java import JavaWriter, to_java_string
 from mcstudio.codegen.network import split
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
 from mcstudio.model.block import Block
+from mcstudio.model.loot import LootFunction
 
 from .base import _register
 from .deferred import DeferredExporter
@@ -155,12 +156,9 @@ class _FabricModule(_LoaderModule, FabricExporter):
     def _metadata(self) -> dict:
         data = super()._metadata()
         if self.shared.needs_widener:
-            package = "net/minecraft/world/level/block/entity"
             self._write_file(
                 self.resources / self.shared.widener,
-                f"accessWidener v2 {'official' if self.shared.named else 'named'}\n"
-                f"accessible method {package}/BlockEntityType <init> "
-                f"(L{package}/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V\n",
+                f"accessWidener v2 {'official' if self.shared.named else 'named'}\n" + "".join(self.shared.opened),
             )
             data["accessWidener"] = self.shared.widener
         return data
@@ -344,8 +342,22 @@ class ArchitecturyExporter(DeferredExporter):
         self.named = self.mc.at_least("26.1")
         self.dependency = "implementation" if self.named else "modImplementation"
         self.widener = f"{project.mod_id}.accesswidener"
-        # Minecraft only lets itself create block entity types since 1.21.2
-        self.needs_widener = self.mc.modern and bool(self._entity_blocks())
+        self.opened = self._opened()
+        self.needs_widener = bool(self.opened)
+
+    def _opened(self) -> list[str]:
+        """What the shared code uses of Minecraft that is closed there. The loaders' own libraries open the most of it."""
+        lines, package = [], "net/minecraft/world/level"
+        if self.mc.modern and self._entity_blocks():  # Minecraft only lets itself create block entity types since 1.21.2
+            lines.append(
+                f"accessible method {package}/block/entity/BlockEntityType <init> "
+                f"(L{package}/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V\n")
+        if self.mc.newest and any(
+            LootFunction.EXPLORATION_MAP in e.functions for t in self.data_tables for p in t.pools for e in p.entries
+        ):  # for the Java data generation: what a treasure map is when it leads nowhere
+            lines.append(
+                f"accessible method {package}/storage/loot/functions/SetItemFunction <init> (Ljava/util/Optional;Lnet/minecraft/core/Holder;)V\n")
+        return lines
 
     # --- Gradle and metadata ---
 
