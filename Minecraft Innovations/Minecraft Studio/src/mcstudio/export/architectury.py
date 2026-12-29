@@ -25,6 +25,7 @@ from .java_mod import JavaModExporter, groovy_string
 from .neoforge import NeoForgeExporter
 
 LOOM = "1.10.455"
+NEWER_LOOM = "1.17.495"  # for Minecraft 1.21.11 and up, with Gradle 9
 PLUGIN = "3.4.164"
 SHADOW = "8.3.6"
 
@@ -284,6 +285,7 @@ configurations.minecraftClientRuntimeLibraries.extendsFrom configurations.minecr
 @_register
 class ArchitecturyExporter(DeferredExporter):
     versions = {
+        "1.21.11": {"architectury": "19.0.1", "modules": (_FabricModule, _NeoForgeModule)},
         "1.21.4": {"architectury": "15.0.3", "modules": (_FabricModule, _NeoForgeModule)},
         "1.21.3": {"architectury": "14.0.4", "modules": (_FabricModule, _NeoForgeModule)},
         # The last version that Architectury also has for Forge
@@ -311,7 +313,7 @@ class ArchitecturyExporter(DeferredExporter):
     def _build_gradle(self) -> str:
         mod_id = self.project.mod_id
         return f"""plugins {{
-    id 'dev.architectury.loom' version '{LOOM}' apply false
+    id 'dev.architectury.loom' version '{NEWER_LOOM if self.mc.newer else LOOM}' apply false
     id 'architectury-plugin' version '{PLUGIN}'
     id 'com.gradleup.shadow' version '{SHADOW}' apply false
 }}
