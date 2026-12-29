@@ -31,6 +31,7 @@ class FabricExporter(JavaModExporter):
 
     # Where Quilt differs
     loom_plugin = "fabric-loom"
+    named_loom_plugin = "net.fabricmc.fabric-loom"  # for a Minecraft with its real names
     loader_artifact = "net.fabricmc:fabric-loader"
     mavens = ["https://maven.fabricmc.net/"]
 
@@ -48,7 +49,7 @@ class FabricExporter(JavaModExporter):
     def _build_gradle(self) -> str:
         # Minecraft 26.1 and up comes with its real names, so there's nothing to translate
         named = self.mc.at_least("26.1")
-        plugin = "net.fabricmc.fabric-loom" if named else self.loom_plugin
+        plugin = self.named_loom_plugin if named else self.loom_plugin
         mappings, dependency = ("", "implementation") if named else ("    mappings loom.officialMojangMappings()\n", "modImplementation")
         return f"""plugins {{
     id '{plugin}' version '{self.pins["loom"]}'
