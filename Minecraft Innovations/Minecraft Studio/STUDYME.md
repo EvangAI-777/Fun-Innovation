@@ -70,7 +70,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 
 | Target | Output |
 |--------|--------|
-| Forge | ForgeGradle project for Minecraft 1.21.4, 1.21.3, 1.20.4 or 1.20.1 |
+| Forge | ForgeGradle project for Minecraft 1.21.4, 1.21.3, 1.20.4 or 1.20.1, and for 1.21.11 and 26.4.1 |
 | NeoForge | ModDevGradle project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11 and 26.4.1 |
 | Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11 and 26.4.1 |
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1727 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1767 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -193,11 +193,20 @@ python tests/build_exports.py --data                 # generate its data from Ja
 
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
+**Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
+
 **Cross-loader checks.** Every loader gets the same test mod, so they can check each other. We lay the files, the generated data, the server's answers and the pictures of one loader next to another's on the same Minecraft, and next to the same loader's on another version. Whatever is different needs a reason. That's a comparison by hand, on top of what the script checks by itself, and here is what it told us with NeoForge:
 
 - The land was off by 0.00001 on NeoForge 1.21.11 and exact on Fabric 1.21.11, so it was the loader and not our preview.
 - The particles were wrong on 26.4.1 on both loaders and right on 1.21.11, so it was our own code for 26.4.1. The fix helped Fabric, too.
 - A graphics error in the log was there on both loaders. It's only about a mouse cursor that a pretend screen doesn't have.
+
+And with Forge:
+
+- The land on 1.21.11 is off by the same 0.00001 as NeoForge's. Forge's Minecraft has the same rougher number in it.
+- The recipes that Forge writes are the same as NeoForge's. On 1.21.11 it only leaves out a "count: 1".
+- "The server is starting" was in NeoForge's log and not in Forge's. Forge doesn't say it on a test server, and in the real game it does.
+- The pictures match, block for block and word for word.
 
 **The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
 
@@ -443,6 +452,11 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | On NeoForge 1.21.11 the land is off by 0.00001 | A real server, next to our preview | Theirs: NeoForge's installer swaps one precise number in Minecraft's dice for a rougher one. Fabric on 1.21.11 and NeoForge on 26.4.1 match exactly | Nobody can see it, so the check for that one version allows it |
 | NeoForge 1.21.11 throws our `pack.mcmeta` away | A real server | Ours: one file for pictures and data, and we had put the numbers for both in it | It has the number for data, like NeoForge's own |
 | The particles in 26.4.1 are little brown boxes with black edges | A picture of the window, on the second look | Ours, and on Fabric too: they cut their pieces out of the sheet with the blocks. We had looked at Fabric's picture before and missed it | They use their own sheet |
+| Forge builds the mod, and then can't find it | A real start of the game | Ours: Forge looks for the classes and the `mods.toml` in one place, and its new Gradle plugin only puts them together when it's asked to | One line in `gradle.properties` asks |
+| Forge 26.4 refuses to write a mod's data | Our data check | Theirs, twice: it goes through the lists for pictures that nobody filled, and then wants Minecraft's own loot tables to know the mod's mobs | The mod asks for everything, and takes the world's data from Minecraft itself |
+| Forge doesn't let any of our mobs into a biome | A real server | Forge used to take one mob alone, and since 1.21.5 it wants a list | It's a list with one mob in it |
+| "Leaving water alone" fails on Forge 26.4 | A real server | Nobody's any more. Forge used to delete the bottle, our check had got used to it, and now they've fixed it | The check is happy about water again |
+| Two Minecrafts fetch the same frog sound at the same moment, and one falls over | Forge's launcher, on `frogspawn/step3.ogg` | Ours, for starting both at once the very first time | The sounds are all here now |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.

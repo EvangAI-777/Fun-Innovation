@@ -11,7 +11,7 @@ from mcstudio.codegen.nbt import read_nbt, write_nbt
 from mcstudio.codegen.newer import loot_knows, loot_table, worldgen_files
 from mcstudio.codegen.structure import read_piece, spot
 from mcstudio.export.base import export_project
-from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootPool, LootTable
+from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
 from mcstudio.validate import validate
 
@@ -155,7 +155,7 @@ def test_structures_that_the_newest_version_saved():
 class TestJava:
     """What only a real server and a real window told us. Both compiled without a word."""
 
-    @pytest.fixture(params=["fabric", "neoforge"])
+    @pytest.fixture(params=["fabric", "neoforge", "forge"])
     def java(self, tmp_path, version, request):
         root = export_project(make_full_project(version), request.param, tmp_path)
         return lambda name: next(root.rglob(f"{name}.java")).read_text()
@@ -217,3 +217,45 @@ class TestNeoForge:
         code = files("FullmodClient.java")
         assert ("DependentDeferredRegister" in code) == (version == "26.4.1")
         assert ("RegisterMenuScreensEvent" in code) == (version != "26.4.1")
+
+
+@pytest.mark.parametrize("version", NEW)
+class TestForge:
+    @pytest.fixture
+    def files(self, tmp_path, version):
+        root = export_project(make_full_project(version), "forge", tmp_path)
+        return lambda name: next(root.rglob(name)).read_text()
+
+    def test_classes_and_resources_go_together(self, files, version):
+        """It compiled and built without this line, and then the game couldn't find the mod."""
+        assert "net.minecraftforge.gradle.merge-source-sets=true" in files("gradle.properties")
+
+    def test_the_pack_has_the_number_for_data(self, files, version):
+        pack, mc = json.loads(files("pack.mcmeta"))["pack"], McVersion(version)
+        assert pack["min_format"] == pack["max_format"] == mc.data_pack_format
+
+    def test_mobs_come_in_a_list(self, files, version):
+        """The real server refused one alone."""
+        spawners = json.loads(files("biome_modifier/spawn_nibbler.json"))["spawners"]
+        assert [s["type"] for s in spawners] == ["fullmod:nibbler"]
+        assert ("count" in spawners[0]) == (version == "26.4.1") == ("minCount" not in spawners[0])
+
+    def test_every_event_has_its_own_bus(self, files, version):
+        code = files("Fullmod.java") + files("FullmodEvents.java") + files("FullmodAttachments.java") + files("FullmodClient.java")
+        assert "RegisterCommandsEvent.BUS.addListener(FullmodCommands::register);" in code
+        assert "IEventBus" not in code and "MinecraftForge" not in code and "EventPriority" not in code
+
+    def test_generating_data(self, files, version):
+        """Forge 26.4 stops at its own client registries, and at the mod's mobs, when it's asked the usual way."""
+        assert "args '--mod', 'fullmod', '--all'" in files("build.gradle")
+        assert ("VanillaRegistries::createWorldLookup" in files("FullmodDataGenerator.java")) == (version == "26.4.1")
+
+    def test_what_minecraft_keeps_closed(self, tmp_path, version):
+        """Only 26.4 needs it, and only for what the mod has."""
+        project = make_full_project(version)
+        project.add_loot_table(LootTable("chests/lost", "chest", [LootPool(entries=[LootEntry("minecraft:map", functions=[LootFunction.EXPLORATION_MAP])])]))
+        root = export_project(project, "forge", tmp_path)
+        opened = root / "src/main/resources/META-INF/accesstransformer.cfg"
+        assert opened.exists() == ("accessTransformers" in (root / "build.gradle").read_text()) == (version == "26.4.1")
+        if version == "26.4.1":
+            assert "ParticleResources register(" in opened.read_text() and "SetItemFunction <init>(" in opened.read_text()

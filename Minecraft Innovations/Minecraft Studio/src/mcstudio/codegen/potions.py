@@ -75,9 +75,11 @@ def generate_brewing_class(project: ModProject, mc: McVersion, package: str, cls
             "neoforge": ("net.neoforged.neoforge", "NeoForge", "RegisterBrewingRecipesEvent"),
             "forge": ("net.minecraftforge", "MinecraftForge", "BrewingRecipeRegisterEvent"),
         }[loader]
-        w.add_import(f"{root}.common.{bus}", f"{root}.event.brewing.{event}")
+        own_bus = loader == "forge" and mc.newer  # each of Forge's events has its own now
+        w.add_import(f"{root}.event.brewing.{event}", *() if own_bus else [f"{root}.common.{bus}"])
         w.open_block("public static void register()")
-        w.line(f"{bus}.EVENT_BUS.addListener({cls}::addRecipes);")
+        where = f"{event}.BUS" if own_bus else f"{bus}.EVENT_BUS"
+        w.line(f"{where}.addListener({cls}::addRecipes);")
         w.close_block()
         w.line()
         w.open_block(f"private static void addRecipes({event} event)")

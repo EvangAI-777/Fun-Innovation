@@ -598,7 +598,9 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
                 w.line(line + ";" * (i == len(add) - 1))
         elif mc.newest:
             w.line("event.getGenerator().addProvider(true, RegistriesDatapackGenerator.forReloadableLayer(output,")
-            w.line(f"    event.getLookupProvider().thenApply({name}::build)));")
+            # The event's own lookup makes Minecraft's loot tables too, and stops when it finds none for the mod's mobs
+            w.add_import("java.util.concurrent.CompletableFuture", "net.minecraft.data.registries.VanillaRegistries")
+            w.line(f"    CompletableFuture.supplyAsync(VanillaRegistries::createWorldLookup).thenApply({name}::build)));")
         for provider, runner in providers if not mc.newest else ():
             w.line(f"event.getGenerator().addProvider(true, new {provider}{runner}(output{', event.getLookupProvider()' if mc.modern else ''}));")
     w.close_block()

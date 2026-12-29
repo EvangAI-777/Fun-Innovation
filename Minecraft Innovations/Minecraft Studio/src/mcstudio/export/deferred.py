@@ -24,6 +24,7 @@ class DeferredExporter(JavaModExporter):
     get = ".get()"
     event_bus: tuple[str, str]  # class with the game's EVENT_BUS, and its import
     dist = "dist"  # where FMLEnvironment says which side this is
+    bus_type = "IEventBus"  # what the mod gets to register its things with
     bus = "modEventBus"  # what a DeferredRegister is given to register itself
 
     # --- What a registered object looks like ---
@@ -72,7 +73,7 @@ class DeferredExporter(JavaModExporter):
 
     def _write_mod_class(self) -> None:
         project = self.project
-        w = self._writer(f"{self.bus_package}.IEventBus")
+        w = self._writer(f"{self.bus_package}.{self.bus_type}")
         w.annotation(f"Mod({self.cls}.MOD_ID)")
         self._start_mod_class(w, f"public class {self.cls}")
         register_config = self._constructor(w)
@@ -100,20 +101,27 @@ class DeferredExporter(JavaModExporter):
             w.line(f"if (FMLEnvironment.{self.dist} == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
         if self._generates_data:
             w.add_import(f"{self.pkg}.datagen.{self.cls}DataGenerator")
-            w.line(f"modEventBus.addListener({self.cls}DataGenerator::gather);")
-        bus_class, bus_import = self.event_bus
-        if project.event_handlers or project.commands:
-            w.add_import(bus_import)
-        if project.event_handlers:
-            w.line(f"{bus_class}.EVENT_BUS.register({self.cls}Events.class);")
-        if project.commands:
-            w.line(f"{bus_class}.EVENT_BUS.addListener({self.cls}Commands::register);")
+            w.line(self._listen("GatherDataEvent", f"{self.cls}DataGenerator::gather"))
+        self._listen_to_the_game(w)
         if project.config:
             w.line(register_config)
         w.line(f"LOGGER.info({to_java_string(f'Initializing {project.name}')});")
         w.close_block()
         w.close_block()
         self._write_java(self.cls, w.build())
+
+    def _listen(self, event: str, method: str) -> str:
+        """The line that gives one of the loader's events to a method."""
+        return f"modEventBus.addListener({method});"
+
+    def _listen_to_the_game(self, w: JavaWriter) -> None:
+        bus_class, bus_import = self.event_bus
+        if self.project.event_handlers or self.project.commands:
+            w.add_import(bus_import)
+        if self.project.event_handlers:
+            w.line(f"{bus_class}.EVENT_BUS.register({self.cls}Events.class);")
+        if self.project.commands:
+            w.line(f"{bus_class}.EVENT_BUS.addListener({self.cls}Commands::register);")
 
     def _start_brewing(self) -> str:
         return f"{self.cls}Brewing.register({'' if self.mc.modern else 'modEventBus'});"
@@ -130,8 +138,8 @@ class DeferredExporter(JavaModExporter):
     def _close_registry(self, w: JavaWriter, part: str, lines: list[str]) -> None:
         w.line()
         if self.bus:
-            w.add_import(f"{self.bus_package}.IEventBus")
-        w.open_block(f"public static void register({f'IEventBus {self.bus}' if self.bus else ''})")
+            w.add_import(f"{self.bus_package}.{self.bus_type}")
+        w.open_block(f"public static void register({f'{self.bus_type} {self.bus}' if self.bus else ''})")
         for line in lines:
             w.line(line)
         w.close_block()
@@ -209,7 +217,7 @@ class DeferredExporter(JavaModExporter):
                 f"event.accept({item.java_constant}.get());"
             )
         w.close_block()
-        return [f"modEventBus.addListener({self.cls}Items::addToTabs);"]
+        return [self._listen("BuildCreativeModeTabContentsEvent", f"{self.cls}Items::addToTabs")]
 
     def _write_sound_registry(self) -> None:
         w = self._writer(
@@ -369,9 +377,10 @@ class DeferredExporter(JavaModExporter):
             w.line(f"event.put({entity.java_constant}.get(), {attributes}.build());")
         w.close_block()
 
-        lines = [f"modEventBus.addListener({self.cls}Entities::registerAttributes);"]
+        lines = [self._listen("EntityAttributeCreationEvent", f"{self.cls}Entities::registerAttributes")]
         if self._spawning_mobs():
-            lines.append(f"modEventBus.addListener({self.cls}Entities::registerSpawnPlacements);")
+            event = self._spawn_placement_event().rsplit(".", 1)[-1]
+            lines.append(self._listen(event, f"{self.cls}Entities::registerSpawnPlacements"))
             self._write_spawn_placements(w)
         return lines
 
@@ -393,17 +402,17 @@ class DeferredExporter(JavaModExporter):
         w.close_block()
 
     def _write_client_class(self) -> None:
-        w = self._writer(f"{self.bus_package}.IEventBus", sub_package="client")
+        w = self._writer(f"{self.bus_package}.{self.bus_type}", sub_package="client")
         cls, entities, screens = f"{self.cls}Client", self.project.entities, self.project.screens
         particles = self.project.particles
         w.open_block(f"public class {cls}")
-        w.open_block("public static void register(IEventBus modEventBus)")
+        w.open_block(f"public static void register({self.bus_type} modEventBus)")
         if entities:
-            w.line(f"modEventBus.addListener({cls}::registerRenderers);")
+            w.line(self._listen("EntityRenderersEvent.RegisterRenderers", f"{cls}::registerRenderers"))
         if screens:
-            w.line(f"modEventBus.addListener({cls}::registerScreens);")
+            w.line(self._listen("FMLClientSetupEvent", f"{cls}::registerScreens"))
         if particles:
-            w.line(f"modEventBus.addListener({cls}::registerParticles);")
+            w.line(self._listen("RegisterParticleProvidersEvent", f"{cls}::registerParticles"))
         w.close_block()
         if entities:
             w.add_import(f"{self.root_package}.client.event.EntityRenderersEvent", f"{self.pkg}.{self.cls}Entities")
@@ -488,13 +497,14 @@ class DeferredExporter(JavaModExporter):
             groups += [b for b in spawn_biomes if b.startswith("#")]
             for i, biomes in enumerate(groups or ["#minecraft:is_overworld"]):
                 suffix = f"_{i + 1}" if i else ""
+                spawner = {
+                    "type": f"{mod_id}:{entity.entity_id}",
+                    "weight": rules.weight,
+                    **({"count": group_size(rules.min_group, rules.max_group)} if self.mc.newest
+                       else {"minCount": rules.min_group, "maxCount": rules.max_group}),
+                }
                 self._write_json(folder / f"spawn_{entity.entity_id}{suffix}.json", {
                     "type": f"{loader}:add_spawns",
                     "biomes": biomes,
-                    "spawners": {
-                        "type": f"{mod_id}:{entity.entity_id}",
-                        "weight": rules.weight,
-                        **({"count": group_size(rules.min_group, rules.max_group)} if self.mc.newest
-                           else {"minCount": rules.min_group, "maxCount": rules.max_group}),
-                    },
+                    "spawners": [spawner] if loader == "forge" and self.mc.newer else spawner,  # Forge takes one alone only until 1.21.4
                 })
