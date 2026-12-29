@@ -32,12 +32,12 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3080 tests)
+make test             # Run all 7 test suites (3099 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1767 tests)
+make test-mcstudio    # Minecraft Studio tests (1786 tests)
 make test-omniversal  # Omniversal suite (469 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
@@ -74,13 +74,20 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## Checking Things for Real
 
 - **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **Blocked sites get a card, not a workaround** — When the cloud's network refuses a site during the work, send Charlie a request card for it right away, also when the work could go on without it. No mirrors, copies or detours in its place. Said on 2026-12-29, after Claude had built Gradle on a mirror.
 - **Skipped isn't passed** — When tests get skipped, say which ones and why, and see whether what's missing can be installed. Luau was one command away.
 - **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **A new Minecraft means all of it** — For every new version, go through everything in the game (data, pictures, models, sounds, shaders, structures, commands, names and the code our mods call) and check it against everything the Studio makes and reads. Do that first, before fixing single things. All the loaders and Architectury have to match, wherever it matters.
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
-- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric, NeoForge and Forge are done for 1.21.11 and 26.4.1. Then come Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
+- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric, NeoForge and Forge are done for 1.21.11 and 26.4.1, and Quilt for 1.21.11. Quilt on 26.4.1 comes later, once a Quilt Loader stands in for Fabric Loader 0.20 (Charlie picked that on 2026-12-29). Then comes Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
 - **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing. Lay them next to the same pictures from the other version, too: that's how the wrong particles on 26.4.1 turned up.
 - **Cross-loader checks** — Every loader exports the same test mod, so they can check each other. Lay a loader's files, generated data, server results and pictures next to another loader's on the same Minecraft, and next to the same loader's on the other version. A difference needs a cause: ours, the loader's, or Minecraft's. When a shared part gets fixed, look at the loaders that were already done again, too.
+- **All older checks and all cross-checks, for each mod loader** — Charlie's rule since 2026-12-29. For every mod loader we check, Fabric, NeoForge, Forge, Quilt and Architectury, all of its Minecraft versions go through it, older and newer in the same round:
+  - its exports for the versions that shouldn't change are compared with the ones from before, file by file
+  - each version runs for real: build, data, server, game window
+  - then the cross-checks: next to the other loaders on the same Minecraft, and next to the same loader on its other versions
+  - what it caught on its very first round: on NeoForge 1.20.4, mods couldn't change Minecraft's own blocks or colors. The check that sees it was about seven hours newer than the last time that version had been opened in a window. So a new check counts for a version once it has run there
+  - a fix goes through the same window as the bug, on every export that has it. The fix for NeoForge worked there, and not yet in Architectury's NeoForge half
 - **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.

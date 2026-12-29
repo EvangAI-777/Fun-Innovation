@@ -61,13 +61,13 @@ fun ModProject.ownClasses(): List<String> =
 
 /** Classes from Java, Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them. */
 private val USED_CLASSES = """
-    AbstractArrow AbstractContainerMenu AbstractContainerScreen AgeableMob Animal ArchitecturySpawnEggItem ArrayList
+    AbstractArrow AbstractContainerMenu AbstractContainerScreen AddPackFindersEvent AgeableMob Animal ArchitecturySpawnEggItem ArrayList
     AssertionError AttachCapabilitiesEvent AttachmentRegistry AttachmentTarget AttachmentType AttackEntityCallback
     AttackEntityEvent AttributeSupplier Attributes AvoidEntityGoal AxeItem BaseEntityBlock BiConsumer BiomeModifications
     BiomeSelectors Block BlockBehaviour BlockEntity BlockEntityTicker BlockEntityType BlockEvent BlockHitResult
     BlockItem BlockPos BlockPosArgument BlockRenderLayerMap BlockState BlockStateArgument BlockTags BoolArgumentType
     Boolean BreakEvent BreedGoal BrewingRecipeRegisterEvent BrewingRecipeRegistry BuildCreativeModeTabContentsEvent
-    BuiltInRegistries Button ByteBufCodecs Capability CapabilityManager CapabilityToken ChannelBuilder ChestMenu Class
+    BuiltInPackSource BuiltInRegistries Button ByteBufCodecs Capability CapabilityManager CapabilityToken ChannelBuilder ChestMenu Class
     ClientGamePacketListener ClientLevel ClientModInitializer ClientPlayNetworking ClientboundBlockEntityDataPacket
     Codec Collection CommandBuildContext CommandContext CommandDispatcher CommandRegistrationCallback
     CommandRegistrationEvent CommandSourceStack CommandSyntaxException Commands Component CompoundTag Consumables
@@ -89,10 +89,10 @@ private val USED_CLASSES = """
     LevelChunk LevelTickEvent LifecycleEvent List LivingDeathEvent LivingEntity LivingEntityRenderer Load LocalPlayer
     LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math MeleeAttackGoal MenuProvider MenuRegistry MenuScreens
     MenuType Minecraft MinecraftForge Mob MobCategory MobEffect MobEffectInstance MobRenderer MobSpawnType Mod ModConfig
-    ModConfigSpec ModContainer ModInitializer ModLoadingContext ModelLayers Monster Mth NearestAttackableTargetGoal
+    ModConfigSpec ModContainer ModInitializer ModList ModLoadingContext ModelLayers Monster Mth NearestAttackableTargetGoal
     NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager NetworkRegistry NonNullList Object Optional
-    Override OwnerHurtByTargetGoal OwnerHurtTargetGoal PackType Packet PacketByteBufs PacketDistributor PanicGoal
-    Particle ParticleFactoryRegistry ParticleProvider ParticleProviderRegistry ParticleRenderType ParticleType Path
+    Override OwnerHurtByTargetGoal OwnerHurtTargetGoal Pack PackSource PackType Packet PacketByteBufs PacketDistributor PanicGoal
+    Particle ParticleFactoryRegistry ParticleProvider ParticleProviderRegistry ParticleRenderType ParticleType Path PathPackResources
     PathfinderMob PayloadRegistrar PayloadTypeRegistry PickaxeItem PlacementInfo Platform Player PlayerBlockBreakEvents
     PlayerEvent PlayerLoggedInEvent PlayerLoggedOutEvent PlayerRespawnEvent Post Potion PotionItem PotionUtils
     ProjectileUtil Provider QuiltLoader RandomLookAroundGoal RandomSource RandomizableContainerBlockEntity

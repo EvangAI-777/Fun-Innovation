@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from mcstudio.codegen.java import JavaWriter
+from mcstudio.codegen.java import JavaWriter, to_java_string
 
-from .base import _register
+from .base import _register, changes_minecraft
 from .deferred import DeferredExporter
 from .java_mod import groovy_string
 
@@ -104,6 +104,52 @@ rootProject.name = '{self.project.mod_id}'
         })
 
     # --- Java ---
+
+    def _needs_own_pack(self) -> bool:
+        """In 1.20.4 NeoForge puts the mods' files under Minecraft's, and a mod that changes one of Minecraft's changes nothing."""
+        return not self.mc.modern and changes_minecraft(self.project)
+
+    def _write_mod_class(self) -> None:
+        super()._write_mod_class()
+        if self._needs_own_pack():
+            self._write_pack_class()
+
+    def _listen_to_the_game(self, w: JavaWriter) -> None:
+        if self._needs_own_pack():
+            w.line(f"{self.cls}Packs.register(modEventBus);")
+        super()._listen_to_the_game(w)
+
+    def _write_pack_class(self, sub_package: str = "") -> None:
+        w = self._writer(
+            "java.nio.file.Path", "java.util.Set", "net.minecraft.network.chat.Component", "net.minecraft.server.packs.PackType",
+            "net.minecraft.server.packs.PathPackResources", "net.minecraft.server.packs.repository.BuiltInPackSource",
+            "net.minecraft.server.packs.repository.Pack", "net.minecraft.server.packs.repository.PackSource",
+            "net.neoforged.bus.api.IEventBus", "net.neoforged.fml.ModList", "net.neoforged.neoforge.event.AddPackFindersEvent",
+            *([f"{self.pkg}.{self.cls}"] if sub_package else []), sub_package=sub_package,
+        )
+        name = f"{self.cls}Packs"
+        w.comment("NeoForge for 1.20.4 puts the mods' files under Minecraft's own. This puts what the mod changes in Minecraft on top")
+        w.open_block(f"public class {name}")
+        w.open_block("public static void register(IEventBus modEventBus)")
+        w.line(f"modEventBus.addListener({name}::addPack);")
+        w.close_block()
+        w.line()
+        w.open_block("private static void addPack(AddPackFindersEvent event)")
+        w.line("if (event.getPackType() != PackType.CLIENT_RESOURCES) return;")
+        w.comment("The mod that this class is in. While you work on it, Architectury has the shared files in one of their own")
+        w.line(f"String mod = {self.cls}.class.getModule().getName();")
+        w.line("Path files = ModList.get().getModFileById(mod).getFile().getSecureJar().getRootPath();")
+        w.line("event.addRepositorySource(packs -> packs.accept(Pack.readMetaAndCreate(")
+        w.line(f"    {self.mod_id} + \"_changes\", Component.literal({to_java_string(self.project.name)}), true,")
+        w.line("    BuiltInPackSource.fromName(id -> new PathPackResources(id, files, true) {")
+        w.line("        @Override")
+        w.line("        public Set<String> getNamespaces(PackType type) {")
+        w.line('            return Set.of("minecraft");')
+        w.line("        }")
+        w.line("    }), PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN)));")
+        w.close_block()
+        w.close_block()
+        self._write_java(name, w.build(), sub_package)
 
     def _constructor(self, w: JavaWriter) -> str:
         w.add_import("net.neoforged.fml.common.Mod")

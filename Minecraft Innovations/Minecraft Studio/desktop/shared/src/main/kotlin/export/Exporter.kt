@@ -31,6 +31,10 @@ fun cubeModel(project: ModProject, sides: Map<String, String>, main: String?): T
 fun modelId(project: ModProject, model: String): String =
     if (":" in model) model else "${project.modId}:${if (model.startsWith("block/")) model else "block/$model"}"
 
+/** Whether the mod has a file in place of one of Minecraft's: a look, a shader or the colors of the world. */
+val ModProject.changesMinecraft get() =
+    colorFilter != null || shaders.any { it.place.first == "minecraft" } || blockLooks.any { it.blockId.startsWith("minecraft:") }
+
 fun subtitleKey(project: ModProject, sound: Sound): String = "subtitles.${project.modId}.${sound.soundId.replace('/', '.')}"
 
 /** Writes one mod for one place where it can go: a loader, a data pack or a resource pack. */

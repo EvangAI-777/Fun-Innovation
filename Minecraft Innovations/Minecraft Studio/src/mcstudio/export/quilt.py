@@ -16,7 +16,9 @@ from .fabric import FabricExporter
 
 @_register
 class QuiltExporter(FabricExporter):
+    # 26.4.1 comes once a Quilt Loader stands in for Fabric Loader 0.20, which Fabric API needs there (0.30.2 is a 0.19.5)
     versions = {
+        "1.21.11": {"fabric_api": "0.141.7+1.21.11", "loader": "0.30.2", "loom": "1.15.1"},
         "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.29.2", "loom": "1.11.1"},
         "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.29.2", "loom": "1.11.1"},
         "1.20.4": {"qfapi": "9.0.0-alpha.8+0.97.0-1.20.4", "loader": "0.29.2", "loom": "1.11.1"},

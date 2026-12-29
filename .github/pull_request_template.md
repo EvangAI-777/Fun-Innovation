@@ -38,7 +38,7 @@
 <!-- Do these again at the very end, on the newest commit. Things change while a PR is open. -->
 
 - [ ] New or changed behavior has tests, and out-of-date tests are updated
-- [ ] Test counts match a fresh `make test`, everywhere they are written (CLAUDE.md, README.md)
+- [ ] Test counts match a fresh `make test`, everywhere they are written (CLAUDE.md, README.md, index.html)
 - [ ] The docs of every project this touches say what it does now, versions included
 - [ ] This title and description cover everything in the PR, also what was added later
 - [ ] CI is green and Codex is clean on the newest commit

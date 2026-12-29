@@ -105,6 +105,12 @@ def full_sound_id(project: ModProject, sound_id: str) -> str:
     return f"{project.mod_id}:{sound_id}" if any(s.sound_id == sound_id for s in project.sounds) else sound_id
 
 
+def changes_minecraft(project: ModProject) -> bool:
+    """Whether the mod has a file in place of one of Minecraft's: a look, a shader or the colors of the world."""
+    return bool(project.color_filter) or any(s.place[0] == "minecraft" for s in project.shaders) or any(
+        look.block_id.startswith("minecraft:") for look in project.block_looks)
+
+
 def subtitle_key(project: ModProject, sound: Sound) -> str:
     return f"subtitles.{project.mod_id}.{sound.sound_id.replace('/', '.')}"
 

@@ -226,7 +226,7 @@ Each exporter generates a complete, buildable project:
 | Forge (`src/export/forge/`) | Forge Gradle | `@Mod`, `DeferredRegister`, Forge event bus |
 | NeoForge (`src/export/neoforge/`) | ModDevGradle | `@Mod`, NeoForge registry, NeoForge events |
 | Fabric (`src/export/fabric/`) | Fabric Loom | `ModInitializer`, `Registry.register`, Fabric callbacks |
-| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions |
+| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions, up to 1.21.11. 26.4.1 follows once Quilt Loader is ready for it |
 | Architectury (`src/export/architectury/`) | Architectury Loom | Common module on the Architectury API, `@ExpectPlatform`, a small module per loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
 | Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides, shaders |
@@ -339,7 +339,11 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1767 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
+1786 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
+
+With 1.21.11 and 26.4.1 there are 23 combinations by now: Fabric, NeoForge and Forge on both, and Quilt on 1.21.11.
+
+**When a mod changes Minecraft itself** (another look for one of its blocks, a shader, a color filter), its files have to be on top of Minecraft's own. Every loader does that by itself, except NeoForge on 1.20.4. There, the export writes one more class, `<Mod>Packs.java`. It gives the game the mod's files a second time, as a pack that is always on, always on top, and only has what's in the `minecraft` folder. `changes_minecraft` in `mcstudio.export.base` decides whether a mod needs it. Architectury's NeoForge module gets the same class.
 
 *Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 

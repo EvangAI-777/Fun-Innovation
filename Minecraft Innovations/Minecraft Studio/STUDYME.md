@@ -73,7 +73,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | Forge | ForgeGradle project for Minecraft 1.21.4, 1.21.3, 1.20.4 or 1.20.1, and for 1.21.11 and 26.4.1 |
 | NeoForge | ModDevGradle project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11 and 26.4.1 |
 | Fabric | Fabric Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11 and 26.4.1 |
-| Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4 |
+| Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11. 26.4.1 follows when Quilt Loader is ready for it |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge) |
@@ -168,7 +168,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 
 | Module | What it does |
 |--------|-------------|
-| `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Where Quilt has its own library (QSL) for the Minecraft version, the mod is built on that and on Quilted Fabric API: that's 1.20.4 today. QSL's newest version is for 1.21.1, so for 1.21.3 and 1.21.4 it's Fabric API, which runs on Quilt Loader. As soon as QSL has them, they get it with one line |
+| `quilt` | Full Quilt Loom project export -- quilt.mod.json (schema_version 1, quilt_loader section), ModContainer-based initializer. Where Quilt has its own library (QSL) for the Minecraft version, the mod is built on that and on Quilted Fabric API: that's 1.20.4 today. QSL's newest version is for 1.21.1, so for 1.21.3, 1.21.4 and 1.21.11 it's Fabric API, which runs on Quilt Loader. As soon as QSL has them, they get it with one line |
 | `architectury` | One Gradle project that builds the mod for several loaders. The `common` module has all the content, written against the Architectury API. The `fabric`, `neoforge` and `forge` modules start it, and have what Architectury has no working way to share: data attachments, brewing, what draws the particles, and the features and mobs that go into biomes. (It does have APIs for biomes and particles, but our checks in the real game showed that the first does nothing on NeoForge, and the second does nothing on 1.21.4.) Architectury has no event priorities, so handlers run in priority order within your own mod |
 | `resourcepack` | Standalone resource pack export -- pack.mcmeta, blockstate/model JSONs, other looks for your blocks and Minecraft's, color filters and shaders, lang file, placeholder textures, sounds.json with the mod's sounds and a placeholder for each |
 
@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1767 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1786 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -195,6 +195,8 @@ python tests/build_exports.py --data                 # generate its data from Ja
 
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
 
+**Quilt for 1.21.11** makes it 23. For 26.4.1 the Studio says that Quilt doesn't have it yet: Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader stands in for 0.19.5.
+
 **Cross-loader checks.** Every loader gets the same test mod, so they can check each other. We lay the files, the generated data, the server's answers and the pictures of one loader next to another's on the same Minecraft, and next to the same loader's on another version. Whatever is different needs a reason. That's a comparison by hand, on top of what the script checks by itself, and here is what it told us with NeoForge:
 
 - The land was off by 0.00001 on NeoForge 1.21.11 and exact on Fabric 1.21.11, so it was the loader and not our preview.
@@ -207,6 +209,18 @@ And with Forge:
 - The recipes that Forge writes are the same as NeoForge's. On 1.21.11 it only leaves out a "count: 1".
 - "The server is starting" was in NeoForge's log and not in Forge's. Forge doesn't say it on a test server, and in the real game it does.
 - The pictures match, block for block and word for word.
+
+And with Quilt, next to Fabric on 1.21.11:
+
+- Only what belongs to Quilt is different: its Gradle plugin, its loader, `quilt.mod.json`, and a mod class that knows its Quilt container.
+- The generated data is the same, byte for byte.
+- The pictures match. Only the player's number, the counters and the sparkles are different, and those are different every time.
+
+And then with every loader at once. Charlie asked for all the older versions in the same round, and then the cross-checks: 51 runs on 1.20.1 to 26.4.1.
+
+- 50 passed. The other one was a real bug: on NeoForge 1.20.4 a repainted gold block stayed gold. More about it is in the table further down.
+- The generated data is the same on every loader. NeoForge only writes out a "count: 1".
+- The End was blue in some pictures and black in others, and all of them had passed. The pictures were taken before the End's ground was there, and until then the game borrows the blue fog of the plains. The check waits for the ground now, and the End is dark.
 
 **The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
 
@@ -402,6 +416,14 @@ This is the gush from the night we found them, kept because it's also, honestly,
 
 In a normal voice: one test mod uses every feature, every loader builds it, and real servers and real game windows check what it does. Each layer catches what the one before it can't. The compiler missed the lake, the servers missed the empty jar and the sparkles, and the word "successful" missed all three.
 
+### The gold block that stayed gold
+
+Repaint Minecraft's gold block, export for NeoForge on 1.20.4, and everything says it worked. Then you open the game, and the block is as golden as ever. NeoForge puts a mod's files under Minecraft's own on that version, so Minecraft's gold block wins.
+
+Our check for it was written at 07:15 one morning. That version had last been opened in a window at 00:22, so the two had never met. They met when Charlie said to run the older versions along with the new ones, for every loader.
+
+The fix is a second pack that goes on top. NeoForge had its new block, Claude said that Architectury's half was fixed as well, and then the window showed the gold block again. In an Architectury project that is started from the code, the shared files count as a mod of their own, and the pack was looking inside of that one.
+
 ### Whose bug was it?
 
 | What went wrong | Where | Whose | What the Studio does |
@@ -458,6 +480,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | "Leaving water alone" fails on Forge 26.4 | A real server | Nobody's any more. Forge used to delete the bottle, our check had got used to it, and now they've fixed it | The check is happy about water again |
 | Two Minecrafts fetch the same frog sound at the same moment, and one falls over | Forge's launcher, on `frogspawn/step3.ogg` | Ours, for starting both at once the very first time | The sounds are all here now |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
+| On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 

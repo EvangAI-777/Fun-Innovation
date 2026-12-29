@@ -259,3 +259,21 @@ class TestForge:
         assert opened.exists() == ("accessTransformers" in (root / "build.gradle").read_text()) == (version == "26.4.1")
         if version == "26.4.1":
             assert "ParticleResources register(" in opened.read_text() and "SetItemFunction <init>(" in opened.read_text()
+
+
+class TestQuilt:
+    def test_it_is_the_same_mod_as_on_fabric(self, tmp_path):
+        """Quilt runs Fabric's code, so what a real Fabric server and window told us counts for Quilt, too."""
+        project = make_full_project("1.21.11")
+        fabric, quilt = ({p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                         for root in (export_project(project, loader, tmp_path) for loader in ("fabric", "quilt")))
+        different = {name for name in fabric.keys() | quilt.keys() if fabric.get(name) != quilt.get(name)}
+        assert {name.split("/")[-1] for name in different} == {
+            "build.gradle", "settings.gradle", "fabric.mod.json", "quilt.mod.json", "Fullmod.java"}
+        assert json.loads(quilt["src/main/resources/quilt.mod.json"])["quilt_loader"]["entrypoints"] == json.loads(
+            fabric["src/main/resources/fabric.mod.json"])["entrypoints"]
+
+    def test_it_says_so_when_quilt_is_not_there_yet(self, tmp_path):
+        """No Quilt Loader is new enough for Fabric API on 26.4.1. This one goes once there is one."""
+        with pytest.raises(ValueError, match="26.4.1"):
+            export_project(make_full_project("26.4.1"), "quilt", tmp_path)
