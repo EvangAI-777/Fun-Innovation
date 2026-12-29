@@ -247,8 +247,9 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         "GET_ITEM": "getValue" if mc.modern else "get",
         "BOTTLE": "PotionContents.createItemStack(item, BuiltInRegistries.POTION.get(id(potion)).orElseThrow())" if mc.modern
         else "PotionUtils.setPotion(new ItemStack(item), BuiltInRegistries.POTION.get(id(potion)))",
-        # Forge's own brewing for 1.21.3 and 1.21.4 deletes bottles that no recipe fits, whatever mods there are
-        "KEEPS_BOTTLES": "stand.getItem(2).isEmpty()" if loader == "forge" and mc.modern else 'potionOf(stand.getItem(2)).equals("minecraft:water")',
+        # Forge's own brewing for 1.21.3 and 1.21.4 deletes bottles that no recipe fits, whatever mods there are.
+        # 1.21.11 still does, and in 26.4 they stay
+        "KEEPS_BOTTLES": "stand.getItem(2).isEmpty()" if loader == "forge" and mc.modern and not mc.newest else 'potionOf(stand.getItem(2)).equals("minecraft:water")',
         "POTION_OF": "stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().map(p -> p.getRegisteredName()).orElse(\"none\")"
         if mc.modern else "BuiltInRegistries.POTION.getKey(PotionUtils.getPotion(stack)).toString()",
         "PARTICLES": ids(p.particle_id for p in project.particles),
@@ -324,8 +325,8 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     alchemy = "net.minecraft.world.item.alchemy"
     imports += [f"{alchemy}.PotionContents", "net.minecraft.core.component.DataComponents"] if mc.modern else [f"{alchemy}.PotionUtils"]
     registered = loader in ("neoforge", "forge") and mc.newer
-    if loader == "neoforge" and registered and not mc.newest:
-        # NeoForge's installer changes Minecraft 1.21.11's BitRandomSource: it multiplies with a float where the game has a
+    if registered and not mc.newest:
+        # NeoForge's installer changes Minecraft 1.21.11's BitRandomSource, and Forge's has the same: it multiplies with a float where the game has a
         # double. Its random numbers are a bit less exact, so the land is off by about 0.00001 there, for players too
         code = code.replace("Math.abs(density - v[3]) < 1e-6", "Math.abs(density - v[3]) < 1e-4")
     if registered:

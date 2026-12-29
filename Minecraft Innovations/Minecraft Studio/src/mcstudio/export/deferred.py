@@ -497,13 +497,14 @@ class DeferredExporter(JavaModExporter):
             groups += [b for b in spawn_biomes if b.startswith("#")]
             for i, biomes in enumerate(groups or ["#minecraft:is_overworld"]):
                 suffix = f"_{i + 1}" if i else ""
+                spawner = {
+                    "type": f"{mod_id}:{entity.entity_id}",
+                    "weight": rules.weight,
+                    **({"count": group_size(rules.min_group, rules.max_group)} if self.mc.newest
+                       else {"minCount": rules.min_group, "maxCount": rules.max_group}),
+                }
                 self._write_json(folder / f"spawn_{entity.entity_id}{suffix}.json", {
                     "type": f"{loader}:add_spawns",
                     "biomes": biomes,
-                    "spawners": {
-                        "type": f"{mod_id}:{entity.entity_id}",
-                        "weight": rules.weight,
-                        **({"count": group_size(rules.min_group, rules.max_group)} if self.mc.newest
-                           else {"minCount": rules.min_group, "maxCount": rules.max_group}),
-                    },
+                    "spawners": [spawner] if loader == "forge" and self.mc.newer else spawner,  # Forge takes one alone only until 1.21.4
                 })
