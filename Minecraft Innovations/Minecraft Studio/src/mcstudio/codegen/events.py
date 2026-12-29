@@ -260,6 +260,9 @@ def _write_bus_events(
         "forge": (_FORGE_EVENTS, "net.minecraftforge.eventbus.api"),
         "neoforge": (_NEOFORGE_EVENTS, "net.neoforged.bus.api"),
     }[loader]
+    priority = "EventPriority"
+    if loader == "forge" and version.newer:
+        bus, priority = f"{bus}.listener", "Priority"
     w.add_import(f"{bus}.SubscribeEvent")
 
     for h in handlers:
@@ -271,7 +274,7 @@ def _write_bus_events(
             guard = "if (event.getLevel().isClientSide()) return;"
         elif h.event_type == EventType.WORLD_TICK:
             if version.modern:
-                level = "event.level" if loader == "forge" else "event.getLevel()"
+                level = ("event.level()" if version.newer else "event.level") if loader == "forge" else "event.getLevel()"
                 guard = f"if ({level}.isClientSide()) return;"
             else:
                 package = "net.minecraftforge" if loader == "forge" else "net.neoforged.neoforge"
@@ -282,8 +285,8 @@ def _write_bus_events(
 
         annotation = "SubscribeEvent"
         if h.priority != EventPriority.NORMAL:
-            w.add_import(f"{bus}.EventPriority")
-            annotation += f"(priority = EventPriority.{h.priority.name})"
+            w.add_import(f"{bus}.{priority}")
+            annotation += f"(priority = {priority}.{h.priority.name})"
         w.line()
         w.annotation(annotation)
         w.open_block(f"public static void {h.handler_name}({event_class.rsplit('.', 1)[1]} event)")
