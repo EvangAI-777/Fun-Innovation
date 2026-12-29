@@ -121,9 +121,9 @@ remapJar {{
             w.line(self._start_brewing())
         if self.shared._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
-            w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register();")
+            w.line(f"if (FMLEnvironment.{self.dist} == Dist.CLIENT) {self.cls}Client.register();")
         if self.project.particles:
-            w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}{self.label}Particles.register(modEventBus);")
+            w.line(f"if (FMLEnvironment.{self.dist} == Dist.CLIENT) {self.cls}{self.label}Particles.register(modEventBus);")
 
 
 class _FabricModule(_LoaderModule, FabricExporter):
