@@ -76,7 +76,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11. 26.4.1 follows when Quilt Loader is ready for it |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
-| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge), and for 1.21.11 (Fabric and NeoForge). 26.4.1 is next |
+| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge), and for 1.21.11 and 26.4.1 (Fabric and NeoForge) |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/MCME.md) for the theme overview.
 
@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1786 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1844 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -196,6 +196,8 @@ python tests/build_exports.py --data                 # generate its data from Ja
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
 
 **Quilt for 1.21.11** makes it 23. For 26.4.1 the Studio says that Quilt doesn't have it yet: Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader stands in for 0.19.5.
+
+**Architectury for 1.21.11 and 26.4.1** makes it 25, each with a Fabric and a NeoForge half. The Fabric half runs on Quilt, too, tried on 1.21.11.
 
 **Cross-loader checks.** Every loader gets the same test mod, so they can check each other. We lay the files, the generated data, the server's answers and the pictures of one loader next to another's on the same Minecraft, and next to the same loader's on another version. Whatever is different needs a reason. That's a comparison by hand, on top of what the script checks by itself, and here is what it told us with NeoForge:
 

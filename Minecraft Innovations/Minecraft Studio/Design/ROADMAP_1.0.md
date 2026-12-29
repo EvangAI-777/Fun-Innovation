@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.6.0)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1786 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1844 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -23,7 +23,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Ne
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
 - Settings for server owners: change a mod's config without code, in the window or in a terminal
-- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, and 1.21.11 on Quilt and Architectury
+- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, 1.21.11 on Quilt, and 1.21.11 and 26.4.1 on Architectury
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
@@ -228,6 +228,8 @@ The generated data and the game window are done as well, so 1.21.11 is through e
 26.4.1 builds, generates its data and runs on the real server with both halves (Architectury API 23.3.6, 2026-12-29). In the game window both halves passed too, and that check runs once more, because Minecraft's online service was still blocked in the cloud the first time. After it come the pictures, and then the older versions: 1.21.4 has passed its build, its data and the server so far.
 
 That second run passed as well, with nothing blocked, and its pictures look the same as the ones from the normal Fabric and NeoForge exports. So 26.4.1 is through every step in Python. Next are the older versions, and then the same in Kotlin.
+
+The older ones are done (1.21.4, 1.21.3 and 1.20.4, 2026-12-29): built, data, server and window with every half, nothing blocked, and the pictures match between Fabric, NeoForge and Forge. So Architectury's round in Python is through, and Kotlin is next.
 
 The Fabric half runs on Quilt, tried on 1.21.11 with the finished jar in a normal Quilt server and a normal Quilt game (Quilt Loader 0.30.2, 2026-12-29). For that the mod now asks for Fabric Loader 0.17.3 or newer there instead of 0.20.1. The normal Fabric export does the same.
 
