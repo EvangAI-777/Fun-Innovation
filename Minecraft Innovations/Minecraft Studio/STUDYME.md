@@ -193,6 +193,12 @@ python tests/build_exports.py --data                 # generate its data from Ja
 
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
+**Cross-loader checks.** Every loader gets the same test mod, so they can check each other. We lay the files, the generated data, the server's answers and the pictures of one loader next to another's on the same Minecraft, and next to the same loader's on another version. Whatever is different needs a reason. That's a comparison by hand, on top of what the script checks by itself, and here is what it told us with NeoForge:
+
+- The land was off by 0.00001 on NeoForge 1.21.11 and exact on Fabric 1.21.11, so it was the loader and not our preview.
+- The particles were wrong on 26.4.1 on both loaders and right on 1.21.11, so it was our own code for 26.4.1. The fix helped Fabric, too.
+- A graphics error in the log was there on both loaders. It's only about a mouse cursor that a pretend screen doesn't have.
+
 **The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
 
 ```bash
