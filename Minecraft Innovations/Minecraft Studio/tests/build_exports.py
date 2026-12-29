@@ -113,6 +113,9 @@ loom.runs {{ gameTestServer {{
 """
 
 
+# The newer NeoForge has a program of its own that starts the test server. Its normal one just waits for players
+NEWER_NEOFORGE_START = "loom.runs.gameTestServer { forgeTemplate 'gameTestServer' }\n"
+
 # Minecraft only lets the mob's own package ask for these
 MOB_SOUNDS = """package com.fullmod.fullmod;
 
@@ -388,6 +391,8 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
         f.write(QSL_RUN if qsl else NEWER_FORGE_RUN if loader == "forge" and mc.newer and not shared else (SHARED_RUNS if shared else RUNS)[loader])
+        if shared and loader == "neoforge" and mc.newer:
+            f.write(NEWER_NEOFORGE_START)
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
@@ -574,14 +579,15 @@ def look(target: str, out: Path) -> str | None:
     assert found == 1, "the mod's class doesn't start the way it used to"
     main_class.write_text(code)
 
-    if mc.newest and loader in SOFTWARE_VULKAN:
-        with (root / "build.gradle").open("a") as f:
-            f.write(SOFTWARE_VULKAN[loader])
+    if mc.newest:
+        for module in modules(root):  # Architectury's halves both use Loom, so both take Fabric's
+            with (module / "build.gradle").open("a") as f:
+                f.write(SOFTWARE_VULKAN["fabric" if loader == "architectury" else loader])
     problems = []
     for module in modules(root):
         (module / "run").mkdir(exist_ok=True)
         (module / "run/options.txt").write_text(OPTIONS)
-        if mc.newest and loader == "neoforge":
+        if mc.newest and (loader == "neoforge" or module.name == "neoforge"):
             # Its splash comes before the game's own window, and doesn't open on a pretend screen
             (module / "run/config").mkdir(exist_ok=True)
             (module / "run/config/fml.toml").write_text("earlyWindowControl = false\n")

@@ -23,6 +23,31 @@
 - [ ] CI
 - [ ] Codex review
 
+### The home page
+
+<!-- For index.html, and for anything it talks about: projects, versions, test counts. Otherwise write "Not touched". -->
+
+- [ ] Opened in a browser: no errors in the console, and every card looks right on a wide and a narrow screen
+- [ ] Every link was clicked, and every browser project opens from it
+- [ ] Versions and test counts on it match the projects
+
+### The tests that are easy to forget
+
+<!-- `make test` doesn't run these. Keep the ones this PR needs, and take the others out. -->
+
+- [ ] `make test-modular`: a folder still works when it's pulled out, and the Kotlin window's file from Python is up to date
+- [ ] Skipped tests: which ones, why, and whether what's missing can be installed (`make install-luau` for the Roblox games)
+- [ ] The new tests fail on the old code
+- [ ] Minecraft Studio's exports for real: build, generated data, server and game window (`tests/build_exports.py --look`), for every loader and Minecraft version it touches
+- [ ] The older versions and the cross-checks: next to the other loaders, and next to the same loader's other versions
+- [ ] The data pack and the resource pack in Minecraft without a mod loader (`tests/try_packs.py`)
+- [ ] The pictures were looked at by eye, next to the other ones
+- [ ] `mcstudio.exe` and the new window: the Windows runs built them and tried them out
+- [ ] Browser projects and The Kitchen: played with mouse and keyboard
+- [ ] Python programs: started from the command line, with wrong input too
+- [ ] Refused sites: none during the runs, or allowed by Charlie and the step run again from the start
+- [ ] Every type for every kind of issue: the whole table was checked, not only the case that came up
+
 **Not checked:**
 
 ## Checklist
@@ -43,3 +68,22 @@
 - [ ] This title and description cover everything in the PR, also what was added later
 - [ ] CI is green and Codex is clean on the newest commit
 - [ ] Check audit: every box in this description was gone through again just now, and none is left empty
+
+## Check audit
+
+<!-- The very last step before merging, on the newest commit. Read this description from GitHub again and go through every box in it. -->
+
+- [ ] Every test above was really run on the newest commit, or run again if something changed since, and its result is written next to it
+- [ ] Every test this PR needs is in the list, the home page and the ones that are easy to forget included
+- [ ] Nothing was skipped, or it says what and why
+- [ ] What wasn't tested is said, and Charlie knows
+- [ ] CI is green and Codex is clean on the newest commit
+- [ ] No box is left empty: `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -E '^ *- \[ \]'` finds nothing
+
+## After merging
+
+<!-- These can only be done once it's on main, so they're a list and not boxes. Say in the PR how they went. -->
+
+- CI on main is green
+- GitHub Pages is through, and the live home page and the changed projects open
+- For a release: both files are there, `mcstudio.exe` and `mcstudio-window.zip`

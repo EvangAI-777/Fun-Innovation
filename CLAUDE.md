@@ -32,12 +32,12 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3099 tests)
+make test             # Run all 7 test suites (3157 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1786 tests)
+make test-mcstudio    # Minecraft Studio tests (1844 tests)
 make test-omniversal  # Omniversal suite (469 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
@@ -74,12 +74,18 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## Checking Things for Real
 
 - **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **Open it and use it** — Claude can compile a program, open it on a virtual screen and try it with real mouse clicks and keys. In Blended that let Claude see the crashes it was fixing. So when a doc says that something can't be tested here, or needs a person, check whether that's still true. If it isn't, try it, and write the new thing next to the old line.
+- **The update cycle** — Tests, real builds, servers and windows, Claude trying it by mouse and keyboard, CI, and Codex. What still slips through, Charlie and Claude play live together and figure out. Charlie's words, on 2026-12-29.
+- **One session, three repos** — Charlie runs the work on Fun-Innovation, Blended and Possibility from one Claude Code session, "Minecraft Studio validation engine". It began here on 2026-12-27, the day the validation engine was built. Blended joined on 2026-12-28 and Possibility on 2026-12-29. Each repo keeps its own rules.
 - **Blocked sites get a card, not a workaround** — When the cloud's network refuses a site during the work, send Charlie a request card for it right away, also when the work could go on without it. No mirrors, copies or detours in its place. Said on 2026-12-29, after Claude had built Gradle on a mirror.
+  - **In this order, every time, also right after a compaction:** the site gets refused, that step stops, Charlie gets the card, Charlie allows it, and the step runs again from the start with the real site. "It goes on without it" is a workaround too, and a check that ran while a site was refused doesn't count yet.
+  - Look for refused sites after every run (the `[agent-proxy]` lines, and `UnknownHostException` in the logs), not only when something fails. Two Gradle sites went without a card for that reason.
+- **Blocked deletes get looked at together** — When a safety check stops a delete, tell Charlie: what it is, where it is, what's in it and how it got there. Charlie decides, just like with blocked sites. No way around the check, and nothing gets deleted before the yes. Said on 2026-12-29.
 - **Skipped isn't passed** — When tests get skipped, say which ones and why, and see whether what's missing can be installed. Luau was one command away.
 - **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **A new Minecraft means all of it** — For every new version, go through everything in the game (data, pictures, models, sounds, shaders, structures, commands, names and the code our mods call) and check it against everything the Studio makes and reads. Do that first, before fixing single things. All the loaders and Architectury have to match, wherever it matters.
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
-- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric, NeoForge and Forge are done for 1.21.11 and 26.4.1, and Quilt for 1.21.11. Quilt on 26.4.1 comes later, once a Quilt Loader stands in for Fabric Loader 0.20 (Charlie picked that on 2026-12-29). Then comes Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
+- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric, NeoForge and Forge are done for 1.21.11 and 26.4.1, and Quilt for 1.21.11. Quilt on 26.4.1 comes later, once a Quilt Loader stands in for Fabric Loader 0.20 (Charlie picked that on 2026-12-29). Then comes Architectury (1.21.11 is done, 26.4.1 is next, and it's done too since 2026-12-29), then the Kotlin window, and at the end all 16 older combinations once more.
 - **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing. Lay them next to the same pictures from the other version, too: that's how the wrong particles on 26.4.1 turned up.
 - **Cross-loader checks** — Every loader exports the same test mod, so they can check each other. Lay a loader's files, generated data, server results and pictures next to another loader's on the same Minecraft, and next to the same loader's on the other version. A difference needs a cause: ours, the loader's, or Minecraft's. When a shared part gets fixed, look at the loaders that were already done again, too.
 - **All older checks and all cross-checks, for each mod loader** — Charlie's rule since 2026-12-29. For every mod loader we check, Fabric, NeoForge, Forge, Quilt and Architectury, all of its Minecraft versions go through it, older and newer in the same round:
@@ -89,6 +95,8 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
   - what it caught on its very first round: on NeoForge 1.20.4, mods couldn't change Minecraft's own blocks or colors. The check that sees it was about seven hours newer than the last time that version had been opened in a window. So a new check counts for a version once it has run there
   - a fix goes through the same window as the bug, on every export that has it. The fix for NeoForge worked there, and not yet in Architectury's NeoForge half
 - **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
+- **It started, but which server?** — A loader can have a test server of its own, and a normal one just waits for players. That got us with Forge, Quilt and NeoForge. For a new version of a loader, look up how its test server starts, and look into the log while it runs. "Server empty for 60 seconds, pausing" means it's the wrong one.
+- **Every type, every kind of issue** — Charlie's rule for Blended since 2026-12-29, fitted to this repo. When a problem turns up in one loader, export, Minecraft version or game, first make the whole table: all the loaders, versions, exports or games down the side, every kind of issue across the top. Check every box for real, fix all the gaps together, test them all, and only then push. Not one finding at a time.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
 - **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.

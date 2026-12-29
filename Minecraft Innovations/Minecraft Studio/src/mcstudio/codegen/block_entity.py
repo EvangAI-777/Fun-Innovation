@@ -75,14 +75,14 @@ def generate_block_class(
         w.line(f"return createTickerHelper(type, {cls_name}BlockEntities.{block.java_constant}{get}, {entity_name}::tick);")
         w.close_block()
     if screen or (be.inventory_size and vanilla_menu(be.inventory_size)):
-        _write_use(w, version, loader if screen else "")
+        _write_use(w, version, loader if screen else "", entity_name)
     if be.inventory_size:
         _write_inventory_block(w, version)
     w.close_block()
     return w.build()
 
 
-def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
+def _write_use(w: JavaWriter, version: McVersion, own_screen: str, entity_name: str) -> None:
     """Open the block's screen. All but Fabric and Quilt have to be told to send the position to an ``own_screen``."""
     w.add_import(
         "net.minecraft.world.InteractionResult",
@@ -112,8 +112,12 @@ def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
         w.line(f"if (player instanceof ServerPlayer opener) {opening}")
     elif own_screen == "architectury":
         w.add_import("dev.architectury.registry.menu.MenuRegistry", "net.minecraft.server.level.ServerPlayer")
-        w.open_block("if (player instanceof ServerPlayer opener)")
-        w.line(f"MenuRegistry.openExtendedMenu(opener, {provider}, buffer -> buffer.writeBlockPos(pos));")
+        if version.newest:  # the block entity says where it is
+            w.open_block(f"if (player instanceof ServerPlayer opener && level.getBlockEntity(pos) instanceof {entity_name} entity)")
+            w.line("MenuRegistry.openExtendedMenu(opener, entity);")
+        else:
+            w.open_block("if (player instanceof ServerPlayer opener)")
+            w.line(f"MenuRegistry.openExtendedMenu(opener, {provider}, buffer -> buffer.writeBlockPos(pos));")
         w.close_block()
     else:
         w.line(f"if (!level.isClientSide()) player.openMenu({provider});")
@@ -213,6 +217,9 @@ def generate_block_entity_class(
     if screen and loader in ("fabric", "quilt"):
         w.add_import("net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory")
         interfaces.append("ExtendedScreenHandlerFactory" + ("<BlockPos>" if version.at_least("1.20.5") else ""))
+    if screen and loader == "architectury" and version.newest:
+        w.add_import("dev.architectury.registry.menu.ExtendedMenuDataProvider")
+        interfaces = ["ExtendedMenuDataProvider<BlockPos>"]
     implements = f" implements {', '.join(interfaces)}" if interfaces else ""
     w.open_block(f"public class {name} extends {base}{implements}")
     for f in be.fields:
@@ -338,6 +345,20 @@ def _write_menu_provider(
             w.open_block("public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buffer)")
             w.line("buffer.writeBlockPos(worldPosition);")
         w.close_block()
+    elif loader == "architectury" and version.newest:
+        w.add_import(
+            "net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.network.codec.StreamCodec",
+            "net.minecraft.server.level.ServerPlayer",
+        )
+        for header, line in (
+            ("public BlockPos getExtraData(ServerPlayer player)", "return worldPosition;"),
+            ("public StreamCodec<? super RegistryFriendlyByteBuf, BlockPos> getExtraDataCodec()", "return BlockPos.STREAM_CODEC;"),
+        ):
+            w.line()
+            w.annotation("Override")
+            w.open_block(header)
+            w.line(line)
+            w.close_block()
     elif loader == "neoforge" and version.newest:
         w.add_import("net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.world.inventory.AbstractContainerMenu")
         w.line()

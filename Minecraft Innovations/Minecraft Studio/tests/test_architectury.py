@@ -12,6 +12,7 @@ from mcstudio.export.base import export_project
 from mcstudio.model.block import Block
 from mcstudio.model.event import EventHandler, EventPriority, EventType
 from mcstudio.model.item import Item
+from mcstudio.model.loot import LootEntry, LootFunction, LootPool, LootTable
 from mcstudio.model.project import ModProject
 
 VERSIONS = list(ArchitecturyExporter.versions)
@@ -56,7 +57,9 @@ class TestEveryVersion:
         root = exports[version]
         for loader, label in zip(_loaders(version), ("Fabric", "NeoForge", "Forge")):
             names = {p.name for p in (root / loader).rglob("*.java")}
-            assert names == {f"Fullmod{label}.java", f"Fullmod{label}Particles.java", "FullmodAttachmentsImpl.java", "FullmodBrewing.java"} | (
+            # 26.4 reads brewing from data
+            brewing = set() if version == "26.4.1" else {"FullmodBrewing.java"}
+            assert names == {f"Fullmod{label}.java", f"Fullmod{label}Particles.java", "FullmodAttachmentsImpl.java"} | brewing | (
                 {"FullmodFabricClient.java", "FullmodFabricBiomes.java", "FullmodDataGenerator.java"} if loader == "fabric"
                 else {"FullmodPacks.java"} if (loader, version) == ("neoforge", "1.20.4") else set()
             )
@@ -118,6 +121,15 @@ class TestEveryVersion:
         assert ("accessWidenerPath" in (root / "fabric/build.gradle").read_text()) == modern
         assert ("accessWidener" in json.loads((root / "fabric/src/main/resources/fabric.mod.json").read_text())) == modern
 
+    def test_a_treasure_map_opens_what_it_needs(self, version, tmp_path):
+        """Fabric's and NeoForge's own libraries open it, and shared code sees neither."""
+        project = make_full_project(version)
+        project.add_loot_table(LootTable("chests/lost", "chest", [LootPool(entries=[LootEntry("minecraft:map", functions=[LootFunction.EXPLORATION_MAP])])]))
+        root = export_project(project, "architectury", tmp_path)
+        opened = "".join(p.read_text() for p in root.rglob("*.accesswidener"))
+        assert ("SetItemFunction <init>" in opened) == (version == "26.4.1")
+        assert ("BlockEntityType <init>" in opened) == (version != "1.20.4")
+
     def test_java_is_balanced_and_its_imports_are_known(self, exports, version):
         for path in exports[version].rglob("*.java"):
             code = path.read_text()
@@ -177,6 +189,22 @@ class TestSmallProjects:
             project.add_event_handler(EventHandler(EventType.PLAYER_JOIN, priority.value, priority))
         code = next(export().rglob("TinyEvents.java")).read_text()
         assert re.findall(r"// (\w+)", code) == ["highest", "high", "normal", "lowest"]
+
+    def test_the_newest_api(self, exports):
+        """Architectury 23 for 26.4 has other words for some things, and its own Loom for a Minecraft with real names."""
+        code = {v: "".join(p.read_text() for p in sorted(exports[v].rglob("*.java"))) for v in ("26.4.1", "1.21.11")}
+        for new, old in (
+            ("(world, pos, state, player) ->", "(world, pos, state, player, xp) ->"),
+            ("NetworkManager.c2s()", "NetworkManager.clientToServer()"), ("NetworkManager.s2c()", "NetworkManager.serverToClient()"),
+            ("MenuRegistry.openExtendedMenu(opener, entity);", "buffer -> buffer.writeBlockPos(pos)"),
+            ("implements ExtendedMenuDataProvider<BlockPos>", "RenderTypeRegistry.register("),
+            ("DependentDeferredRegister.createParticleProviders(", "RegisterParticleProvidersEvent"),
+        ):
+            assert new in code["26.4.1"] and old not in code["26.4.1"], new
+            assert new not in code["1.21.11"] and old in code["1.21.11"], old
+        gradle = "".join(p.read_text() for p in exports["26.4.1"].rglob("build.gradle"))
+        assert "dev.architectury.loom-no-remap" in gradle
+        assert not re.search("modImplementation|namedElements|remapJar|mappings", gradle)
 
     def test_version_architectury_is_not_exported_for(self, tmp_path):
         _, export = _small(tmp_path, mc_version="1.20.1")

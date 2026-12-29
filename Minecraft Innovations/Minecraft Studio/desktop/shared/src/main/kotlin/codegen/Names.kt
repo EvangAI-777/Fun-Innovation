@@ -87,7 +87,7 @@ private val USED_CLASSES = """
     IntegerArgumentType InteractionEvent InteractionHand InteractionResult Inventory Item ItemArgument ItemGroupEvents
     ItemStack Items Iterable JsonObject JsonOps JsonParser JsonSyntaxException LazyOptional LeapAtTargetGoal Level
     LevelChunk LevelTickEvent LifecycleEvent List LivingDeathEvent LivingEntity LivingEntityRenderer Load LocalPlayer
-    LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math MeleeAttackGoal MenuProvider MenuRegistry MenuScreens
+    LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math MeleeAttackGoal MenuProvider MenuRegistry MenuScreenRegistry MenuScreens
     MenuType Minecraft MinecraftForge Mob MobCategory MobEffect MobEffectInstance MobRenderer MobSpawnType Mod ModConfig
     ModConfigSpec ModContainer ModInitializer ModList ModLoadingContext ModelLayers Monster Mth NearestAttackableTargetGoal
     NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager NetworkRegistry NonNullList Object Optional

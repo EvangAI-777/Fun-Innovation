@@ -76,7 +76,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11. 26.4.1 follows when Quilt Loader is ready for it |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
-| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge) |
+| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge), and for 1.21.11 and 26.4.1 (Fabric and NeoForge) |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/MCME.md) for the theme overview.
 
@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1786 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1844 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -196,6 +196,8 @@ python tests/build_exports.py --data                 # generate its data from Ja
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
 
 **Quilt for 1.21.11** makes it 23. For 26.4.1 the Studio says that Quilt doesn't have it yet: Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader stands in for 0.19.5.
+
+**Architectury for 1.21.11 and 26.4.1** makes it 25, each with a Fabric and a NeoForge half. The Fabric half runs on Quilt, too, tried on 1.21.11.
 
 **Cross-loader checks.** Every loader gets the same test mod, so they can check each other. We lay the files, the generated data, the server's answers and the pictures of one loader next to another's on the same Minecraft, and next to the same loader's on another version. Whatever is different needs a reason. That's a comparison by hand, on top of what the script checks by itself, and here is what it told us with NeoForge:
 
@@ -383,6 +385,12 @@ Nobody had stolen them. In 1.20.4 the crafter is an experiment, a preview of 1.2
 
 When the Quilt export for 1.20.4 moved to Quilt's own library, its server check failed without a single complaint about the mod. It had started a normal server, which politely asked somebody to accept the EULA, and went home. Quilt's library has a test server of its own, with a switch of its own, and we were still pressing Fabric's. It's the Forge 1.20.4 story from above all over again, with a different hat on. At least the rule from back then held: "it started" doesn't count as a pass.
 
+### The server that tested nothing, part three
+
+NeoForge this time, in the Architectury project for 1.21.11. The mod loaded, the server said "Done (8.813s)!", and then "Server empty for 60 seconds, pausing". It was waiting for players. NeoForge's test server used to start like any other server, and by 1.21.11 it has a program of its own for it. Our normal NeoForge export asks for that one by name. The check for Architectury projects still asked for the old one. Forge, Quilt, NeoForge: that's three loaders now with the same joke.
+
+We found it because Charlie asked how it was going, and Claude looked into the log instead of waiting for the script to give up. The rule from part one would have caught it in the end, too: only the checks themselves can say that they passed.
+
 ### The generator that wouldn't go home
 
 `gradle generateData` on Architectury wrote all of its files in about a tenth of a second. Then it sat there. Seven minutes later it was still sitting there, with every file finished and nothing left to do, and it had a friend: a second one, for another Minecraft version, doing the same. Architectury's development tools start a few helper threads and never send them home, and Java doesn't close while anybody is still in the building. The export now waits for the game to finish, and then turns off the lights.
@@ -423,6 +431,14 @@ Repaint Minecraft's gold block, export for NeoForge on 1.20.4, and everything sa
 Our check for it was written at 07:15 one morning. That version had last been opened in a window at 00:22, so the two had never met. They met when Charlie said to run the older versions along with the new ones, for every loader.
 
 The fix is a second pack that goes on top. NeoForge had its new block, Claude said that Architectury's half was fixed as well, and then the window showed the gold block again. In an Architectury project that is started from the code, the shared files count as a mod of their own, and the pack was looking inside of that one.
+
+### The window that said no
+
+Architectury on 26.4.1 built, made its data and passed on the server. Then the game window didn't open, and the log complained about graphics. The normal Fabric export opened on the same machine a few minutes later. So Claude looked at graphics settings and drivers, until one quiet line in the log told it: "Skipping CPU device". Since 26.4, Minecraft doesn't want to draw with a processor unless somebody says it's okay. Our check says so for Fabric, NeoForge, Forge and Quilt. Nobody had said it for Architectury.
+
+### The bouncer who only knew the newest ID
+
+Quilt can play Fabric mods, so Claude took the finished Fabric jar from an Architectury project and put it into a normal Quilt game, the way a player would. Quilt read the mod's own file and refused: it wants Fabric Loader 0.20.1 or newer, and Quilt counts as 0.19.5. The mod didn't need anything of that. We had just written down whatever version we were building with. After asking for less, it started, passed every check in the window, and its pictures look the same as on Fabric.
 
 ### Whose bug was it?
 
@@ -481,6 +497,9 @@ The fix is a second pack that goes on top. NeoForge had its new block, Claude sa
 | Two Minecrafts fetch the same frog sound at the same moment, and one falls over | Forge's launcher, on `frogspawn/step3.ogg` | Ours, for starting both at once the very first time | The sounds are all here now |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 | On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
+| The Architectury server for NeoForge 1.21.11 waits for players and tests nothing | Its log, when Charlie asked how it was going | Ours: the check asked for NeoForge's normal server, and the test server has a program of its own there | It asks for that one |
+| Architectury's window doesn't open on 26.4.1, with either half | Our window check, before the first picture | Ours: since 26.4 Minecraft refuses to draw without a graphics card unless it's told to, and our check told every loader except Architectury | Nothing, the export was fine. The check tells both halves now |
+| Quilt sends a Fabric mod for 1.21.11 away, and so does Fabric with a loader from a few months ago | Putting Architectury's finished Fabric jar into a normal Quilt game | Ours: the mod asked for the loader we build with, 0.20.1, though it runs on much older ones | Asks for 0.17.3, like Fabric's own library does there |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 

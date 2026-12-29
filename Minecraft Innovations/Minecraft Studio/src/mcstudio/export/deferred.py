@@ -319,6 +319,9 @@ class DeferredExporter(JavaModExporter):
                 w.add_import(creator)
                 create = f"{creator.rsplit('.', 1)[-1]}.{method}"
                 value = f"{create}((id, inventory, buffer) -> new {menu}(id, inventory, buffer.readBlockPos()))"
+                if self.mc.newest and self.loader_name() == "architectury":
+                    w.add_import("net.minecraft.core.BlockPos")
+                    value = f"{create}((id, inventory, pos) -> new {menu}(id, inventory, pos), BlockPos.STREAM_CODEC)"
             else:
                 w.add_import("net.minecraft.world.flag.FeatureFlags")
                 value = f"new MenuType<>({menu}::new, FeatureFlags.VANILLA_SET)"

@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.6.0)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1786 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1844 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -23,7 +23,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Ne
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
 - Settings for server owners: change a mod's config without code, in the window or in a terminal
-- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, and 1.21.11 on Quilt
+- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, 1.21.11 on Quilt, and 1.21.11 and 26.4.1 on Architectury
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
@@ -219,6 +219,31 @@ Quilt's round was the first one with all the older versions in it, for every loa
 
 Architectury has both new versions already (19.0.1 for 1.21.11 and 23.3.6 for 26.4.1), for Fabric and NeoForge. It has no version for Quilt, and its Forge version ends at 1.20.4. Quilt can run Fabric mods, so Architectury's round also tries the Fabric half on Quilt. Charlie said yes to that on 2026-12-29.
 
+Where Architectury is: the project for 1.21.11 builds, with Architectury Loom 1.17.495, the Architectury plugin 3.5.171 and Shadow 9.6.1, because the older ones don't go with Gradle 9. Screens have a place of their own in the new API (`MenuScreenRegistry`), and see-through blocks use Minecraft's new layers. Still to come for it: its generated data, the real server and the game window. Then 26.4.1, the older versions, the Fabric half on Quilt, and the same in Kotlin.
+
+The real server is done, too: on 1.21.11 it passes with Fabric's half and with NeoForge's.
+
+The generated data and the game window are done as well, so 1.21.11 is through every step (Architectury API 19.0.1, both halves). Its pictures look the same as the ones from the normal Fabric and NeoForge exports. Next is 26.4.1.
+
+26.4.1 builds, generates its data and runs on the real server with both halves (Architectury API 23.3.6, 2026-12-29). In the game window both halves passed too, and that check runs once more, because Minecraft's online service was still blocked in the cloud the first time. After it come the pictures, and then the older versions: 1.21.4 has passed its build, its data and the server so far.
+
+That second run passed as well, with nothing blocked, and its pictures look the same as the ones from the normal Fabric and NeoForge exports. So 26.4.1 is through every step in Python. Next are the older versions, and then the same in Kotlin.
+
+The older ones are done (1.21.4, 1.21.3 and 1.20.4, 2026-12-29): built, data, server and window with every half, nothing blocked, and the pictures match between Fabric, NeoForge and Forge. So Architectury's round in Python is through, and Kotlin is next.
+
+The Fabric half runs on Quilt, tried on 1.21.11 with the finished jar in a normal Quilt server and a normal Quilt game (Quilt Loader 0.30.2, 2026-12-29). For that the mod now asks for Fabric Loader 0.17.3 or newer there instead of 0.20.1. The normal Fabric export does the same.
+
+Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, and the loaders and tools that follow them):
+
+| | 1.20.4 to 1.21.4 | 1.21.11 | 26.4.1 |
+|---|---|---|---|
+| Data packs and resource packs | Done | Done | Done |
+| Fabric | Done | Done | Done |
+| NeoForge | Done | Done | Done |
+| Forge (from 1.20.1) | Done | Done | Done |
+| Quilt | Done | Done | Waiting for a Quilt Loader that stands in for Fabric Loader 0.20 |
+| Architectury | Done, and every step runs once more in this round | Done in Python, Kotlin to come | Done in Python, Kotlin to come |
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
@@ -277,6 +302,10 @@ The exports are built and tested automatically, in real Minecraft servers and in
 | **A normal install** -- the game runs from the project, the way a modder pressing Run would | What's inside the finished jars | Build the jar, put it in the `mods` folder of a normal Minecraft with the loader installed, and start the game |
 
 One evening covers all three: build one jar, put it in the `mods` folder of a server and of a normal game, join with a real Minecraft Java account, and turn the sound up. The loader and Minecraft version have to match on both sides. Fabric and Quilt mods also need Fabric API in both `mods` folders, and Architectury mods need Architectury API.
+
+**What changed since this was written.** Claude can now start real servers and real game windows in the cloud, and click and type in programs there. So parts of this table may not need a person anymore: joining a separate server that doesn't check accounts, a normal install without Gradle, and recording a mod's sound to see that it isn't silent. None of that has been tried yet, and it's still outside the scope of the proof of concept until Charlie says otherwise. Hearing whether a sound is any good, and playing with friends, stays with people.
+
+**The update cycle.** Tests, then a Gradle build, a real server and a real game window for each export, then CI and Codex. If something slips through all of that, Charlie and Claude play it live together and figure it out.
 
 ## Distribution Strategy
 
