@@ -80,6 +80,10 @@ minecraft.runs { gameTestServer {
 """,
 }
 RUNS["quilt"] = RUNS["fabric"]
+# ForgeGradle 7 writes it another way
+NEWER_FORGE_RUN = """
+minecraft.runs { register('gameTestServer') { systemProperty 'forge.enabledGameTestNamespaces', 'fullmod' } }
+"""
 # Since 26.4 Minecraft draws with Vulkan, and refuses a machine without a graphics card if it isn't told not to
 SOFTWARE_VULKAN = {
     "fabric": """
@@ -89,6 +93,9 @@ loom.runs { client { vmArg '-Drenderpearl.vulkan.allowcpudevice=true' } }
 neoForge.runs { client { systemProperty 'renderpearl.vulkan.allowcpudevice', 'true' } }
 """,
 }
+SOFTWARE_VULKAN["forge"] = """
+minecraft.runs { named('client') { systemProperty 'renderpearl.vulkan.allowcpudevice', 'true' } }
+"""
 SOFTWARE_VULKAN["quilt"] = SOFTWARE_VULKAN["fabric"]
 # Quilt's own library has a test server of its own
 QSL_RUN = RUNS["fabric"].replace("-Dfabric-api.gametest", "-Dquilt.game_test=true")
@@ -136,6 +143,20 @@ REGISTERED_TEST = """
     }
 
 """
+
+
+# Forge has no way of its own any more either. Its mods register the method, and a data file makes a test of it
+FORGE_TEST = """
+    @net.minecraftforge.eventbus.api.listener.SubscribeEvent
+    public static void addFunction(net.minecraftforge.registries.RegisterEvent event) {
+        event.<java.util.function.Consumer<GameTestHelper>>register(Registries.TEST_FUNCTION, id("fullmod:checks"), () -> ServerChecks::exportedModWorks);
+    }
+
+"""
+FORGE_TEST_FILE = {
+    "type": "minecraft:function", "function": "fullmod:checks", "environment": "minecraft:default",
+    "structure": "fullmod:empty", "max_ticks": 400, "setup_ticks": 0, "required": True,
+}
 
 
 def empty_structure() -> bytes:
@@ -302,16 +323,16 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
     alchemy = "net.minecraft.world.item.alchemy"
     imports += [f"{alchemy}.PotionContents", "net.minecraft.core.component.DataComponents"] if mc.modern else [f"{alchemy}.PotionUtils"]
-    registered = loader == "neoforge" and mc.newer
-    if registered and not mc.newest:
+    registered = loader in ("neoforge", "forge") and mc.newer
+    if loader == "neoforge" and registered and not mc.newest:
         # NeoForge's installer changes Minecraft 1.21.11's BitRandomSource: it multiplies with a float where the game has a
         # double. Its random numbers are a bit less exact, so the land is off by about 0.00001 there, for players too
         code = code.replace("Math.abs(density - v[3]) < 1e-6", "Math.abs(density - v[3]) < 1e-4")
     if registered:
-        imports.append("net.neoforged.fml.common.EventBusSubscriber")
-        annotations = '@EventBusSubscriber(modid = "fullmod")'
+        imports.append("net.minecraftforge.fml.common.Mod" if loader == "forge" else "net.neoforged.fml.common.EventBusSubscriber")
+        annotations = f'@{"Mod." if loader == "forge" else ""}EventBusSubscriber(modid = "fullmod")'
         code = code.replace("import net.minecraft.gametest.framework.GameTest;\n", "")
-        code, found = re.subn(r"\n    @GameTest\(.*\)\n", lambda m: REGISTERED_TEST, code)
+        code, found = re.subn(r"\n    @GameTest\(.*\)\n", lambda m: FORGE_TEST if loader == "forge" else REGISTERED_TEST, code)
         assert found == 1, "the checks don't start the way they used to"
     elif not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
@@ -340,6 +361,10 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     folder.mkdir(parents=True, exist_ok=True)
     (folder.parent / "expected_structures.txt").write_text(built_structures(project))
     (folder / "empty.nbt").write_bytes(empty_structure())
+    if loader == "forge" and mc.newer:
+        test = folder.parent / "test_instance/checks.json"
+        test.parent.mkdir(exist_ok=True)
+        test.write_text(json.dumps(FORGE_TEST_FILE))
     # The test server ignores a pack's own dimensions, but it does build its world from this preset
     data = root / "src/main/resources/data"
     preset = data / f"minecraft/worldgen/world_preset/flat{'_all_dimensions' if mc.newest else ''}.json"
@@ -361,7 +386,7 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
         (data.get("quilt_loader") or data)["entrypoints"]["quilt:game_test" if qsl else "fabric-gametest"] = [f"{package}.ServerChecks"]
         path.write_text(json.dumps(data))
     with (root / "build.gradle").open("a") as f:
-        f.write(QSL_RUN if qsl else (SHARED_RUNS if shared else RUNS)[loader])
+        f.write(QSL_RUN if qsl else NEWER_FORGE_RUN if loader == "forge" and mc.newer and not shared else (SHARED_RUNS if shared else RUNS)[loader])
 
 
 def gradle(root: Path, log: Path, task: str) -> int:
