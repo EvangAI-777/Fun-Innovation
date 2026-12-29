@@ -215,6 +215,8 @@ Forge is the third one, for both versions and through the same steps (Forge 61.2
 
 Quilt is the fourth, and here the two versions part ways. 1.21.11 is done, through the same steps (Quilt Loader 0.30.2, Quilt Loom 1.15.1). 26.4.1 comes later, as soon as Quilt has a loader that fits, because today no mod with Fabric API starts there on Quilt. We could have gone around that, but then everybody who plays such a mod would have to go around it too. So Charlie picked: 1.21.11 now, 26.4.1 later. The next release waits for that, or goes out without Quilt on 26.4.1. Next comes Architectury.
 
+Quilt's round was the first one with all the older versions in it, for every loader that's done so far. It found a bug on NeoForge 1.20.4, and that's fixed: a mod's new look for Minecraft's own blocks, its shaders and its color filters show up there now. The story is in [`STUDYME.md`](../STUDYME.md). Architectury's round gets all of its older versions, too.
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.

@@ -13,6 +13,8 @@ See [`GeoVox/VOXELME.md`](./GeoVox/VOXELME.md) for the GeoVox project overview a
 
 See [`Minecraft Studio/STUDYME.md`](./Minecraft%20Studio/STUDYME.md) for the Minecraft Studio overview, [`Minecraft Studio/Design/ARCHITECTURE.md`](./Minecraft%20Studio/Design/ARCHITECTURE.md) for the full technical design, and [`Minecraft Studio/Design/ROADMAP_1.0.md`](./Minecraft%20Studio/Design/ROADMAP_1.0.md) for the roadmap to v1.0.
 
+Minecraft Studio exports for Minecraft 1.20.1 up to 26.4.1. For the two newest, 1.21.11 and 26.4.1, it goes one mod loader at a time: Fabric, NeoForge and Forge have both, Quilt has 1.21.11, and Architectury is next.
+
 ## Distribution Vision
 
 Both projects target **x64 Windows desktop application releases** as their primary distribution. Each project's Python CLI is the testing/development phase — building and validating modular components (ingest, palette, export, codegen, etc.) that feed directly into the desktop application. Current roadmap features continue as planned; they're developing modules that slot into the GUI binary. Once a module is tested in CI, it ships inside the application.
