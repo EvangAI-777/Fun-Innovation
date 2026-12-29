@@ -205,6 +205,8 @@ class TestOnTopOfMinecraft:
         self.CHANGES[change](project)
         (code,) = self.packs(project, loader, tmp_path)
         assert "Pack.Position.TOP" in code and 'Set.of("minecraft")' in code
+        # Not by the mod's ID: in a started Architectury project the shared files belong to another one
+        assert "Gems.class.getModule().getName()" in code and "getModFileById(Gems.MOD_ID)" not in code
 
     def test_only_where_it_is_needed(self, tmp_path):
         own = ModProject("gems", "Gems", mc_version="1.20.4")

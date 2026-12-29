@@ -111,7 +111,9 @@ abstract class DeferredExporter(project: ModProject, files: Files, loader: Strin
             w.line()
             w.block("private static void addPack(AddPackFindersEvent event)") {
                 w.line("if (event.getPackType() != PackType.CLIENT_RESOURCES) return;")
-                w.line("Path files = ModList.get().getModFileById($namespace).getFile().getSecureJar().getRootPath();")
+                w.comment("The mod that this class is in. While you work on it, Architectury has the shared files in one of their own")
+                w.line("String mod = $cls.class.getModule().getName();")
+                w.line("Path files = ModList.get().getModFileById(mod).getFile().getSecureJar().getRootPath();")
                 w.line("event.addRepositorySource(packs -> packs.accept(Pack.readMetaAndCreate(")
                 w.line("    $namespace + \"_changes\", Component.literal(${toJavaString(project.name)}), true,")
                 w.line("    BuiltInPackSource.fromName(id -> new PathPackResources(id, files, true) {")
