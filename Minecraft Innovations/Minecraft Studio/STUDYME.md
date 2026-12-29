@@ -216,6 +216,12 @@ And with Quilt, next to Fabric on 1.21.11:
 - The generated data is the same, byte for byte.
 - The pictures match. Only the player's number, the counters and the sparkles are different, and those are different every time.
 
+And then with every loader at once. Charlie asked for all the older versions in the same round, and then the cross-checks: 51 runs on 1.20.1 to 26.4.1.
+
+- 50 passed. The other one was a real bug: on NeoForge 1.20.4 a repainted gold block stayed gold. More about it is in the table further down.
+- The generated data is the same on every loader. NeoForge only writes out a "count: 1".
+- The End was blue in some pictures and black in others, and all of them had passed. The pictures were taken before the End's ground was there, and until then the game borrows the blue fog of the plains. The check waits for the ground now, and the End is dark.
+
 **The packs on their own, for 1.21.11 and 26.4.1.** Two scripts put the data pack and the resource pack into Minecraft without any mod loader. The first one looks at the land, the village and the loot that come out of it. The second one opens the real window with a filter that takes all color away, and counts what still has some. They need Java 21 and 25:
 
 ```bash
@@ -409,6 +415,14 @@ This is the gush from the night we found them, kept because it's also, honestly,
 > **EXPECTED RESULT:** A MOD!!! **ACTUAL RESULT:** A MOD, A STUDIO, AND A LIST OF OTHER PEOPLE'S BUGS!!! **SEVERITY:** LEGENDARY!!! 🐢👑
 
 In a normal voice: one test mod uses every feature, every loader builds it, and real servers and real game windows check what it does. Each layer catches what the one before it can't. The compiler missed the lake, the servers missed the empty jar and the sparkles, and the word "successful" missed all three.
+
+### The gold block that stayed gold
+
+Repaint Minecraft's gold block, export for NeoForge on 1.20.4, and everything says it worked. Then you open the game, and the block is as golden as ever. NeoForge puts a mod's files under Minecraft's own on that version, so Minecraft's gold block wins.
+
+Our check for it was written at 07:15 one morning. That version had last been opened in a window at 00:22, so the two had never met. They met when Charlie said to run the older versions along with the new ones, for every loader.
+
+The fix is a second pack that goes on top. NeoForge had its new block, Claude said that Architectury's half was fixed as well, and then the window showed the gold block again. In an Architectury project that is started from the code, the shared files count as a mod of their own, and the pack was looking inside of that one.
 
 ### Whose bug was it?
 

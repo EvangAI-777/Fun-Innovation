@@ -86,6 +86,8 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
   - its exports for the versions that shouldn't change are compared with the ones from before, file by file
   - each version runs for real: build, data, server, game window
   - then the cross-checks: next to the other loaders on the same Minecraft, and next to the same loader on its other versions
+  - what it caught on its very first round: on NeoForge 1.20.4, mods couldn't change Minecraft's own blocks or colors. The check that sees it was about seven hours newer than the last time that version had been opened in a window. So a new check counts for a version once it has run there
+  - a fix goes through the same window as the bug, on every export that has it. The fix for NeoForge worked there, and not yet in Architectury's NeoForge half
 - **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
