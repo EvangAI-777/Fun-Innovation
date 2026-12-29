@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1779 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1786 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -466,6 +466,7 @@ In a normal voice: one test mod uses every feature, every loader builds it, and 
 | "Leaving water alone" fails on Forge 26.4 | A real server | Nobody's any more. Forge used to delete the bottle, our check had got used to it, and now they've fixed it | The check is happy about water again |
 | Two Minecrafts fetch the same frog sound at the same moment, and one falls over | Forge's launcher, on `frogspawn/step3.ogg` | Ours, for starting both at once the very first time | The sounds are all here now |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
+| On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 
