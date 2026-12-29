@@ -217,6 +217,8 @@ Quilt is the fourth, and here the two versions part ways. 1.21.11 is done, throu
 
 Quilt's round was the first one with all the older versions in it, for every loader that's done so far. It found a bug on NeoForge 1.20.4, and that's fixed: a mod's new look for Minecraft's own blocks, its shaders and its color filters show up there now. The story is in [`STUDYME.md`](../STUDYME.md). Architectury's round gets all of its older versions, too.
 
+Architectury has both new versions already (19.0.1 for 1.21.11 and 23.3.6 for 26.4.1), for Fabric and NeoForge. It has no version for Quilt, and its Forge version ends at 1.20.4. Quilt can run Fabric mods, so Architectury's round also tries the Fabric half on Quilt. Charlie said yes to that on 2026-12-29.
+
 ### Later on -- Fonts and Design
 
 Charlie's idea, from December 2026. It isn't tied to a layer or a version yet.
