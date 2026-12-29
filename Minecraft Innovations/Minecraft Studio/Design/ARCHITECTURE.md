@@ -341,7 +341,7 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 1786 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
 
-With 1.21.11 and 26.4.1 there are 23 combinations by now: Fabric, NeoForge and Forge on both, and Quilt on 1.21.11.
+With 1.21.11 and 26.4.1 there are 23 combinations by now: Fabric, NeoForge and Forge on both, and Quilt on 1.21.11. Architectury on 1.21.11 makes it 24.
 
 **When a mod changes Minecraft itself** (another look for one of its blocks, a shader, a color filter), its files have to be on top of Minecraft's own. Every loader does that by itself, except NeoForge on 1.20.4. There, the export writes one more class, `<Mod>Packs.java`. It gives the game the mod's files a second time, as a pack that is always on, always on top, and only has what's in the `minecraft` folder. `changes_minecraft` in `mcstudio.export.base` decides whether a mod needs it. Architectury's NeoForge module gets the same class.
 

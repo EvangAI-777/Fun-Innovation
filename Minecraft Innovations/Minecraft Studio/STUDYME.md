@@ -76,7 +76,7 @@ Build once. Ship everywhere. The modloader wars become irrelevant for creators.
 | Quilt | Quilt Loom project for Minecraft 1.21.4, 1.21.3 or 1.20.4, and for 1.21.11. 26.4.1 follows when Quilt Loader is ready for it |
 | Data Pack | Vanilla data pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
 | Resource Pack | Vanilla resource pack, 1.20 to 1.21.4, 1.21.11 and 26.4.1 |
-| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge) |
+| Multiloader | Architectury project for Minecraft 1.21.4 and 1.21.3 (Fabric and NeoForge) or 1.20.4 (Fabric, NeoForge and Forge), and for 1.21.11 (Fabric and NeoForge). 26.4.1 is next |
 
 See [`ARCHITECTURE.md`](./Design/ARCHITECTURE.md) for the full technical design and [`MCME.md`](https://github.com/EvangAI-777/Fun-Innovation/blob/main/Minecraft%20Innovations/MCME.md) for the theme overview.
 

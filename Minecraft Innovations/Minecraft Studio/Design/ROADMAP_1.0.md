@@ -23,7 +23,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Ne
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
 - Settings for server owners: change a mod's config without code, in the window or in a terminal
-- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, and 1.21.11 on Quilt
+- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, and 1.21.11 on Quilt and Architectury
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
@@ -222,6 +222,19 @@ Architectury has both new versions already (19.0.1 for 1.21.11 and 23.3.6 for 26
 Where Architectury is: the project for 1.21.11 builds, with Architectury Loom 1.17.495, the Architectury plugin 3.5.171 and Shadow 9.6.1, because the older ones don't go with Gradle 9. Screens have a place of their own in the new API (`MenuScreenRegistry`), and see-through blocks use Minecraft's new layers. Still to come for it: its generated data, the real server and the game window. Then 26.4.1, the older versions, the Fabric half on Quilt, and the same in Kotlin.
 
 The real server is done, too: on 1.21.11 it passes with Fabric's half and with NeoForge's.
+
+The generated data and the game window are done as well, so 1.21.11 is through every step (Architectury API 19.0.1, both halves). Its pictures look the same as the ones from the normal Fabric and NeoForge exports. Next is 26.4.1.
+
+Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, and the loaders and tools that follow them):
+
+| | 1.20.4 to 1.21.4 | 1.21.11 | 26.4.1 |
+|---|---|---|---|
+| Data packs and resource packs | Done | Done | Done |
+| Fabric | Done | Done | Done |
+| NeoForge | Done | Done | Done |
+| Forge (from 1.20.1) | Done | Done | Done |
+| Quilt | Done | Done | Waiting for a Quilt Loader that stands in for Fabric Loader 0.20 |
+| Architectury | Done, and every step runs once more in this round | Done in Python, Kotlin to come | Next |
 
 ### Later on -- Fonts and Design
 
