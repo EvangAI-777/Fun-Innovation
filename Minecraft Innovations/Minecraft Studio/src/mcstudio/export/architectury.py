@@ -24,10 +24,8 @@ from .forge import ForgeExporter
 from .java_mod import JavaModExporter, groovy_string
 from .neoforge import NeoForgeExporter
 
-LOOM = "1.10.455"
-NEWER_LOOM = "1.17.495"  # for Minecraft 1.21.11 and up, with Gradle 9
-PLUGIN = "3.4.164"
-SHADOW = "8.3.6"
+LOOM, PLUGIN, SHADOW = "1.10.455", "3.4.164", "8.3.6"
+NEWER_TOOLS = "1.17.495", "3.5.171", "9.6.1"  # for Minecraft 1.21.11 and up, with Gradle 9
 
 
 class _LoaderModule(JavaModExporter):
@@ -312,10 +310,11 @@ class ArchitecturyExporter(DeferredExporter):
 
     def _build_gradle(self) -> str:
         mod_id = self.project.mod_id
+        loom, plugin, shadow = NEWER_TOOLS if self.mc.newer else (LOOM, PLUGIN, SHADOW)
         return f"""plugins {{
-    id 'dev.architectury.loom' version '{NEWER_LOOM if self.mc.newer else LOOM}' apply false
-    id 'architectury-plugin' version '{PLUGIN}'
-    id 'com.gradleup.shadow' version '{SHADOW}' apply false
+    id 'dev.architectury.loom' version '{loom}' apply false
+    id 'architectury-plugin' version '{plugin}'
+    id 'com.gradleup.shadow' version '{shadow}' apply false
 }}
 
 architectury {{
