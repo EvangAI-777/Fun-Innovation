@@ -227,6 +227,8 @@ The generated data and the game window are done as well, so 1.21.11 is through e
 
 26.4.1 builds, generates its data and runs on the real server with both halves (Architectury API 23.3.6, 2026-12-29). In the game window both halves passed too, and that check runs once more, because Minecraft's online service was still blocked in the cloud the first time. After it come the pictures, and then the older versions: 1.21.4 has passed its build, its data and the server so far.
 
+That second run passed as well, with nothing blocked, and its pictures look the same as the ones from the normal Fabric and NeoForge exports. So 26.4.1 is through every step in Python. Next are the older versions, and then the same in Kotlin.
+
 Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, and the loaders and tools that follow them):
 
 | | 1.20.4 to 1.21.4 | 1.21.11 | 26.4.1 |
@@ -236,7 +238,7 @@ Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, an
 | NeoForge | Done | Done | Done |
 | Forge (from 1.20.1) | Done | Done | Done |
 | Quilt | Done | Done | Waiting for a Quilt Loader that stands in for Fabric Loader 0.20 |
-| Architectury | Done, and every step runs once more in this round | Done in Python, Kotlin to come | Build, data and server done, window being checked |
+| Architectury | Done, and every step runs once more in this round | Done in Python, Kotlin to come | Done in Python, Kotlin to come |
 
 ### Later on -- Fonts and Design
 
