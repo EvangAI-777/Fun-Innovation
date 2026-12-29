@@ -6,7 +6,7 @@ import java.util.zip.CRC32
 // Structure data files: pieces as NBT, and the pools, processors, structures and sets around them.
 
 /** Every JSON file and every NBT file of the project's structures, by path under `data/<mod_id>/`. */
-fun structureFiles(project: ModProject, version: McVersion): Pair<Map<String, Thing>, Map<String, ByteArray>> {
+fun structureFiles(project: ModProject, version: McVersion): Pair<Map<String, Any?>, Map<String, ByteArray>> {
     val names = Names(project)
     val files: MutableMap<String, Thing> = mutableMapOf()
     for (listed in project.processorLists) {

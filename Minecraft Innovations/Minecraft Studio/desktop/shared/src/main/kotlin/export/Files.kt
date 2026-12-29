@@ -22,7 +22,7 @@ class Files {
 
     fun text(path: String, content: String) = bytes(path, content.toByteArray())
 
-    fun json(path: String, data: Thing) = text(path, Json.write(data) + "\n")
+    fun json(path: String, data: Any?) = text(path, Json.write(data) + "\n")
 
     fun write(folder: Path) = found.forEach { (path, content) -> folder.resolve(path).createParentDirectories().writeBytes(content) }
 }

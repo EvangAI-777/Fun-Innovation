@@ -21,6 +21,6 @@ class ResourcePackExporter(project: ModProject, files: Files) : Exporter(project
         val pack = mc.packFormats(mc.resourcePackFormat) + ("description" to project.description.ifEmpty { "${project.name} resource pack" })
         files.json("$root/pack.mcmeta", mapOf("pack" to pack))
         writeAssets("$root/assets")
-        if (project.sounds.isEmpty()) files.json("$root/assets/$modId/sounds.json", emptyMap())
+        if (project.sounds.isEmpty()) files.json("$root/assets/$modId/sounds.json", emptyMap<String, Any?>())
     }
 }

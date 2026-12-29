@@ -18,7 +18,7 @@ private val TWO_INPUTS = listOf("add", "mul", "min", "max")
 private val Thing.kind get() = (this["type"] as String).removePrefix("minecraft:")
 
 /** The same files, by the same kind of path, as this version wants them. */
-fun worldgenFiles(files: Map<String, Thing>, version: McVersion): Map<String, Thing> {
+fun worldgenFiles(files: Map<String, Thing>, version: McVersion): Map<String, Any?> {
     if (!version.newer) return files
     if (!version.newest) {
         return files.mapValues { (path, data) ->
@@ -44,7 +44,7 @@ fun worldgenFiles(files: Map<String, Thing>, version: McVersion): Map<String, Th
             path.startsWith("worldgen/noise_settings/") -> noiseSettings(data)
             else -> data
         }
-        path.replace("worldgen/configured_feature/", "worldgen/feature/") to changed.thing()
+        path.replace("worldgen/configured_feature/", "worldgen/feature/") to changed  // a density function can be only a number
     }
 }
 
