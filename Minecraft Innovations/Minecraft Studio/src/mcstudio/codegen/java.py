@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from io import StringIO
 
-# Classes from Java, MethodHandles Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
+# Classes from Java, Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
 USED_CLASSES = set((
     "AbstractArrow AbstractContainerMenu AbstractContainerScreen AgeableMob Animal ArchitecturySpawnEggItem "
     "ArrayList AssertionError AttachCapabilitiesEvent AttachmentRegistry AttachmentTarget AttachmentType "
@@ -37,7 +37,7 @@ USED_CLASSES = set((
     "ItemStack Items Iterable JsonObject JsonOps JsonParser JsonSyntaxException LazyOptional "
     "LeapAtTargetGoal Level LevelChunk LevelTickEvent LifecycleEvent List LivingDeathEvent LivingEntity "
     "LivingEntityRenderer Load LocalPlayer LogUtils Logger Long LookAtPlayerGoal MapCodec MapColor Math "
-    "MeleeAttackGoal MenuProvider MenuRegistry MenuScreens MenuType Minecraft MinecraftForge Mob "
+    "MeleeAttackGoal MenuProvider MenuRegistry MenuScreens MenuType MethodHandles Minecraft MinecraftForge Mob "
     "MobCategory MobEffect MobEffectInstance MobRenderer MobSpawnType Mod ModConfig ModConfigSpec "
     "ModContainer ModInitializer ModLoadingContext ModelLayers Monster Mth NearestAttackableTargetGoal "
     "NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager NetworkRegistry NonNullList "
