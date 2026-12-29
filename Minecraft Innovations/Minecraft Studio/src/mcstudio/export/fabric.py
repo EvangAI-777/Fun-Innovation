@@ -23,7 +23,8 @@ _CLIENT_REGISTRIES = "net.minecraft.client.core.registries"
 class FabricExporter(JavaModExporter):
     versions = {
         "26.4.1": {"fabric_api": "0.170.1+26.4.1", "loader": "0.20.1", "loom": "1.20.2"},
-        "1.21.11": {"fabric_api": "0.141.7+1.21.11", "loader": "0.20.1", "loom": "1.20.2"},
+        # Built with the newest loader, but Fabric API asks for this one there, and Quilt Loader stands in for 0.19.5
+        "1.21.11": {"fabric_api": "0.141.7+1.21.11", "loader": "0.20.1", "loom": "1.20.2", "oldest_loader": "0.17.3"},
         "1.21.4": {"fabric_api": "0.119.4+1.21.4", "loader": "0.16.10", "loom": "1.9.2"},
         "1.21.3": {"fabric_api": "0.114.1+1.21.3", "loader": "0.16.10", "loom": "1.9.2"},
         "1.20.4": {"fabric_api": "0.97.3+1.20.4", "loader": "0.16.10", "loom": "1.9.2"},
@@ -138,7 +139,7 @@ rootProject.name = '{self.project.mod_id}'
             "environment": "*",
             "entrypoints": self._entrypoints(),
             "depends": {
-                "fabricloader": f">={self.pins['loader']}",
+                "fabricloader": f">={self.pins.get('oldest_loader', self.pins['loader'])}",
                 "minecraft": f"~{project.mc_version}",
                 "java": f">={self.mc.java}",
                 "fabric-api": "*",

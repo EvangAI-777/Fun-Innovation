@@ -434,6 +434,10 @@ The fix is a second pack that goes on top. NeoForge had its new block, Claude sa
 
 Architectury on 26.4.1 built, made its data and passed on the server. Then the game window didn't open, and the log complained about graphics. The normal Fabric export opened on the same machine a few minutes later. So Claude looked at graphics settings and drivers, until one quiet line in the log told it: "Skipping CPU device". Since 26.4, Minecraft doesn't want to draw with a processor unless somebody says it's okay. Our check says so for Fabric, NeoForge, Forge and Quilt. Nobody had said it for Architectury.
 
+### The bouncer who only knew the newest ID
+
+Quilt can play Fabric mods, so Claude took the finished Fabric jar from an Architectury project and put it into a normal Quilt game, the way a player would. Quilt read the mod's own file and refused: it wants Fabric Loader 0.20.1 or newer, and Quilt counts as 0.19.5. The mod didn't need anything of that. We had just written down whatever version we were building with. After asking for less, it started, passed every check in the window, and its pictures look the same as on Fabric.
+
 ### Whose bug was it?
 
 | What went wrong | Where | Whose | What the Studio does |
@@ -493,6 +497,7 @@ Architectury on 26.4.1 built, made its data and passed on the server. Then the g
 | On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
 | The Architectury server for NeoForge 1.21.11 waits for players and tests nothing | Its log, when Charlie asked how it was going | Ours: the check asked for NeoForge's normal server, and the test server has a program of its own there | It asks for that one |
 | Architectury's window doesn't open on 26.4.1, with either half | Our window check, before the first picture | Ours: since 26.4 Minecraft refuses to draw without a graphics card unless it's told to, and our check told every loader except Architectury | Nothing, the export was fine. The check tells both halves now |
+| Quilt sends a Fabric mod for 1.21.11 away, and so does Fabric with a loader from a few months ago | Putting Architectury's finished Fabric jar into a normal Quilt game | Ours: the mod asked for the loader we build with, 0.20.1, though it runs on much older ones | Asks for 0.17.3, like Fabric's own library does there |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 

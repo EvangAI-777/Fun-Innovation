@@ -273,6 +273,13 @@ class TestQuilt:
         assert json.loads(quilt["src/main/resources/quilt.mod.json"])["quilt_loader"]["entrypoints"] == json.loads(
             fabric["src/main/resources/fabric.mod.json"])["entrypoints"]
 
+    @pytest.mark.parametrize("loader", ["fabric", "architectury"])
+    def test_a_fabric_mod_starts_there_too(self, loader, tmp_path):
+        """Quilt Loader 0.30.2 says it's Fabric Loader 0.19.5, and it turned our mods away for asking for the one we build with."""
+        root = export_project(make_full_project("1.21.11"), loader, tmp_path)
+        asked = json.loads(next(root.rglob("fabric.mod.json")).read_text())["depends"]["fabricloader"]
+        assert tuple(map(int, asked.removeprefix(">=").split("."))) <= (0, 19, 5)
+
     def test_it_says_so_when_quilt_is_not_there_yet(self, tmp_path):
         """No Quilt Loader is new enough for Fabric API on 26.4.1. This one goes once there is one."""
         with pytest.raises(ValueError, match="26.4.1"):

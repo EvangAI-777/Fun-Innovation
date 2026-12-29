@@ -229,6 +229,8 @@ The generated data and the game window are done as well, so 1.21.11 is through e
 
 That second run passed as well, with nothing blocked, and its pictures look the same as the ones from the normal Fabric and NeoForge exports. So 26.4.1 is through every step in Python. Next are the older versions, and then the same in Kotlin.
 
+The Fabric half runs on Quilt, tried on 1.21.11 with the finished jar in a normal Quilt server and a normal Quilt game (Quilt Loader 0.30.2, 2026-12-29). For that the mod now asks for Fabric Loader 0.17.3 or newer there instead of 0.20.1. The normal Fabric export does the same.
+
 Following upstream, as of 2026-12-29 (upstream here means the new Minecrafts, and the loaders and tools that follow them):
 
 | | 1.20.4 to 1.21.4 | 1.21.11 | 26.4.1 |
