@@ -226,7 +226,7 @@ Each exporter generates a complete, buildable project:
 | Forge (`src/export/forge/`) | Forge Gradle | `@Mod`, `DeferredRegister`, Forge event bus |
 | NeoForge (`src/export/neoforge/`) | ModDevGradle | `@Mod`, NeoForge registry, NeoForge events |
 | Fabric (`src/export/fabric/`) | Fabric Loom | `ModInitializer`, `Registry.register`, Fabric callbacks |
-| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions |
+| Quilt (`src/export/quilt/`) | Quilt Loom | `ModInitializer` with its Quilt `ModContainer`; QSL and Quilted Fabric API where Quilt has them (1.20.4), Fabric API on Quilt Loader for newer versions, up to 1.21.11. 26.4.1 follows once Quilt Loader is ready for it |
 | Architectury (`src/export/architectury/`) | Architectury Loom | Common module on the Architectury API, `@ExpectPlatform`, a small module per loader |
 | Data Pack (`src/export/datapack/`) | None | `.mcfunction` files, JSON, `pack.mcmeta` |
 | Resource Pack (`src/export/resourcepack/`) | None | Textures, models, sounds, blockstate overrides, shaders |
@@ -339,7 +339,7 @@ Layers 1 to 3 are complete. The task tables are in [`ROADMAP_1.0.md`](./ROADMAP_
 
 **What this proves:** A mod can be defined once as a structured data model and exported to four different modloaders (Fabric, Forge, NeoForge, Quilt), or to one Architectury project for several of them, plus vanilla data packs and resource packs, producing correct, buildable Gradle projects with idiomatic registration patterns. The abstraction works.
 
-1767 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
+1779 passing tests, plus a build and server check on all 16 loader and version combinations (`tests/build_exports.py`). Zero external dependencies.
 
 *Modular: this belongs to Minecraft Studio, a small repo of its own inside [Fun-Innovation](https://github.com/EvangAI-777/Fun-Innovation). Take the project's folder out and it still works, these documents included.*
 

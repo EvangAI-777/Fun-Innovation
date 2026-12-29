@@ -6,7 +6,7 @@ The Python export engine is the modular development/testing phase — each layer
 
 ## Where We Are (v0.6.0)
 
-Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1767 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
+Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1779 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
 **What works:**
 - Full data model: blocks (with tags), items (with tags), recipes (all 8 vanilla types, brewing and custom types), loot tables, entities (8 base classes, 19 AI goals), biomes/world gen (11 feature types), terrain, structures, particles, potions, advancements, event handlers (14 event types), mod configs (typed entries with ranges), sounds, commands, block entities, data attachments, packets, screens
@@ -23,7 +23,7 @@ Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Ne
 - Java data generation: `RecipeProvider` and `LootTableProvider` classes, and `gradle generateData`
 - Seed scrubbing: biome maps of your dimension for any seed, and the way to the next border between biomes
 - Settings for server owners: change a mod's config without code, in the window or in a terminal
-- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge
+- Minecraft 1.21.4, 1.21.3 and 1.20.4 on every mod loader, plus 1.20.1 on Forge, and 1.21.11 and 26.4.1 on Fabric, NeoForge and Forge, and 1.21.11 on Quilt
 - Validation engine: finds broken references, bad IDs and impossible settings before Minecraft does, with "did you mean" suggestions from the game's own names
 - Visual editors as APIs: recipes, recipe types, loot tables, entity AI, world gen, terrain, structures, blocks, items, screens and particles, all with undo. Terrain and structure previews match a real server block for block
 - CLI: new, add-block, add-item, validate, export, info, loaders, window, server
@@ -45,6 +45,7 @@ All core export tasks complete. Every modeled type generates correct output for 
 | Advancement model (display, criteria, triggers, requirements, JSON export) | **Done** |
 | Quilt exporter (quilt.mod.json, QSL on 1.20.4, Fabric API on Quilt Loader for newer versions, ModContainer initializer) | **Done** |
 | QSL for 1.21.3 and later | Waiting for Quilt: QSL's newest version is for 1.21.1. It's one line here once it exists |
+| Quilt for 26.4.1 | Waiting for Quilt: Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader (0.30.2, and the beta of 0.31) stands in for 0.19.5. Quilt Loom 1.15.1 can't read that Minecraft's `3.4.3-mojang` yet, either |
 | Resource pack exporter (pack.mcmeta, models, textures, lang, sounds) | **Done** |
 | Networking model (custom packet definitions, serialization schema) | **Done** |
 | Capability/data attachment model | **Done** |
@@ -211,6 +212,8 @@ Fabric is the first one that's done, for both versions: built, its data generate
 NeoForge is the second one that's done, for both versions and through the same steps (NeoForge 21.11.48 and 26.4.1.7-beta, ModDevGradle 2.0.152). Next come Forge, Quilt and Architectury.
 
 Forge is the third one, for both versions and through the same steps (Forge 61.2.6 and 68.0.2, ForgeGradle 7.0.42). Next come Quilt and Architectury. When every loader works on both versions, there's another release.
+
+Quilt is the fourth, and here the two versions part ways. 1.21.11 is done, through the same steps (Quilt Loader 0.30.2, Quilt Loom 1.15.1). 26.4.1 comes later, as soon as Quilt has a loader that fits, because today no mod with Fabric API starts there on Quilt. We could have gone around that, but then everybody who plays such a mod would have to go around it too. So Charlie picked: 1.21.11 now, 26.4.1 later. The next release waits for that, or goes out without Quilt on 26.4.1. Next comes Architectury.
 
 ### Later on -- Fonts and Design
 
