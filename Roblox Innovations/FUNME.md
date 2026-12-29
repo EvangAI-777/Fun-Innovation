@@ -222,6 +222,8 @@ Roblox Studio needs Windows or a Mac and a Roblox account, so none of the seven 
 
 Each SETUP.md has its own list to tick off, under "What Needs a Person". One evening with a friend covers most of it.
 
+Claude can open programs and click through them by now (that's how Blended and the Minecraft exports get tested), but not this one: Roblox Studio still needs Windows or a Mac and an account. So this list stays, and when something turns up, we play it live together and figure it out.
+
 ### Versioning
 
 All projects now carry semantic version numbers in their SETUP.md files:

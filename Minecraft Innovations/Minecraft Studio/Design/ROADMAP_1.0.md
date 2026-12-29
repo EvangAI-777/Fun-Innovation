@@ -295,6 +295,10 @@ The exports are built and tested automatically, in real Minecraft servers and in
 
 One evening covers all three: build one jar, put it in the `mods` folder of a server and of a normal game, join with a real Minecraft Java account, and turn the sound up. The loader and Minecraft version have to match on both sides. Fabric and Quilt mods also need Fabric API in both `mods` folders, and Architectury mods need Architectury API.
 
+**What changed since this was written.** Claude can now start real servers and real game windows in the cloud, and click and type in programs there. So parts of this table may not need a person anymore: joining a separate server that doesn't check accounts, a normal install without Gradle, and recording a mod's sound to see that it isn't silent. None of that has been tried yet, and it's still outside the scope of the proof of concept until Charlie says otherwise. Hearing whether a sound is any good, and playing with friends, stays with people.
+
+**The update cycle.** Tests, then a Gradle build, a real server and a real game window for each export, then CI and Codex. If something slips through all of that, Charlie and Claude play it live together and figure it out.
+
 ## Distribution Strategy
 
 1. **Near-term: `mcstudio.exe` (desktop IDE, Python-based)** — PyInstaller/Nuitka, GitHub Actions CI. Roblox Studio-inspired panel UX wrapping the Layers 1-3 export engine. Visual project management, export to all loaders, editor APIs. Ships as a GitHub Release artifact on tagged versions.
