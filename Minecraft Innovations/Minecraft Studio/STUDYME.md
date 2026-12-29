@@ -383,6 +383,12 @@ Nobody had stolen them. In 1.20.4 the crafter is an experiment, a preview of 1.2
 
 When the Quilt export for 1.20.4 moved to Quilt's own library, its server check failed without a single complaint about the mod. It had started a normal server, which politely asked somebody to accept the EULA, and went home. Quilt's library has a test server of its own, with a switch of its own, and we were still pressing Fabric's. It's the Forge 1.20.4 story from above all over again, with a different hat on. At least the rule from back then held: "it started" doesn't count as a pass.
 
+### The server that tested nothing, part three
+
+NeoForge this time, in the Architectury project for 1.21.11. The mod loaded, the server said "Done (8.813s)!", and then "Server empty for 60 seconds, pausing". It was waiting for players. NeoForge's test server used to start like any other server, and by 1.21.11 it has a program of its own for it. Our normal NeoForge export asks for that one by name. The check for Architectury projects still asked for the old one. Forge, Quilt, NeoForge: that's three loaders now with the same joke.
+
+We found it because Charlie asked how it was going, and Claude looked into the log instead of waiting for the script to give up. The rule from part one would have caught it in the end, too: only the checks themselves can say that they passed.
+
 ### The generator that wouldn't go home
 
 `gradle generateData` on Architectury wrote all of its files in about a tenth of a second. Then it sat there. Seven minutes later it was still sitting there, with every file finished and nothing left to do, and it had a friend: a second one, for another Minecraft version, doing the same. Architectury's development tools start a few helper threads and never send them home, and Java doesn't close while anybody is still in the building. The export now waits for the game to finish, and then turns off the lights.
@@ -481,6 +487,7 @@ The fix is a second pack that goes on top. NeoForge had its new block, Claude sa
 | Two Minecrafts fetch the same frog sound at the same moment, and one falls over | Forge's launcher, on `frogspawn/step3.ogg` | Ours, for starting both at once the very first time | The sounds are all here now |
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 | On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
+| The Architectury server for NeoForge 1.21.11 waits for players and tests nothing | Its log, when Charlie asked how it was going | Ours: the check asked for NeoForge's normal server, and the test server has a program of its own there | It asks for that one |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 
