@@ -32,12 +32,12 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3002 tests)
+make test             # Run all 7 test suites (3040 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1689 tests)
+make test-mcstudio    # Minecraft Studio tests (1727 tests)
 make test-omniversal  # Omniversal suite (469 tests)
 make test-modular     # Every project works when pulled out on its own (106 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
@@ -78,8 +78,8 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **A new Minecraft means all of it** — For every new version, go through everything in the game (data, pictures, models, sounds, shaders, structures, commands, names and the code our mods call) and check it against everything the Studio makes and reads. Do that first, before fixing single things. All the loaders and Architectury have to match, wherever it matters.
 - **Two Minecrafts at a time** — On a 16 GB machine, never run more than two Minecraft builds, servers or game windows at once. We tried five.
-- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric is done for 1.21.11 and 26.4.1. Then come NeoForge, Forge, Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
-- **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing.
+- **One loader at a time, on both new versions** — Charlie likes this way of working. For each loader: compile it, build it with Gradle, compare its generated data, run it on the real server, and look at it in the real game window. Only then comes the next one. Fabric and NeoForge are done for 1.21.11 and 26.4.1. Then come Forge, Quilt and Architectury, then the Kotlin window, and at the end all 16 older combinations once more.
+- **Look at the pictures yourself** — Words that nobody could see passed every automatic check. Only the screenshot showed that they were missing. Lay them next to the same pictures from the other version, too: that's how the wrong particles on 26.4.1 turned up.
 - **`make test-modular` before pushing exporter changes** — Only that one compares the Python exports with the Kotlin window's file.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
