@@ -56,7 +56,9 @@ class TestEveryVersion:
         root = exports[version]
         for loader, label in zip(_loaders(version), ("Fabric", "NeoForge", "Forge")):
             names = {p.name for p in (root / loader).rglob("*.java")}
-            assert names == {f"Fullmod{label}.java", f"Fullmod{label}Particles.java", "FullmodAttachmentsImpl.java", "FullmodBrewing.java"} | (
+            # 26.4 reads brewing from data
+            brewing = set() if version == "26.4.1" else {"FullmodBrewing.java"}
+            assert names == {f"Fullmod{label}.java", f"Fullmod{label}Particles.java", "FullmodAttachmentsImpl.java"} | brewing | (
                 {"FullmodFabricClient.java", "FullmodFabricBiomes.java", "FullmodDataGenerator.java"} if loader == "fabric"
                 else {"FullmodPacks.java"} if (loader, version) == ("neoforge", "1.20.4") else set()
             )

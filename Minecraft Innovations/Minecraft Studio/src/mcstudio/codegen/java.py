@@ -66,7 +66,7 @@ USED_CLASSES = set((
     # Minecraft 1.21.11 and 26.4
     "BlockSoundSets BooleanArgument BreakBlockEvent BuiltInClientRegistries ChunkSectionLayer ClientPacketDistributor "
     "CreativeModeTabEvents DependentDeferredRegister EntityRenderers EntityTypes "
-    "ExtendedMenuProvider ExtendedMenuType FabricCreativeModeTab FloatArgument GuiGraphicsExtractor GuiPipeline HolderGetter Identifier IntegerArgument "
+    "ExtendedMenuDataProvider ExtendedMenuProvider ExtendedMenuType FabricCreativeModeTab FloatArgument GuiGraphicsExtractor GuiPipeline HolderGetter Identifier IntegerArgument "
     "ItemStackTemplate KeyEvent PermissionCheck Permissions RenderPipelines ServerLevelEvents SingleQuadParticle StringArgument "
     "TextureAtlasSprite ValueInput ValueOutput WritableRegistry"
 ).split())

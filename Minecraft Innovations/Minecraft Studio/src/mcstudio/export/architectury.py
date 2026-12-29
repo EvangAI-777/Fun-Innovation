@@ -27,6 +27,28 @@ from .neoforge import NeoForgeExporter
 LOOM, PLUGIN, SHADOW = "1.10.455", "3.4.164", "8.3.6"
 NEWER_TOOLS = "1.17.495", "3.5.171", "9.6.1"  # for Minecraft 1.21.11 and up, with Gradle 9
 
+_FINISHED_JAR = """shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = 'dev-shadow'
+}
+
+remapJar {
+    inputFile.set shadowJar.archiveFile
+}
+"""
+# Minecraft 26.1 and up comes with its real names, so there's nothing to translate at the end
+_FINISHED_JAR_NAMED = """jar {
+    archiveClassifier = 'dev'
+}
+
+shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = null
+}
+
+assemble.dependsOn shadowJar
+"""
+
 
 class _LoaderModule(JavaModExporter):
     """One loader's module: its build file, what describes the mod to the loader, and the class that starts it."""
@@ -51,6 +73,8 @@ class _LoaderModule(JavaModExporter):
 
     def _module_gradle(self, dependencies: list[str], extra: str = "") -> str:
         loader = self.loader_name()
+        named = self.shared.named
+        elements = "" if named else ", configuration: 'namedElements'"
         lines = "".join(f"    {d}\n" for d in dependencies)
         # Forge makes a module of everything it finds at runtime, and Architectury already gives it the shared code
         runtime = "" if loader == "forge" else "    runtimeClasspath.extendsFrom common\n"
@@ -78,20 +102,12 @@ configurations {{
 }}
 
 dependencies {{
-{lines}    modImplementation 'dev.architectury:architectury-{loader}:{self.shared.pins["architectury"]}'
-    common(project(path: ':common', configuration: 'namedElements')) {{ transitive = false }}
+{lines}    {self.shared.dependency} 'dev.architectury:architectury-{loader}:{self.shared.pins["architectury"]}'
+    common(project(path: ':common'{elements})) {{ transitive = false }}
     shadowBundle project(path: ':common', configuration: 'transformProduction{self.label}')
 }}
 
-shadowJar {{
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = 'dev-shadow'
-}}
-
-remapJar {{
-    inputFile.set shadowJar.archiveFile
-}}
-"""
+{_FINISHED_JAR_NAMED if named else _FINISHED_JAR}"""
 
     def _open_mod_class(self, *imports: str) -> JavaWriter:
         return self._writer(f"{self.pkg}.{self.cls}", *imports, sub_package=self.loader_name())
@@ -132,8 +148,8 @@ class _FabricModule(_LoaderModule, FabricExporter):
     def _build_gradle(self) -> str:
         widener = f"\nloom {{\n    accessWidenerPath = file('src/main/resources/{self.shared.widener}')\n}}\n"
         return self._module_gradle([
-            f"modImplementation 'net.fabricmc:fabric-loader:{self.pins['loader']}'",
-            f"modImplementation 'net.fabricmc.fabric-api:fabric-api:{self.pins['fabric_api']}'",
+            f"{self.shared.dependency} 'net.fabricmc:fabric-loader:{self.pins['loader']}'",
+            f"{self.shared.dependency} 'net.fabricmc.fabric-api:fabric-api:{self.pins['fabric_api']}'",
         ], widener if self.shared.needs_widener else "") + self._data_run("../common/src/main/resources")
 
     def _metadata(self) -> dict:
@@ -142,7 +158,7 @@ class _FabricModule(_LoaderModule, FabricExporter):
             package = "net/minecraft/world/level/block/entity"
             self._write_file(
                 self.resources / self.shared.widener,
-                "accessWidener v2 named\n"
+                f"accessWidener v2 {'official' if self.shared.named else 'named'}\n"
                 f"accessible method {package}/BlockEntityType <init> "
                 f"(L{package}/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V\n",
             )
@@ -238,6 +254,28 @@ class _NeoForgeModule(_LoaderModule, NeoForgeExporter):
     def _build_gradle(self) -> str:
         return self._module_gradle([f"neoForge 'net.neoforged:neoforge:{self.pins['neoforge']}'"])
 
+    def _write_particle_class(self) -> None:
+        if not self.mc.newest:
+            return super()._write_particle_class()
+        register, particles = "DependentDeferredRegister", f"{self.cls}Particles"
+        w = self._writer(
+            f"{self.bus_package}.IEventBus", f"net.neoforged.neoforge.client.registries.{register}", f"{self.pkg}.{self.cls}",
+            f"{self.pkg}.{particles}", *(f"{self.pkg}.client.{p.java_class_name}" for p in self.project.particles),
+            "net.minecraft.core.particles.ParticleType", "net.minecraft.core.particles.SimpleParticleType", "net.minecraft.core.registries.Registries",
+            "net.neoforged.neoforge.registries.DeferredHolder", sub_package="neoforge",
+        )
+        name, holder = f"{self.cls}NeoForgeParticles", "DeferredHolder.<ParticleType<?>, SimpleParticleType>create"
+        w.open_block(f"public class {name}")
+        w.field("private static final", f"{register}.ParticleProviders", "PARTICLES", f"{register}.createParticleProviders({self.mod_id})")
+        w.line()
+        w.open_block("public static void register(IEventBus modEventBus)")
+        for particle in self.project.particles:
+            w.line(f"PARTICLES.registerSpriteRegistration({holder}(Registries.PARTICLE_TYPE, {particles}.{particle.java_constant}.getId()), {particle.java_class_name}.Provider::new);")
+        w.line("PARTICLES.register(modEventBus);")
+        w.close_block()
+        w.close_block()
+        self._write_java(name, w.build(), "neoforge")
+
     def _write_mod_class(self) -> None:
         w = self._open_mod_class("net.neoforged.bus.api.IEventBus", "net.neoforged.fml.common.Mod")
         w.annotation(f"Mod({self.mod_id})")
@@ -283,6 +321,7 @@ configurations.minecraftClientRuntimeLibraries.extendsFrom configurations.minecr
 @_register
 class ArchitecturyExporter(DeferredExporter):
     versions = {
+        "26.4.1": {"architectury": "23.3.6", "modules": (_FabricModule, _NeoForgeModule)},
         "1.21.11": {"architectury": "19.0.1", "modules": (_FabricModule, _NeoForgeModule)},
         "1.21.4": {"architectury": "15.0.3", "modules": (_FabricModule, _NeoForgeModule)},
         "1.21.3": {"architectury": "14.0.4", "modules": (_FabricModule, _NeoForgeModule)},
@@ -302,6 +341,8 @@ class ArchitecturyExporter(DeferredExporter):
         super()._prepare(project, root)
         self.module = root / "common"
         self.resources = self.module / "src" / "main" / "resources"
+        self.named = self.mc.at_least("26.1")
+        self.dependency = "implementation" if self.named else "modImplementation"
         self.widener = f"{project.mod_id}.accesswidener"
         # Minecraft only lets itself create block entity types since 1.21.2
         self.needs_widener = self.mc.modern and bool(self._entity_blocks())
@@ -311,8 +352,11 @@ class ArchitecturyExporter(DeferredExporter):
     def _build_gradle(self) -> str:
         mod_id = self.project.mod_id
         loom, plugin, shadow = NEWER_TOOLS if self.mc.newer else (LOOM, PLUGIN, SHADOW)
+        loom_id = "dev.architectury.loom-no-remap" if self.named else "dev.architectury.loom"
+        license, mappings = ("", "") if self.named else (
+            "    loom {\n        silentMojangMappingsLicense()\n    }\n\n", "        mappings loom.officialMojangMappings()\n")
         return f"""plugins {{
-    id 'dev.architectury.loom' version '{loom}' apply false
+    id '{loom_id}' version '{loom}' apply false
     id 'architectury-plugin' version '{plugin}'
     id 'com.gradleup.shadow' version '{shadow}' apply false
 }}
@@ -327,7 +371,7 @@ allprojects {{
 }}
 
 subprojects {{
-    apply plugin: 'dev.architectury.loom'
+    apply plugin: '{loom_id}'
     apply plugin: 'architectury-plugin'
 
     base {{
@@ -352,14 +396,9 @@ subprojects {{
         }}
     }}
 
-    loom {{
-        silentMojangMappingsLicense()
-    }}
-
-    dependencies {{
+{license}    dependencies {{
         minecraft 'com.mojang:minecraft:{self.project.mc_version}'
-        mappings loom.officialMojangMappings()
-    }}
+{mappings}    }}
 
     java {{
         withSourcesJar()
@@ -405,8 +444,8 @@ include 'common'
 {widener}
 dependencies {{
     // Only for its @Environment annotation. Shared code can't use anything else of Fabric's
-    modImplementation 'net.fabricmc:fabric-loader:{FabricExporter.versions[self.project.mc_version]["loader"]}'
-    modImplementation 'dev.architectury:architectury:{self.pins["architectury"]}'
+    {self.dependency} 'net.fabricmc:fabric-loader:{FabricExporter.versions[self.project.mc_version]["loader"]}'
+    {self.dependency} 'dev.architectury:architectury:{self.pins["architectury"]}'
 }}
 """)
         for module in modules:
@@ -417,7 +456,7 @@ dependencies {{
     # --- Startup ---
 
     def _has_client_class(self) -> bool:
-        return super()._has_client_class() or bool(self._transparent_blocks() or split(self.packets)[1])
+        return super()._has_client_class() or bool(self._transparent_blocks() and not self.mc.newest or split(self.packets)[1])
 
     def _constructor(self, w: JavaWriter) -> str:
         raise NotImplementedError("the loaders' modules have the constructors")
@@ -468,7 +507,7 @@ dependencies {{
         layer_import, layer = (
             ("net.minecraft.client.renderer.chunk.ChunkSectionLayer", "ChunkSectionLayer.CUTOUT") if self.mc.newer
             else ("net.minecraft.client.renderer.RenderType", "RenderType.cutout()"))
-        for block in self._transparent_blocks():
+        for block in self._transparent_blocks() if not self.mc.newest else ():  # 26.4 sees the holes in a picture by itself
             w.add_import(
                 "dev.architectury.registry.client.rendering.RenderTypeRegistry", layer_import, f"{self.pkg}.{self.cls}Blocks",
             )

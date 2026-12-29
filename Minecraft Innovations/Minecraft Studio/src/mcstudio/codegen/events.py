@@ -240,7 +240,9 @@ def _write_architectury_events(
         info = dict(_ARCHITECTURY_EVENTS[h.event_type])
         if version.modern and h.event_type == EventType.PLAYER_RESPAWN:
             info["params"] += ", removalReason"
-        if version.modern and h.event_type == EventType.PLAYER_INTERACT_BLOCK:
+        if version.newest and h.event_type == EventType.BLOCK_BREAK:
+            info["params"] = "world, pos, state, player"
+        if version.modern and not version.newest and h.event_type == EventType.PLAYER_INTERACT_BLOCK:
             info |= {"returns": "InteractionResult.PASS", "imports": ["net.minecraft.world.InteractionResult"]}
         w.add_import(f"dev.architectury.event.events.common.{info['class']}", *info.get("imports", []))
         w.comment(h.handler_name)

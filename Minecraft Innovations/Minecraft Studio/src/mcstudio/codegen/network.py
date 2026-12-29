@@ -143,11 +143,12 @@ def generate_client_network_class(packets: list[Packet], pkg: str, cls_name: str
         w.close_block()
     if loader == "architectury":
         w.add_import("dev.architectury.networking.NetworkManager")
+        s2c = "s2c" if version.newest else "serverToClient"
         w.open_block("public static void register()")
         for p in to_client:
             name = p.java_class_name
             if new:
-                w.line(f"NetworkManager.registerReceiver(NetworkManager.serverToClient(), {name}.TYPE, {name}.CODEC,")
+                w.line(f"NetworkManager.registerReceiver(NetworkManager.{s2c}(), {name}.TYPE, {name}.CODEC,")
                 w.line("    (packet, context) -> context.queue(() -> handle(packet)));")
             else:
                 w.open_block(
@@ -248,11 +249,12 @@ def _write_architectury(w: JavaWriter, packets: list[Packet], pkg: str, cls_name
     w.add_import("dev.architectury.networking.NetworkManager")
     if to_server:
         w.add_import("net.minecraft.server.level.ServerPlayer")
+    c2s = "c2s" if version.newest else "clientToServer"
     w.open_block("public static void register()")
     for p in to_server:
         name = p.java_class_name
         if new:
-            w.line(f"NetworkManager.registerReceiver(NetworkManager.clientToServer(), {name}.TYPE, {name}.CODEC,")
+            w.line(f"NetworkManager.registerReceiver(NetworkManager.{c2s}(), {name}.TYPE, {name}.CODEC,")
             w.line("    (packet, context) -> context.queue(() -> packet.handle((ServerPlayer) context.getPlayer())));")
         else:
             w.open_block(
