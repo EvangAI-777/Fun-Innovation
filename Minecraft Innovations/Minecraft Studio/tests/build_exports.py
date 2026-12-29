@@ -81,9 +81,15 @@ minecraft.runs { gameTestServer {
 }
 RUNS["quilt"] = RUNS["fabric"]
 # Since 26.4 Minecraft draws with Vulkan, and refuses a machine without a graphics card if it isn't told not to
-SOFTWARE_VULKAN = """
+SOFTWARE_VULKAN = {
+    "fabric": """
 loom.runs { client { vmArg '-Drenderpearl.vulkan.allowcpudevice=true' } }
-"""
+""",
+    "neoforge": """
+neoForge.runs { client { systemProperty 'renderpearl.vulkan.allowcpudevice', 'true' } }
+""",
+}
+SOFTWARE_VULKAN["quilt"] = SOFTWARE_VULKAN["fabric"]
 # Quilt's own library has a test server of its own
 QSL_RUN = RUNS["fabric"].replace("-Dfabric-api.gametest", "-Dquilt.game_test=true")
 # Architectury has its own Gradle plugin for all of them
@@ -112,6 +118,23 @@ public class MobSounds {
         return List.of(mob.getAmbientSound(), mob.getHurtSound(hurt), mob.getDeathSound());
     }
 }
+"""
+
+
+# NeoForge has no annotation for a test any more. It's registered like a block or an item
+REGISTERED_TEST = """
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void addFunction(net.neoforged.neoforge.registries.RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, id("fullmod:checks"), () -> ServerChecks::exportedModWorks);
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void addTest(net.neoforged.neoforge.event.RegisterGameTestsEvent event) {
+        event.registerTest(id("fullmod:checks"), new net.minecraft.gametest.framework.FunctionGameTestInstance(
+            ResourceKey.create(Registries.TEST_FUNCTION, id("fullmod:checks")), new net.minecraft.gametest.framework.TestData<>(
+                event.registerEnvironment(id("fullmod:checks")), id("fullmod:empty"), 400, 0, true)));
+    }
+
 """
 
 
@@ -279,7 +302,18 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
     imports, annotations = [mc.spawn_placement_type("IN_WATER")[1]] if mc.modern else [], ""
     alchemy = "net.minecraft.world.item.alchemy"
     imports += [f"{alchemy}.PotionContents", "net.minecraft.core.component.DataComponents"] if mc.modern else [f"{alchemy}.PotionUtils"]
-    if not fabric:
+    registered = loader == "neoforge" and mc.newer
+    if registered and not mc.newest:
+        # NeoForge's installer changes Minecraft 1.21.11's BitRandomSource: it multiplies with a float where the game has a
+        # double. Its random numbers are a bit less exact, so the land is off by about 0.00001 there, for players too
+        code = code.replace("Math.abs(density - v[3]) < 1e-6", "Math.abs(density - v[3]) < 1e-4")
+    if registered:
+        imports.append("net.neoforged.fml.common.EventBusSubscriber")
+        annotations = '@EventBusSubscriber(modid = "fullmod")'
+        code = code.replace("import net.minecraft.gametest.framework.GameTest;\n", "")
+        code, found = re.subn(r"\n    @GameTest\(.*\)\n", lambda m: REGISTERED_TEST, code)
+        assert found == 1, "the checks don't start the way they used to"
+    elif not fabric:
         package = "net.minecraftforge.gametest" if loader == "forge" else "net.neoforged.neoforge.gametest"
         imports.append(f"{package}.GameTestHolder")
         annotations = '@GameTestHolder("fullmod")'
@@ -514,13 +548,17 @@ def look(target: str, out: Path) -> str | None:
     assert found == 1, "the mod's class doesn't start the way it used to"
     main_class.write_text(code)
 
-    if mc.newest and loader in ("fabric", "quilt"):
+    if mc.newest and loader in SOFTWARE_VULKAN:
         with (root / "build.gradle").open("a") as f:
-            f.write(SOFTWARE_VULKAN)
+            f.write(SOFTWARE_VULKAN[loader])
     problems = []
     for module in modules(root):
         (module / "run").mkdir(exist_ok=True)
         (module / "run/options.txt").write_text(OPTIONS)
+        if mc.newest and loader == "neoforge":
+            # Its splash comes before the game's own window, and doesn't open on a pretend screen
+            (module / "run/config").mkdir(exist_ok=True)
+            (module / "run/config/fml.toml").write_text("earlyWindowControl = false\n")
         name = module.name if module != root else ""
         log = out / f"{target}{'-' * bool(name)}{name}-client.log"
         gradle(root, log, f":{name}:runClient" if name else "runClient")

@@ -100,6 +100,8 @@ class TestEveryTarget:
             how = {"26.4.1": None, "1.21.11": r"ChunkSectionLayer\.CUTOUT"}.get(target[1], r"RenderType\.cutout\(\)")
             found = re.search(r"putBlock\(FullmodBlocks\.SLICK_ICE_BLOCK_2, (.+)\);", _java(root, "FullmodClient"))
             assert re.fullmatch(how, found[1]) if how else not found
+        elif McVersion(target[1]).newest:
+            assert "render_type" not in model
         else:
             assert model["render_type"] == "minecraft:cutout"
         assert "render_type" not in _json(root, "assets/fullmod/models/block/magic_ore.json")

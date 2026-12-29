@@ -102,7 +102,9 @@ def _write_use(w: JavaWriter, version: McVersion, own_screen: str) -> None:
     )
     if own_screen in ("forge", "neoforge"):
         w.add_import("net.minecraft.server.level.ServerPlayer")
-        if version.at_least("1.20.2"):
+        if version.newest and own_screen == "neoforge":
+            opening = f"opener.openMenu({provider});"  # the block entity says where it is
+        elif version.at_least("1.20.2"):
             opening = f"opener.openMenu({provider}, pos);"
         else:
             w.add_import("net.minecraftforge.network.NetworkHooks")
@@ -335,6 +337,13 @@ def _write_menu_provider(
             w.add_import("net.minecraft.network.FriendlyByteBuf")
             w.open_block("public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buffer)")
             w.line("buffer.writeBlockPos(worldPosition);")
+        w.close_block()
+    elif loader == "neoforge" and version.newest:
+        w.add_import("net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.world.inventory.AbstractContainerMenu")
+        w.line()
+        w.annotation("Override")
+        w.open_block("public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer)")
+        w.line("buffer.writeBlockPos(worldPosition);")
         w.close_block()
 
 

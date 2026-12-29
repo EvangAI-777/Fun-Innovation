@@ -141,7 +141,11 @@ def _write_neoforge(w: JavaWriter, attachments: list[Attachment], cls_name: str,
     w.line()
     for a in attachments:
         name = a.java_class_name
-        value = f"AttachmentType.builder(() -> new {name}()).serialize({name}.CODEC)"
+        codec = f"{name}.CODEC"
+        if version.newer:
+            w.add_import("com.mojang.serialization.MapCodec")
+            codec = f"MapCodec.assumeMapUnsafe({codec})"  # it is one: a CompoundTag
+        value = f"AttachmentType.builder(() -> new {name}()).serialize({codec})"
         if a.copy_on_death:
             value += ".copyOnDeath()"
         w.field(

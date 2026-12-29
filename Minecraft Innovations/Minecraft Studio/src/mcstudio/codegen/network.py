@@ -169,7 +169,7 @@ def generate_client_network_class(packets: list[Packet], pkg: str, cls_name: str
             "ClientPlayNetworking.send({name}.ID, buffer);",
         ]
     elif loader == "neoforge":
-        send = ["PacketDistributor.sendToServer(packet);" if new else "PacketDistributor.SERVER.noArg().send(packet);"]
+        send = [f"{'Client' * version.newer}PacketDistributor.sendToServer(packet);" if new else "PacketDistributor.SERVER.noArg().send(packet);"]
     elif not version.at_least("1.20.2"):
         send = [f"{cls_name}Network.CHANNEL.sendToServer(packet);"]
     else:
@@ -180,7 +180,8 @@ def generate_client_network_class(packets: list[Packet], pkg: str, cls_name: str
         elif loader == "architectury" and not new:
             w.add_import("io.netty.buffer.Unpooled", "net.minecraft.network.FriendlyByteBuf")
         elif loader == "neoforge":
-            w.add_import("net.neoforged.neoforge.network.PacketDistributor")
+            w.add_import("net.neoforged.neoforge.client.network.ClientPacketDistributor" if version.newer else
+                         "net.neoforged.neoforge.network.PacketDistributor")
         elif loader == "forge":
             w.add_import(f"{pkg}.{cls_name}Network")
             if version.at_least("1.20.2"):

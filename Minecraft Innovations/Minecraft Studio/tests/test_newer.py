@@ -155,9 +155,9 @@ def test_structures_that_the_newest_version_saved():
 class TestJava:
     """What only a real server and a real window told us. Both compiled without a word."""
 
-    @pytest.fixture
-    def java(self, tmp_path, version):
-        root = export_project(make_full_project(version), "fabric", tmp_path)
+    @pytest.fixture(params=["fabric", "neoforge"])
+    def java(self, tmp_path, version, request):
+        root = export_project(make_full_project(version), request.param, tmp_path)
         return lambda name: next(root.rglob(f"{name}.java")).read_text()
 
     def test_words_on_a_screen_can_be_seen(self, java, version):
@@ -172,3 +172,48 @@ class TestJava:
     def test_what_a_command_can_take(self, java, version):
         """26.4 stops at the start when it finds one of Brigadier's own."""
         assert ("com.mojang.brigadier.arguments" in java("FullmodCommands")) == (version == "1.21.11")
+
+    def test_particles_show_their_own_picture(self, java, version):
+        """The other layers cut their pieces out of the sheet with the blocks."""
+        assert "return Layer.TRANSLUCENT;" in java("GemSparkParticle")
+
+
+@pytest.mark.parametrize("version", NEW)
+class TestNeoForge:
+    @pytest.fixture
+    def files(self, tmp_path, version):
+        root = export_project(make_full_project(version), "neoforge", tmp_path)
+        return lambda name: next(root.rglob(name)).read_text()
+
+    def test_the_pack_has_the_number_for_data(self, files, version):
+        """1.21.11 threw the whole pack.mcmeta away when it had the number for pictures in it."""
+        pack, mc = json.loads(files("pack.mcmeta"))["pack"], McVersion(version)
+        assert pack["min_format"] == pack["max_format"] == mc.data_pack_format
+
+    def test_breaking_a_block_counts_once(self, files, version):
+        """26.4 tells the player's side about it, too."""
+        code = files("FullmodEvents.java")
+        if version == "26.4.1":
+            start = code.index("BreakBlockEvent event")
+            assert "isClientSide()" in code[start:start + 300] and "(BreakEvent event)" not in code
+        else:
+            assert "(BreakEvent event)" in code
+
+    def test_the_settings_file_keeps_its_name(self, files, version):
+        """The kind of settings has another name in 26.4. The editor for server owners looks for the same file."""
+        code = files("Fullmod.java")
+        if version == "26.4.1":
+            assert 'ModConfig.Type.LOCAL, FullmodConfig.SPEC, MOD_ID + "-common.toml"' in code
+        else:
+            assert "ModConfig.Type.COMMON, FullmodConfig.SPEC" in code
+
+    def test_how_many_mobs_come_at_once(self, files, version):
+        """26.4 has one number, or a range, where there used to be two."""
+        spawners = json.loads(files("biome_modifier/spawn_nibbler.json"))["spawners"]
+        one = spawners[0] if isinstance(spawners, list) else spawners
+        assert ("count" in one) == (version == "26.4.1") == ("minCount" not in one)
+
+    def test_what_the_player_sees_is_registered(self, files, version):
+        code = files("FullmodClient.java")
+        assert ("DependentDeferredRegister" in code) == (version == "26.4.1")
+        assert ("RegisterMenuScreensEvent" in code) == (version != "26.4.1")

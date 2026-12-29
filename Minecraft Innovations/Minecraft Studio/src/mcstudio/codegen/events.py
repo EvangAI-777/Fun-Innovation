@@ -264,7 +264,10 @@ def _write_bus_events(
 
     for h in handlers:
         event_class, guard = events[h.event_type]["class"], None
-        if h.event_type in _SERVER_ONLY:
+        both_sides = loader == "neoforge" and version.newest and h.event_type == EventType.BLOCK_BREAK
+        if both_sides:
+            event_class = "net.neoforged.neoforge.event.level.block.BreakBlockEvent"
+        if h.event_type in _SERVER_ONLY or both_sides:
             guard = "if (event.getLevel().isClientSide()) return;"
         elif h.event_type == EventType.WORLD_TICK:
             if version.modern:

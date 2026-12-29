@@ -85,7 +85,7 @@ def generate_particle_class(particle: Particle, package: str, version: McVersion
     w.annotation("Override")
     if version.newer:
         w.open_block("protected Layer getLayer()")
-        w.line(f"return Layer.TRANSLUCENT{'_TERRAIN' if version.newest else ''};")
+        w.line("return Layer.TRANSLUCENT;")
     else:
         w.open_block("public ParticleRenderType getRenderType()")
         w.line("return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;")
