@@ -33,7 +33,7 @@ fun structureFiles(project: ModProject, version: McVersion): Pair<Map<String, Th
     }
     val folder = version.dataDir("structures")
     val pieces = project.structurePieces.associate { "$folder/${it.pieceId}.nbt" to pieceNbt(it, version, names::block, names::loot, names::pool) }
-    return files to pieces
+    return worldgenFiles(files, version) to pieces
 }
 
 /** A number of its own for each structure, so that they don't all stand in the same chunks. */

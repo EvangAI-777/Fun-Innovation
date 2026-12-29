@@ -318,7 +318,7 @@ fun generateWorldgenFiles(project: ModProject, version: McVersion): Map<String, 
         for ((path, data) in made) files["worldgen/$path"] = data
     }
     files["dimension/${project.modId}.json"] = generateDimensionJson(project.biomes, project.modId, settings)
-    return files
+    return worldgenFiles(files, version)
 }
 
 /** Each feature once, even when several biomes share it. */

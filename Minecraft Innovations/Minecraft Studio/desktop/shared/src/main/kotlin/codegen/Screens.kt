@@ -45,7 +45,7 @@ fun textPacket(project: ModProject): Packet? {
 /** Slots that take items first, so that shift-clicking only fills those. */
 private fun slots(screen: Screen): List<Widget> = screen.ofType(WidgetType.SLOT).sortedBy { it.takeOnly }
 
-fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: String, get: String = ""): String {
+fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: String, get: String, version: McVersion): String {
     val name = screen.menuClassName
     val slots = slots(screen)
     val size = block?.blockEntity?.inventorySize ?: 0
@@ -88,7 +88,9 @@ fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: Strin
             w.line("super(${clsName}Screens.${screen.javaConstant}$get, id);")
             if (block != null) w.line("this.entity = entity;")
             for (slot in slots) {
-                val new = "new Slot(container, ${slot.slot}, ${slot.x + 1}, ${slot.y + 1})"
+                // 26.4 wants to know what a slot is for, so that players can get around with a keyboard
+                val section = if (version.newest) ", Slot.Section.${if (slot.takeOnly) "RESULT" else "CONTAINER"}" else ""
+                val new = "new Slot(container, ${slot.slot}, ${slot.x + 1}, ${slot.y + 1}$section)"
                 if (slot.takeOnly) {
                     w.block("addSlot($new", ");") {
                         w.annotation("Override")
@@ -106,7 +108,8 @@ fun generateMenuClass(screen: Screen, block: Block?, pkg: String, clsName: Strin
                 w.block("for (int slot = 0; slot < 36; slot++)") {
                     w.comment("The first nine are the hotbar, which goes at the bottom")
                     w.line("int y = slot < 9 ? ${top + 58} : $top + (slot / 9 - 1) * 18;")
-                    w.line("addSlot(new Slot(inventory, slot, $left + slot % 9 * 18, y));")
+                    val section = if (version.newest) ", slot < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY" else ""
+                    w.line("addSlot(new Slot(inventory, slot, $left + slot % 9 * 18, y$section));")
                 }
             }
         }
@@ -210,9 +213,13 @@ fun generateScreenClass(
         }
         if (textFields.isNotEmpty()) w.line()
         w.block("public $name($menu menu, Inventory inventory, Component title)") {
-            w.line("super(menu, inventory, title);")
-            w.line("imageWidth = ${screen.width};")
-            w.line("imageHeight = ${screen.height};")
+            if (version.newest) {
+                w.line("super(menu, inventory, title, ${screen.width}, ${screen.height});")
+            } else {
+                w.line("super(menu, inventory, title);")
+                w.line("imageWidth = ${screen.width};")
+                w.line("imageHeight = ${screen.height};")
+            }
             if (screen.showPlayerInventory) {
                 w.line("inventoryLabelX = ${(screen.width - 162).floorDiv(2) + 1};")
                 w.line("inventoryLabelY = ${screen.height - 94};")
@@ -259,23 +266,19 @@ fun generateScreenClass(
             w.line()
             w.comment("Without this, typing an E in a text field would close the screen")
             w.annotation("Override")
-            w.block("public boolean keyPressed(int key, int scanCode, int modifiers)") {
-                w.block("if (key != 256 && getFocused() instanceof EditBox box && box.canConsumeInput())") {
-                    w.line("box.keyPressed(key, scanCode, modifiers);")
+            if (version.newer) w.addImport("net.minecraft.client.input.KeyEvent")
+            val arguments = if (version.newer) "event" else "key, scanCode, modifiers"
+            w.block("public boolean keyPressed(${if (version.newer) "KeyEvent event" else "int key, int scanCode, int modifiers"})") {
+                w.block("if (${if (version.newer) "!event.isEscape()" else "key != 256"} && getFocused() instanceof EditBox box && box.canConsumeInput())") {
+                    w.line("box.keyPressed($arguments);")
                     w.line("return true;")
                 }
-                w.line("return super.keyPressed(key, scanCode, modifiers);")
+                w.line("return super.keyPressed($arguments);")
             }
         }
-        w.line()
-        w.annotation("Override")
-        w.block("public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)") {
-            if (!version.atLeast("1.20.2")) w.line("renderBackground(graphics);")
-            w.line("super.render(graphics, mouseX, mouseY, partialTick);")
-            w.line("renderTooltip(graphics, mouseX, mouseY);")
-        }
+        if (!version.newest) writeRender(w, version)
         writeBackground(w, screen, fields, clsName, pkg, version)
-        writeLabels(w, screen, fields)
+        writeLabels(w, screen, fields, version)
         if (screen.ofType(WidgetType.PROGRESS_BAR).isNotEmpty()) {
             w.line()
             w.block("private static int filled(double value, double max, int size)") {
@@ -286,13 +289,25 @@ fun generateScreenClass(
     return w.build()
 }
 
+private fun writeRender(w: JavaWriter, version: McVersion) {
+    w.line()
+    w.annotation("Override")
+    w.block("public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)") {
+        if (!version.atLeast("1.20.2")) w.line("renderBackground(graphics);")
+        w.line("super.render(graphics, mouseX, mouseY, partialTick);")
+        w.line("renderTooltip(graphics, mouseX, mouseY);")
+    }
+}
+
 private fun writeBackground(w: JavaWriter, screen: Screen, fields: Map<String, DataField>, clsName: String, pkg: String, version: McVersion) {
     fun fill(x: String, y: String, x2: String, y2: String, color: String) {
         w.line("graphics.fill($x, $y, $x2, $y2, $color);")
     }
     w.line()
     w.annotation("Override")
-    w.block("protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)") {
+    val method = if (version.newest) "public void extractBackground(GuiGraphics graphics)" else "protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)"
+    w.block(method) {
+        if (version.newest) w.line("super.extractBackground(graphics);")
         w.line("int x = leftPos, y = topPos, right = x + imageWidth, bottom = y + imageHeight;")
         fill("x", "y", "right", "bottom", BLACK)
         fill("x + 1", "y + 1", "right - 1", "bottom - 1", SHADE)
@@ -311,7 +326,13 @@ private fun writeBackground(w: JavaWriter, screen: Screen, fields: Map<String, D
             w.addImport("net.minecraft.resources.ResourceLocation", "$pkg.$clsName")
             val location = version.location("$clsName.MOD_ID", "textures/gui/${image.texture}.png")
             var where = "$location, x + ${image.x}, y + ${image.y}, 0, 0, ${image.width}, ${image.height}, ${image.width}, ${image.height}"
-            if (version.modern) {
+            if (version.newest) {
+                w.addImport("net.minecraft.client.gui.GuiPipeline")
+                where = "GuiPipeline.TEXTURED, " + where
+            } else if (version.newer) {
+                w.addImport("net.minecraft.client.renderer.RenderPipelines")
+                where = "RenderPipelines.GUI_TEXTURED, " + where
+            } else if (version.modern) {
                 w.addImport("net.minecraft.client.renderer.RenderType")
                 where = "RenderType::guiTextured, " + where
             }
@@ -335,20 +356,22 @@ private fun writeBackground(w: JavaWriter, screen: Screen, fields: Map<String, D
     }
 }
 
-private fun writeLabels(w: JavaWriter, screen: Screen, fields: Map<String, DataField>) {
+private fun writeLabels(w: JavaWriter, screen: Screen, fields: Map<String, DataField>, version: McVersion) {
     val labels = screen.ofType(WidgetType.LABEL)
     if (labels.isEmpty() && screen.showPlayerInventory) return
     w.line()
     w.annotation("Override")
-    w.block("protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY)") {
+    val text = if (version.newest) "text" else "drawString"
+    val solid = if (version.newer) "FF" else ""  // a color without this can't be seen any more
+    w.block("protected void ${if (version.newest) "extractLabels(GuiGraphics graphics)" else "renderLabels(GuiGraphics graphics, int mouseX, int mouseY)"}") {
         if (screen.showPlayerInventory) {
-            w.line("super.renderLabels(graphics, mouseX, mouseY);")
+            w.line(if (version.newest) "super.extractLabels(graphics);" else "super.renderLabels(graphics, mouseX, mouseY);")
         } else {
-            w.line("graphics.drawString(font, title, titleLabelX, titleLabelY, 0x404040, false);")
+            w.line("graphics.$text(font, title, titleLabelX, titleLabelY, 0x${solid}404040, false);")
         }
         for (label in labels) {
             w.line(
-                "graphics.drawString(font, ${labelText(label.text, fields)}, ${label.x}, ${label.y}, 0x${hex(label.color)}, false);",
+                "graphics.$text(font, ${labelText(label.text, fields)}, ${label.x}, ${label.y}, 0x$solid${hex(label.color)}, false);",
             )
         }
     }

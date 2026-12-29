@@ -112,17 +112,20 @@ abstract class Exporter(val project: ModProject, val files: Files) {
         structures.forEach { (path, data) -> files.json("$mod/$path", data) }
         pieces.forEach { (path, content) -> files.bytes("$mod/$path", content) }
         for (recipe in project.recipes) {
-            if (recipe is BrewingRecipe) continue  // Minecraft has no file for these, so mods add them in Java
+            if (recipe is BrewingRecipe) {
+                writeBrewingFiles("$mod/${mc.dataDir("recipes")}/brewing", recipe)
+                continue
+            }
             if (recipe is CustomRecipe && !hasCode) continue  // Only the mod knows this type
             files.json("$mod/${mc.dataDir("recipes")}/${recipe.recipeId}.json", recipeJson(recipe))
         }
         val tables = "$mod/${mc.dataDir("loot_tables")}"
         for (table in loot.tables) {
-            files.json("$tables/${table.tableId}.json", loot.table(table))
+            files.json("$tables/${table.tableId}.json", lootTable(loot.table(table), mc))
             for (entry in table.pools.flatMap { it.entries }.filter { it.entryType == LootEntryType.TAG }) {
                 val tag = fullName(entry.itemId, modId)
                 val any = mapOf("type" to "minecraft:tag", "name" to tag, "expand" to true)
-                files.json("$tables/${tagTable(tag, loot.taken)}.json", onlyPool("generic", any))
+                files.json("$tables/${tagTable(tag, loot.taken)}.json", lootTable(onlyPool("generic", any), mc))
             }
         }
         for (entity in project.entities) {
@@ -138,6 +141,21 @@ abstract class Exporter(val project: ModProject, val files: Files) {
         for ((path, data) in generateWorldgenFiles(project, mc)) files.json("$mod/$path", data)
     }
 
+    /** One recipe for each kind of bottle, the way Minecraft has them from 26.4 on. Before that it had no file for these, so mods add them in Java. */
+    private fun writeBrewingFiles(folder: String, recipe: BrewingRecipe) {
+        val (base, result) = fullPotionId(project, recipe.base) to fullPotionId(project, recipe.result)
+        val own = project.potions.map { "$modId:${it.potionId}" }
+        if (!mc.newest || !hasCode && (base in own || result in own)) return
+        for (bottle in listOf("potion", "splash_potion", "lingering_potion")) {
+            files.json("$folder/${bottle}_${recipe.recipeId}.json", mapOf(
+                "type" to "minecraft:brewing",
+                "input" to mapOf("item" to "minecraft:$bottle", "potion_contents" to mapOf("potions" to base)),
+                "reagent" to mapOf("item" to fullItemId(project, recipe.ingredient)),
+                "output" to mapOf("id" to "minecraft:$bottle", "components" to mapOf("minecraft:potion_contents" to mapOf("potion" to result))),
+            ))
+        }
+    }
+
     private fun onlyPool(type: String, entry: Thing) =
         mapOf("type" to "minecraft:$type", "pools" to listOf(mapOf("rolls" to 1, "entries" to listOf(entry))))
 
@@ -150,7 +168,8 @@ abstract class Exporter(val project: ModProject, val files: Files) {
             "show_toast" to display.showToast, "announce_to_chat" to display.announceToChat, "hidden" to display.hidden,
         )
         // The tab's backdrop, which only a root advancement has
-        val backdrop = "minecraft:textures/gui/advancements/backgrounds/stone.png".takeIf { parent.isEmpty() }
+        val backdrop = (if (mc.atLeast("1.21.5")) "minecraft:gui/advancements/backgrounds/stone" else "minecraft:textures/gui/advancements/backgrounds/stone.png")
+            .takeIf { parent.isEmpty() }
         val criteria = advancement.criteria.associate { it.name to mapOf("trigger" to it.trigger).with("conditions", it.conditions) }
         return emptyMap<String, Any?>().with("parent", if (parent.isEmpty()) null else project.full(parent)) + mapOf(
             "display" to shown.with("background", backdrop),
@@ -186,7 +205,7 @@ abstract class Exporter(val project: ModProject, val files: Files) {
             is CustomRecipe -> mapOf(
                 "type" to "$modId:${recipe.typeId}", "ingredients" to recipe.ingredients.map(::ingredient), "result" to result(recipe.count),
             ) + recipe.values
-            is BrewingRecipe -> error("Minecraft has no file for brewing recipes")
+            is BrewingRecipe -> error("Brewing recipes have files of their own")
         }
     }
 
@@ -215,6 +234,12 @@ abstract class Exporter(val project: ModProject, val files: Files) {
         }
         for (entity in project.entities.filter(::isMob)) {
             val egg = "${entity.entityId}_spawn_egg"
+            if (mc.atLeast("1.21.5")) {  // the blank egg is gone, so this one has a picture of its own
+                val picture = "$modId:item/$egg"
+                files.json("$mod/models/item/$egg.json", mapOf("parent" to "minecraft:item/generated", "textures" to mapOf("layer0" to picture)))
+                itemDefinition(egg, mapOf("model" to picture))
+                continue
+            }
             val template = "minecraft:item/template_spawn_egg"
             files.json("$mod/models/item/$egg.json", mapOf("parent" to template))
             itemDefinition(egg, mapOf("model" to template, "tints" to SPAWN_EGG_COLORS.map { mapOf("type" to "minecraft:constant", "value" to it) }))

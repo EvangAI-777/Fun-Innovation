@@ -143,7 +143,9 @@ fun defaultAttributes(entity: EntityType, version: McVersion = DEFAULT_VERSION):
 /** Generate a Java entity class extending the appropriate base class. */
 fun generateEntityClass(entity: EntityType, pkg: String, version: McVersion = DEFAULT_VERSION): String {
     val base = javaBase(entity)
-    val (baseName, baseImport) = BASE_CLASS_MAP.getValue(base)
+    // Minecraft took its FlyingMob out in 1.21.6, and gave the ghast what was in it
+    val flies = base == EntityBase.FLYING_MOB && version.newer
+    val (baseName, baseImport) = BASE_CLASS_MAP.getValue(if (flies) EntityBase.MOB else base)
     val clsName = entity.javaClassName
     var goals = entity.goals.sortedBy { it.priority }
     if (!entity.canSwim) goals = goals.filter { it.goalType != AIGoalType.FLOAT_SWIM }
@@ -203,10 +205,26 @@ fun generateEntityClass(entity: EntityType, pkg: String, version: McVersion = DE
         if (base in ANIMAL_BASES) writeAnimalMethods(w, entity, version)
         if (base == EntityBase.TAMABLE_ANIMAL) writeTaming(w, goals.any { it.goalType == AIGoalType.SIT_WHEN_ORDERED })
         if (hasSpawnLimits(entity)) writeSpawnRules(w, entity, baseName, version)
-        if (base == EntityBase.LIVING_ENTITY) writeLivingMethods(w)
+        if (base == EntityBase.LIVING_ENTITY) writeLivingMethods(w, version)
+        if (flies) writeFlying(w, version)
         writeSounds(w, entity, base, version)
     }
     return w.build()
+}
+
+private fun writeFlying(w: JavaWriter, version: McVersion) {
+    w.addImport("net.minecraft.core.BlockPos", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.Vec3")
+    val distance = if (version.newest) "" else "double distance, "
+    for (
+        (header, line) in listOf(
+            "protected void checkFallDamage(${distance}boolean onGround, BlockState state, BlockPos pos)" to "",
+            "public void travel(Vec3 input)" to "travelFlying(input, 0.02f);", "public boolean onClimbable()" to "return false;",
+        )
+    ) {
+        w.line()
+        w.annotation("Override")
+        w.block(header) { if (line.isNotEmpty()) w.line(line) }
+    }
 }
 
 private fun writeRangedAttack(w: JavaWriter, version: McVersion) {
@@ -345,14 +363,15 @@ private fun writeSpawnRules(w: JavaWriter, entity: EntityType, baseName: String,
 }
 
 /** LivingEntity leaves equipment abstract. This one carries nothing. */
-private fun writeLivingMethods(w: JavaWriter) {
+private fun writeLivingMethods(w: JavaWriter, version: McVersion) {
+    if (!version.newer) w.addImport("java.util.List")
     w.addImport(
-        "java.util.List", "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.entity.HumanoidArm",
+        "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.entity.HumanoidArm",
         "net.minecraft.world.item.ItemStack",
     )
     for (
-        (signature, body) in listOf(
-            "Iterable<ItemStack> getArmorSlots()" to "return List.of();",
+        (signature, body) in listOfNotNull(
+            ("Iterable<ItemStack> getArmorSlots()" to "return List.of();").takeIf { !version.newer },
             "ItemStack getItemBySlot(EquipmentSlot slot)" to "return ItemStack.EMPTY;",
             "void setItemSlot(EquipmentSlot slot, ItemStack stack)" to "", "HumanoidArm getMainArm()" to "return HumanoidArm.RIGHT;",
         )

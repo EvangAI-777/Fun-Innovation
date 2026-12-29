@@ -31,7 +31,7 @@ fun generateBlockClass(
         w.block("public $name(BlockBehaviour.Properties properties)") {
             w.line("super(properties);")
         }
-        if (version.atLeast("1.20.3")) {
+        if (version.atLeast("1.20.3") && !version.newest) {
             w.addImport("com.mojang.serialization.MapCodec")
             w.line()
             w.annotation("Override")
@@ -61,15 +61,15 @@ fun generateBlockClass(
             }
         }
         if (screen != null || be.inventorySize != 0 && vanillaMenu(be.inventorySize) != null) {
-            writeUse(w, version, if (screen != null) loader else "")
+            writeUse(w, version, if (screen != null) loader else "", entityName)
         }
-        if (be.inventorySize != 0) writeInventoryBlock(w)
+        if (be.inventorySize != 0) if (version.newer) writeInventoryBlockNewer(w) else writeInventoryBlock(w)
     }
     return w.build()
 }
 
 /** Open the block's screen. All but Fabric and Quilt have to be told to send the position to an `own_screen`. */
-private fun writeUse(w: JavaWriter, version: McVersion, ownScreen: String) {
+private fun writeUse(w: JavaWriter, version: McVersion, ownScreen: String, entityName: String) {
     w.addImport(
         "net.minecraft.world.InteractionResult", "net.minecraft.world.entity.player.Player", "net.minecraft.world.level.Level",
         "net.minecraft.world.phys.BlockHitResult",
@@ -87,7 +87,9 @@ private fun writeUse(w: JavaWriter, version: McVersion, ownScreen: String) {
     w.block("public InteractionResult $method(BlockState state, Level level, BlockPos pos, Player player, ${hand}BlockHitResult hit)") {
         if (ownScreen in listOf("forge", "neoforge")) {
             w.addImport("net.minecraft.server.level.ServerPlayer")
-            val opening = if (version.atLeast("1.20.2")) {
+            val opening = if (version.newest && ownScreen == "neoforge") {
+                "opener.openMenu($provider);"  // the block entity says where it is
+            } else if (version.atLeast("1.20.2")) {
                 "opener.openMenu($provider, pos);"
             } else {
                 w.addImport("net.minecraftforge.network.NetworkHooks")
@@ -96,8 +98,14 @@ private fun writeUse(w: JavaWriter, version: McVersion, ownScreen: String) {
             w.line("if (player instanceof ServerPlayer opener) $opening")
         } else if (ownScreen == "architectury") {
             w.addImport("dev.architectury.registry.menu.MenuRegistry", "net.minecraft.server.level.ServerPlayer")
-            w.block("if (player instanceof ServerPlayer opener)") {
-                w.line("MenuRegistry.openExtendedMenu(opener, $provider, buffer -> buffer.writeBlockPos(pos));")
+            if (version.newest) {  // the block entity says where it is
+                w.block("if (player instanceof ServerPlayer opener && level.getBlockEntity(pos) instanceof $entityName entity)") {
+                    w.line("MenuRegistry.openExtendedMenu(opener, entity);")
+                }
+            } else {
+                w.block("if (player instanceof ServerPlayer opener)") {
+                    w.line("MenuRegistry.openExtendedMenu(opener, $provider, buffer -> buffer.writeBlockPos(pos));")
+                }
             }
         } else {
             w.line("if (!level.isClientSide()) player.openMenu($provider);")
@@ -129,6 +137,31 @@ private fun writeInventoryBlock(w: JavaWriter) {
     w.annotation("Override")
     w.block("public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos)") {
         w.line("return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));")
+    }
+}
+
+/** The block entity drops its items by itself since 1.21.5, so what's left is telling the neighbors. */
+private fun writeInventoryBlockNewer(w: JavaWriter) {
+    w.addImport(
+        "net.minecraft.core.Direction", "net.minecraft.server.level.ServerLevel", "net.minecraft.world.Containers",
+        "net.minecraft.world.inventory.AbstractContainerMenu", "net.minecraft.world.level.Level",
+    )
+    overrides(
+        w,
+        "protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved)" to
+            "Containers.updateNeighboursAfterDestroy(state, level, pos);",
+        "public boolean hasAnalogOutputSignal(BlockState state)" to "return true;",
+        "public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction side)" to
+            "return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));",
+    )
+}
+
+/** Methods with one line each. */
+private fun overrides(w: JavaWriter, vararg methods: Pair<String, String>) {
+    for ((header, line) in methods) {
+        w.line()
+        w.annotation("Override")
+        w.block(header) { w.line(line) }
     }
 }
 
@@ -166,6 +199,11 @@ fun generateBlockEntityClass(
     if (screen != null && loader in listOf("fabric", "quilt")) {
         w.addImport("net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory")
         interfaces.add("ExtendedScreenHandlerFactory" + (if (version.atLeast("1.20.5")) "<BlockPos>" else ""))
+    }
+    if (screen != null && loader == "architectury" && version.newest) {
+        w.addImport("dev.architectury.registry.menu.ExtendedMenuDataProvider")
+        interfaces.clear()
+        interfaces.add("ExtendedMenuDataProvider<BlockPos>")
     }
     val implements = if (interfaces.isNotEmpty()) " implements ${interfaces.joinToString()}" else ""
     w.block("public class $name extends $base$implements") {
@@ -283,15 +321,35 @@ private fun writeMenuProvider(w: JavaWriter, block: Block, modId: String, versio
                 w.line("buffer.writeBlockPos(worldPosition);")
             }
         }
+    } else if (loader == "architectury" && version.newest) {
+        w.addImport(
+            "net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.network.codec.StreamCodec",
+            "net.minecraft.server.level.ServerPlayer",
+        )
+        overrides(
+            w, "public BlockPos getExtraData(ServerPlayer player)" to "return worldPosition;",
+            "public StreamCodec<? super RegistryFriendlyByteBuf, BlockPos> getExtraDataCodec()" to "return BlockPos.STREAM_CODEC;",
+        )
+    } else if (loader == "neoforge" && version.newest) {
+        w.addImport("net.minecraft.network.RegistryFriendlyByteBuf", "net.minecraft.world.inventory.AbstractContainerMenu")
+        overrides(
+            w, "public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer)" to
+                "buffer.writeBlockPos(worldPosition);",
+        )
     }
 }
 
 private fun writeStorage(w: JavaWriter, be: BlockEntity, version: McVersion) {
-    w.addImport("net.minecraft.nbt.CompoundTag")
+    val (reads, writes) = if (version.newer) "ValueInput" to "ValueOutput" else "CompoundTag" to "CompoundTag"
+    if (version.newer) {
+        w.addImport("net.minecraft.world.level.storage.ValueInput", "net.minecraft.world.level.storage.ValueOutput")
+    } else {
+        w.addImport("net.minecraft.nbt.CompoundTag")
+    }
     var parameter = ""
     var argument = ""
-    var load = "load"
-    if (version.atLeast("1.20.5")) {
+    var load = if (version.newer) "loadAdditional" else "load"
+    if (!version.newer && version.atLeast("1.20.5")) {
         w.addImport("net.minecraft.core.HolderLookup")
         parameter = ", HolderLookup.Provider registries"
         argument = ", registries"
@@ -300,16 +358,16 @@ private fun writeStorage(w: JavaWriter, be: BlockEntity, version: McVersion) {
     if (be.inventorySize != 0) w.addImport("net.minecraft.world.ContainerHelper")
     w.line()
     w.annotation("Override")
-    w.block("protected void saveAdditional(CompoundTag tag$parameter)") {
+    w.block("protected void saveAdditional($writes tag$parameter)") {
         w.line("super.saveAdditional(tag$argument);")
         writeSave(w, be.fields)
         if (be.inventorySize != 0) w.line("if (!trySaveLootTable(tag)) ContainerHelper.saveAllItems(tag, slots$argument);")
     }
     w.line()
     w.annotation("Override")
-    w.block("public void $load(CompoundTag tag$parameter)") {
+    w.block("public void $load($reads tag$parameter)") {
         w.line("super.$load(tag$argument);")
-        writeLoad(w, be.fields)
+        writeLoad(w, be.fields, version)
         if (be.inventorySize != 0) {
             w.line("slots = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);")
             w.line("if (!tryLoadLootTable(tag)) ContainerHelper.loadAllItems(tag, slots$argument);")

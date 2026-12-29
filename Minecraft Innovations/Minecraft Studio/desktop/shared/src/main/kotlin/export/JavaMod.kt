@@ -7,6 +7,7 @@ import mcstudio.model.*
 // What every Java mod export has in common: resources, entity classes and the Gradle files.
 
 const val GRADLE_VERSION = "8.14.3"
+const val NEWER_GRADLE_VERSION = "9.9.4"  // for Minecraft 1.21.11 and up
 
 /** The versions of everything a loader needs, for each Minecraft version it is made for. */
 typealias Pins = Map<String, Map<String, String>>
@@ -45,13 +46,13 @@ abstract class JavaModExporter(project: ModProject, files: Files, final override
     override fun write() {
         files.text("$root/build.gradle", buildGradle())
         files.text("$root/settings.gradle", settingsGradle())
-        files.text("$root/gradle.properties", "org.gradle.jvmargs=-Xmx3G\n")
+        files.text("$root/gradle.properties", gradleProperties())
         files.text(
             "$root/gradle/wrapper/gradle-wrapper.properties",
             """
             distributionBase=GRADLE_USER_HOME
             distributionPath=wrapper/dists
-            distributionUrl=https\://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip
+            distributionUrl=https\://services.gradle.org/distributions/gradle-${if (mc.newer) NEWER_GRADLE_VERSION else GRADLE_VERSION}-bin.zip
             zipStoreBase=GRADLE_USER_HOME
             zipStorePath=wrapper/dists
 
@@ -69,7 +70,7 @@ abstract class JavaModExporter(project: ModProject, files: Files, final override
         if (needsRecipeRegistry) writeRecipeRegistry()
         for (kind in project.recipeTypes) writeJava(kind.javaClassName, generateRecipeClass(kind, pkg, cls, mc, get))
         if (project.particles.isNotEmpty()) writeParticleRegistry()
-        for (particle in project.particles) writeJava(particle.javaClassName, generateParticleClass(particle, pkg), "client")
+        for (particle in project.particles) writeJava(particle.javaClassName, generateParticleClass(particle, pkg, mc), "client")
         if (project.entities.isNotEmpty()) writeEntities()
         if (hasClientClass) writeClientClass()
         if (tabEntries.isNotEmpty()) writeCreativeTab()
@@ -77,12 +78,12 @@ abstract class JavaModExporter(project: ModProject, files: Files, final override
             writeJava("${cls}Events", generateEventHandlerClass(project.eventHandlers, pkg, cls, loader, mc))
         }
         if (project.attachments.isNotEmpty()) {
-            for (attachment in project.attachments) writeJava(attachment.javaClassName, generateDataClass(attachment, pkg, loader))
+            for (attachment in project.attachments) writeJava(attachment.javaClassName, generateDataClass(attachment, pkg, loader, mc))
             writeJava("${cls}Attachments", generateAttachmentsClass(project.attachments, pkg, cls, loader, mc))
         }
         for (screen in project.screens) {
             val block = blockOf(project, screen)
-            writeJava(screen.menuClassName, generateMenuClass(screen, block, pkg, cls, get))
+            writeJava(screen.menuClassName, generateMenuClass(screen, block, pkg, cls, get, mc))
             writeJava(screen.screenClassName, generateScreenClass(screen, block, pkg, cls, mc, project.packets), "client")
         }
         if (project.screens.isNotEmpty()) writeScreenRegistry()
@@ -106,6 +107,7 @@ abstract class JavaModExporter(project: ModProject, files: Files, final override
 
     internal abstract fun buildGradle(): String
     internal abstract fun settingsGradle(): String
+    internal open fun gradleProperties(): String = "org.gradle.jvmargs=-Xmx3G\n"
 
     /** The file that tells the loader about the mod. */
     internal abstract fun writeMetadata()
@@ -165,7 +167,8 @@ tasks.register('generateData', Copy) {
         return if (recipe.resultNbt.isNotEmpty() && !mc.modern) wrapWithNbt(project, recipe, data) else data
     }
 
-    internal val brews get() = project.recipes.any { it is BrewingRecipe }
+    /** Whether the mod needs Java for its brewing. 26.4 has recipe files for it. */
+    internal val brews get() = !mc.newest && project.recipes.any { it is BrewingRecipe }
 
     /** Every loader has its own way to add brewing recipes. */
     internal open fun writeBrewing(subPackage: String = "") {
@@ -190,7 +193,7 @@ tasks.register('generateData', Copy) {
     private fun inside(subPackage: String) = if (subPackage.isEmpty()) pkg else "$pkg.$subPackage"
 
     internal fun writeJava(name: String, code: String, subPackage: String = "") =
-        files.text("$module/src/main/java/${inside(subPackage).replace('.', '/')}/$name.java", code)
+        files.text("$module/src/main/java/${inside(subPackage).replace('.', '/')}/$name.java", newerJava(code, mc))
 
     internal fun writer(vararg imports: String, more: Collection<String> = emptyList(), subPackage: String = "") =
         JavaWriter(inside(subPackage), *imports).addImports(more).also { it.line() }

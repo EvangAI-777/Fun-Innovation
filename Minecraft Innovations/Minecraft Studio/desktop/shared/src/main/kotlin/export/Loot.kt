@@ -16,6 +16,10 @@ internal fun tagTable(tag: String, taken: Set<String>): String {
     return "$folder/$name"
 }
 
+/** Whether something in the tables gives a treasure map. */
+internal val List<LootTable>.hasMaps: Boolean
+    get() = any { table -> table.pools.any { pool -> pool.entries.any { LootFunction.EXPLORATION_MAP in it.functions } } }
+
 private val Any?.number get() = (this as Number).d
 
 class LootJson(private val project: ModProject, private val mc: McVersion) {

@@ -110,4 +110,11 @@ private val USED_CLASSES = """
     SpriteSet StreamCodec String StringArgumentType SubscribeEvent SuppressWarnings SwordItem System TagKey TagParser
     TamableAnimal TemptGoal TextureSheetParticle TickEvent Tiers ToolMaterial Unpooled UnsupportedOperationException
     UseBlockCallback Vec3 Void WaterAnimal WaterAvoidingRandomStrollGoal
+    AutoRegisterCapability BlockSoundSets BooleanArgument BreakBlockEvent BuiltInClientRegistries BusGroup
+    ChunkSectionLayer ClientPacketDistributor ClientRegistries CreativeModeTabEvents DependentDeferredRegister
+    EntityRenderers EntityTypes ExtendedMenuDataProvider ExtendedMenuProvider ExtendedMenuType FabricCreativeModeTab
+    FloatArgument GatherDataEvent GuiGraphicsExtractor GuiPipeline HolderGetter Identifier IntegerArgument
+    ItemStackTemplate KeyEvent MethodHandles ParticleResources PermissionCheck Permissions Priority RegisterEvent
+    RenderPipelines ServerLevelEvents SingleQuadParticle StringArgument TextureAtlasSprite ValueInput ValueOutput
+    WritableRegistry
 """.trim().split(Regex("\\s+")).toSet()

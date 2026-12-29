@@ -3,7 +3,12 @@ package mcstudio.export
 import mcstudio.codegen.*
 import mcstudio.model.*
 
+private const val CLIENT_REGISTRIES = "net.minecraft.client.core.registries"
+
 internal val FABRIC: Pins = mapOf(
+    "26.4.1" to mapOf("fabric_api" to "0.170.1+26.4.1", "loader" to "0.20.1", "loom" to "1.20.2"),
+    // Built with the newest loader, but Fabric API asks for this one there, and Quilt Loader stands in for 0.19.5
+    "1.21.11" to mapOf("fabric_api" to "0.141.7+1.21.11", "loader" to "0.20.1", "loom" to "1.20.2", "oldest_loader" to "0.17.3"),
     "1.21.4" to mapOf("fabric_api" to "0.119.4+1.21.4", "loader" to "0.16.10", "loom" to "1.9.2"),
     "1.21.3" to mapOf("fabric_api" to "0.114.1+1.21.3", "loader" to "0.16.10", "loom" to "1.9.2"),
     "1.20.4" to mapOf("fabric_api" to "0.97.3+1.20.4", "loader" to "0.16.10", "loom" to "1.9.2"),
@@ -22,9 +27,14 @@ open class FabricExporter(project: ModProject, files: Files, loader: String = "f
 
     private fun mavenLines(indent: String): String = mavens.joinToString("") { "${indent}maven { url = '$it' }\n" }
 
-    override fun buildGradle(): String =
-        """plugins {
-    id '$loomPlugin' version '${pins["loom"]}'
+    override fun buildGradle(): String {
+        // Minecraft 26.1 and up comes with its real names, so there's nothing to translate
+        val named = mc.atLeast("26.1")
+        val plugin = if (named) "net.fabricmc.fabric-loom" else loomPlugin
+        val mappings = if (named) "" else "    mappings loom.officialMojangMappings()\n"
+        val dependency = if (named) "implementation" else "modImplementation"
+        return """plugins {
+    id '$plugin' version '${pins["loom"]}'
 }
 
 version = ${groovyString(project.version)}
@@ -39,9 +49,8 @@ ${mavenLines("    ")}}
 
 dependencies {
     minecraft 'com.mojang:minecraft:${project.mcVersion}'
-    mappings loom.officialMojangMappings()
-    modImplementation '$loaderArtifact:${pins["loader"]}'
-    modImplementation '${apiArtifact()}'
+$mappings    $dependency '$loaderArtifact:${pins["loader"]}'
+    $dependency '${apiArtifact()}'
 }
 
 java {
@@ -53,6 +62,7 @@ tasks.withType(JavaCompile).configureEach {
     options.release = ${mc.java}
 }
 ${dataRun()}"""
+    }
 
     /** The run that generates data, and the task that uses it. */
     internal fun dataRun(into: String = "src/main/resources"): String {
@@ -84,7 +94,7 @@ ${mavenLines("        ")}        mavenCentral()
 rootProject.name = '$modId'
 """
 
-    override val hasClientClass get() = super.hasClientClass || transparentBlocks.isNotEmpty() || clientPackets.isNotEmpty()
+    override val hasClientClass get() = super.hasClientClass || transparentBlocks.isNotEmpty() && !mc.newest || clientPackets.isNotEmpty()
 
     internal open fun entrypoints(): Map<String, List<String>> {
         val points = mutableMapOf("main" to listOf("$pkg.$cls"))
@@ -103,7 +113,7 @@ rootProject.name = '$modId'
             "description" to project.description, "authors" to project.authors, "contact" to emptyMap<String, Any?>(), "license" to project.license,
             "environment" to "*", "entrypoints" to entrypoints(),
             "depends" to mapOf(
-                "fabricloader" to ">=${pins["loader"]}", "minecraft" to "~${project.mcVersion}", "java" to ">=${mc.java}",
+                "fabricloader" to ">=${pins["oldest_loader"] ?: pins["loader"]}", "minecraft" to "~${project.mcVersion}", "java" to ">=${mc.java}",
                 "fabric-api" to "*",
             ) + requires.mapValues { ">=${it.value}" },
         )
@@ -262,7 +272,7 @@ rootProject.name = '$modId'
                 )
                 w.field(
                     "public static final", "RecipeSerializer<$recipe>", "${name}_SERIALIZER",
-                    registerExpr("RECIPE_SERIALIZER", kind.typeId, "new $recipe.Serializer()"),
+                    registerExpr("RECIPE_SERIALIZER", kind.typeId, newSerializer(kind, mc)),
                 )
             }
             for ((name, javaClass) in nbtSerializers(project, mc)) {
@@ -368,11 +378,16 @@ rootProject.name = '$modId'
 
     override fun writeClientClass() {
         val w = writer("net.fabricmc.api.ClientModInitializer", subPackage = "client")
-        val blocks = transparentBlocks
+        val blocks = if (mc.newest) emptyList() else transparentBlocks  // 26.4 sees for itself in a block's picture that it has holes
         if (project.entities.isNotEmpty()) {
             w.addImport("net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry", "$pkg.${cls}Entities")
         }
-        if (blocks.isNotEmpty()) {
+        if (blocks.isNotEmpty() && mc.newer) {
+            w.addImport(
+                "$pkg.${cls}Blocks", "net.minecraft.client.renderer.chunk.ChunkSectionLayer",
+                "net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap",
+            )
+        } else if (blocks.isNotEmpty()) {
             w.addImport(
                 "net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap", "net.minecraft.client.renderer.RenderType",
                 "$pkg.${cls}Blocks",
@@ -381,9 +396,19 @@ rootProject.name = '$modId'
         w.block("public class ${cls}Client implements ClientModInitializer") {
             w.annotation("Override")
             w.block("public void onInitializeClient()") {
-                for (block in blocks) w.line("BlockRenderLayerMap.INSTANCE.putBlock(${cls}Blocks.$block, RenderType.cutout());")
+                for (block in blocks) {
+                    w.line(
+                        if (mc.newer) "BlockRenderLayerMap.putBlock(${cls}Blocks.$block, ChunkSectionLayer.CUTOUT);"
+                        else "BlockRenderLayerMap.INSTANCE.putBlock(${cls}Blocks.$block, RenderType.cutout());",
+                    )
+                }
                 for (entity in project.entities) {
-                    w.line("EntityRendererRegistry.register(${cls}Entities.${entity.javaConstant}, ${entity.javaClassName}Renderer::new);")
+                    var where = ""
+                    if (mc.newest) {
+                        w.addImport("$CLIENT_REGISTRIES.BuiltInClientRegistries")
+                        where = "BuiltInClientRegistries.ENTITY_RENDERER, "
+                    }
+                    w.line("EntityRendererRegistry.register($where${cls}Entities.${entity.javaConstant}, ${entity.javaClassName}Renderer::new);")
                 }
                 for (particle in project.particles) {
                     w.addImport("net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry", "$pkg.${cls}Particles")
@@ -393,7 +418,12 @@ rootProject.name = '$modId'
                 }
                 for (screen in project.screens) {
                     w.addImport("net.minecraft.client.gui.screens.MenuScreens", "$pkg.${cls}Screens")
-                    w.line("MenuScreens.register(${cls}Screens.${screen.javaConstant}, ${screen.screenClassName}::new);")
+                    var where = ""
+                    if (mc.newest) {
+                        w.addImport("$CLIENT_REGISTRIES.BuiltInClientRegistries", "net.minecraft.core.WritableRegistry")
+                        where = "(WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN, "
+                    }
+                    w.line("MenuScreens.register($where${cls}Screens.${screen.javaConstant}, ${screen.screenClassName}::new);")
                 }
                 if (clientPackets.isNotEmpty()) w.line("${cls}ClientNetwork.register();")
             }

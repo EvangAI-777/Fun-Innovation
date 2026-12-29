@@ -45,11 +45,13 @@ fun writeSave(w: JavaWriter, fields: List<DataField>, tag: String = "tag") {
 }
 
 /** Reads each field. One that an older save doesn't have keeps its default. */
-fun writeLoad(w: JavaWriter, fields: List<DataField>, tag: String = "tag") {
+fun writeLoad(w: JavaWriter, fields: List<DataField>, version: McVersion, tag: String = "tag") {
     for (f in fields) {
         val key = toJavaString(f.name)
-        val value = "$tag.get${f.type.tag}($key)".let { if (f.dataType == DataType.BLOCK_POS) "BlockPos.of($it)" else it }
-        w.line("if ($tag.contains($key)) ${f.javaName} = $value;")
+        val position = f.dataType == DataType.BLOCK_POS
+        val before = if (position) "${f.javaName}.asLong()" else f.javaName
+        val read = "$tag.get${f.type.tag}${if (version.newer) "Or($key, $before)" else "($key)"}"
+        w.line("${if (version.newer) "" else "if ($tag.contains($key)) "}${f.javaName} = ${if (position) "BlockPos.of($read)" else read};")
     }
 }
 
