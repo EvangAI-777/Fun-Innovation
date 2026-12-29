@@ -579,14 +579,15 @@ def look(target: str, out: Path) -> str | None:
     assert found == 1, "the mod's class doesn't start the way it used to"
     main_class.write_text(code)
 
-    if mc.newest and loader in SOFTWARE_VULKAN:
-        with (root / "build.gradle").open("a") as f:
-            f.write(SOFTWARE_VULKAN[loader])
+    if mc.newest:
+        for module in modules(root):  # Architectury's halves both use Loom, so both take Fabric's
+            with (module / "build.gradle").open("a") as f:
+                f.write(SOFTWARE_VULKAN["fabric" if loader == "architectury" else loader])
     problems = []
     for module in modules(root):
         (module / "run").mkdir(exist_ok=True)
         (module / "run/options.txt").write_text(OPTIONS)
-        if mc.newest and loader == "neoforge":
+        if mc.newest and (loader == "neoforge" or module.name == "neoforge"):
             # Its splash comes before the game's own window, and doesn't open on a pretend screen
             (module / "run/config").mkdir(exist_ok=True)
             (module / "run/config/fml.toml").write_text("earlyWindowControl = false\n")
