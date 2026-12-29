@@ -74,6 +74,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ## Checking Things for Real
 
 - **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **Blocked sites get a card, not a workaround** — When the cloud's network refuses a site during the work, send Charlie a request card for it right away, also when the work could go on without it. No mirrors, copies or detours in its place. Said on 2026-12-29, after Claude had built Gradle on a mirror.
 - **Skipped isn't passed** — When tests get skipped, say which ones and why, and see whether what's missing can be installed. Luau was one command away.
 - **A new test has to fail on the old code** — Run it on the version with the bug too. If it passes there, it checks nothing.
 - **A new Minecraft means all of it** — For every new version, go through everything in the game (data, pictures, models, sounds, shaders, structures, commands, names and the code our mods call) and check it against everything the Studio makes and reads. Do that first, before fixing single things. All the loaders and Architectury have to match, wherever it matters.
