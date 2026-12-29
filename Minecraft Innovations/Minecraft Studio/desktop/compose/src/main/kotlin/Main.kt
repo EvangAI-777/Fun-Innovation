@@ -781,6 +781,18 @@ private suspend fun check(studio: Studio, folder: File, window: java.awt.Window)
         delay(20)
     }
     studio.pick(Pick())
+    // Every loader, for every Minecraft that one of them has. The ones a loader doesn't have make no files
+    for (version in TARGETS.values.flatMap { it.versions.orEmpty() }.distinct()) {
+        studio.set("mc_version", version)
+        for ((target, made) in TARGETS) File(folder, "$version/$target").let {
+            it.mkdirs()
+            studio.export(target, it.toPath())
+            check(it.list()!!.isNotEmpty() == (made.versions == null || version in made.versions!!)) { "exporting for $target $version" }
+        }
+        delay(200)
+        snap("minecraft-$version")
+    }
+    while (studio.modified) studio.undo()
     // A mod from the very start
     studio.set("version", "9.9.9")
     type('N'.code, ctrl)
