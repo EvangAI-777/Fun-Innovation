@@ -430,6 +430,10 @@ Our check for it was written at 07:15 one morning. That version had last been op
 
 The fix is a second pack that goes on top. NeoForge had its new block, Claude said that Architectury's half was fixed as well, and then the window showed the gold block again. In an Architectury project that is started from the code, the shared files count as a mod of their own, and the pack was looking inside of that one.
 
+### The window that said no
+
+Architectury on 26.4.1 built, made its data and passed on the server. Then the game window didn't open, and the log complained about graphics. The normal Fabric export opened on the same machine a few minutes later. So Claude looked at graphics settings and drivers, until one quiet line in the log told it: "Skipping CPU device". Since 26.4, Minecraft doesn't want to draw with a processor unless somebody says it's okay. Our check says so for Fabric, NeoForge, Forge and Quilt. Nobody had said it for Architectury.
+
 ### Whose bug was it?
 
 | What went wrong | Where | Whose | What the Studio does |
@@ -488,6 +492,7 @@ The fix is a second pack that goes on top. NeoForge had its new block, Claude sa
 | Five Minecrafts at once | Claude | Very much ours | Two at a time |
 | On NeoForge 1.20.4 a repainted gold block stays gold, and a color filter changes nothing | The game window, when all the older versions had their turn again | Half and half: NeoForge puts the mods' files under Minecraft's own there, and in its later versions on top. Our check for it was newer than our last look at that version | Such a mod brings what it changes in Minecraft in a second pack, on top. Architectury's NeoForge half does, too |
 | The Architectury server for NeoForge 1.21.11 waits for players and tests nothing | Its log, when Charlie asked how it was going | Ours: the check asked for NeoForge's normal server, and the test server has a program of its own there | It asks for that one |
+| Architectury's window doesn't open on 26.4.1, with either half | Our window check, before the first picture | Ours: since 26.4 Minecraft refuses to draw without a graphics card unless it's told to, and our check told every loader except Architectury | Nothing, the export was fine. The check tells both halves now |
 
 "Theirs" means we found it by running the real thing, not that we were first. We haven't searched their bug trackers.
 
