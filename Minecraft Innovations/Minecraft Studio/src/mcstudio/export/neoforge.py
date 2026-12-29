@@ -14,6 +14,8 @@ MOD_DEV_GRADLE = "2.0.152"
 @_register
 class NeoForgeExporter(DeferredExporter):
     versions = {
+        "26.4.1": {"neoforge": "26.4.1.7-beta", "loader_range": "[4,)"},
+        "1.21.11": {"neoforge": "21.11.48", "loader_range": "[4,)"},
         "1.21.4": {"neoforge": "21.4.157", "loader_range": "[4,)"},
         "1.21.3": {"neoforge": "21.3.97", "loader_range": "[4,)"},
         "1.20.4": {"neoforge": "20.4.251", "loader_range": "[2,)"},
@@ -23,6 +25,10 @@ class NeoForgeExporter(DeferredExporter):
     bus_package = "net.neoforged.bus.api"
     dist_imports = ("net.neoforged.api.distmarker.Dist", "net.neoforged.fml.loading.FMLEnvironment")
     event_bus = ("NeoForge", "net.neoforged.neoforge.common.NeoForge")
+
+    @property
+    def dist(self) -> str:
+        return "getDist()" if self.mc.newer else "dist"
 
     def loader_name(self) -> str:
         return "neoforge"
@@ -82,7 +88,7 @@ tasks.withType(JavaCompile).configureEach {{
 
 plugins {{
     // Downloads the right Java if it isn't installed
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '{'1.0.0' if self.mc.newer else '0.8.0'}'
 }}
 
 rootProject.name = '{self.project.mod_id}'
@@ -91,8 +97,10 @@ rootProject.name = '{self.project.mod_id}'
     def _write_metadata(self) -> None:
         name = "neoforge.mods.toml" if self.mc.modern else "mods.toml"
         self._write_file(self.resources / "META-INF" / name, self._toml('type="required"'))
+        # One file for the mod's resources and its data. NeoForge's own has the number for data in it, and complains about others
+        formats = self.mc.pack_formats(self.mc.data_pack_format if self.mc.newer else self.mc.resource_pack_format)
         self._write_json(self.resources / "pack.mcmeta", {
-            "pack": {"description": self.project.description, "pack_format": self.mc.resource_pack_format},
+            "pack": {"description": self.project.description, **formats},
         })
 
     # --- Java ---
@@ -102,6 +110,9 @@ rootProject.name = '{self.project.mod_id}'
         if self.project.config:
             w.add_import("net.neoforged.fml.config.ModConfig")
         spec = f"ModConfig.Type.COMMON, {self.cls}Config.SPEC"
+        if self.mc.newest:
+            # COMMON has another name now. The file keeps the one it had, and with it what somebody changed in there
+            spec = f'ModConfig.Type.LOCAL, {self.cls}Config.SPEC, MOD_ID + "-common.toml"'
         if self.mc.modern:
             w.add_import("net.neoforged.fml.ModContainer")
             w.open_block(f"public {self.cls}(IEventBus modEventBus, ModContainer modContainer)")
@@ -135,6 +146,37 @@ rootProject.name = '{self.project.mod_id}'
 
     def _menu_type(self) -> str:
         return "net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create"
+
+    def _write_client_class(self) -> None:
+        """Since 26.4 there is a register for each kind of thing that only the client has."""
+        if not self.mc.newest:
+            return super()._write_client_class()
+        project, cls = self.project, f"{self.cls}Client"
+        w = self._writer("net.neoforged.bus.api.IEventBus", sub_package="client")
+        w.open_block(f"public class {cls}")
+        lines = []
+        for things, part, kind, field, call in (
+            (project.entities, "Entities", "EntityRenderers", "RENDERERS", "registerRenderer({0}, {1}Renderer::new)"),
+            (project.screens, "Screens", "MenuScreen", "SCREENS", "registerScreen({0}, {1}::new)"),
+            (project.particles, "Particles", "ParticleProviders", "PARTICLES", "registerSpriteRegistration({0}, {1}.Provider::new)"),
+        ):
+            if not things:
+                continue
+            w.add_import(f"{self.pkg}.{self.cls}{part}", "net.neoforged.neoforge.client.registries.DependentDeferredRegister")
+            create = "createMenuScreens" if kind == "MenuScreen" else f"create{kind}"
+            w.add_import(f"{self.pkg}.{self.cls}")
+            w.field("private static final", f"DependentDeferredRegister.{kind}", field, f"DependentDeferredRegister.{create}({self.mod_id})")
+            for thing in things:
+                name = thing.screen_class_name if part == "Screens" else thing.java_class_name
+                lines.append(f"{field}.{call.format(f'{self.cls}{part}.{thing.java_constant}', name)};")
+            lines.append(f"{field}.register(modEventBus);")
+        w.line()
+        w.open_block("public static void register(IEventBus modEventBus)")
+        for line in lines:
+            w.line(line)
+        w.close_block()
+        w.close_block()
+        self._write_java(cls, w.build(), "client")
 
     def _write_screen_factories(self, w: JavaWriter, calls: list[str]) -> None:
         w.add_import("net.neoforged.neoforge.client.event.RegisterMenuScreensEvent")

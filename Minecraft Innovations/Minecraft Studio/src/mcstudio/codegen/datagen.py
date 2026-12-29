@@ -539,7 +539,10 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
     providers = [(f"{cls_name}RecipeProvider", ".Runner" if mc.modern else "")] * recipes + [(f"{cls_name}LootTableProvider", "")] * loot
     if sub_package:
         w.add_import(*(f"{pkg}.datagen.{p}" for p, _ in providers))
-    if mc.newest:
+    own_set = mc.newest and loader == "neoforge"  # NeoForge makes the set by itself, and only asks what goes in
+    if own_set and loot:
+        w.add_import("net.minecraft.core.registries.Registries")
+    if mc.newest and not own_set:
         # One set of registries for all of it, the way Minecraft makes its own
         w.add_import("java.util.concurrent.CompletableFuture", "net.minecraft.core.HolderLookup", "net.minecraft.core.RegistrySetBuilder",
                      "net.minecraft.data.registries.RegistriesDatapackGenerator")
@@ -579,17 +582,27 @@ def generate_data_entry(pkg: str, cls_name: str, loader: str, mc: McVersion, rec
         root = "net.minecraftforge" if loader == "forge" else "net.neoforged.neoforge"
         # NeoForge has one for the client and one for the server since 1.21.4
         event = "GatherDataEvent.Server" if loader == "neoforge" and mc.at_least("1.21.4") else "GatherDataEvent"
-        w.add_import(f"{root}.data.event.GatherDataEvent", "net.minecraft.data.PackOutput")
+        if own_set:
+            event = "GatherDataRegistryEntriesEvent"
+        w.add_import(f"{root}.data.event.{event.partition('.')[0]}")
+        if not own_set:
+            w.add_import("net.minecraft.data.PackOutput")
         w.open_block(f"public class {name}")
         w.open_block(f"public static void gather({event} event)")
-        w.line("PackOutput output = event.getGenerator().getPackOutput();")
-        if mc.newest:
+        if not own_set:
+            w.line("PackOutput output = event.getGenerator().getPackOutput();")
+        if own_set:
+            add = [f"    .add({cls_name}RecipeProvider.create())"] * recipes + [f"    .add(Registries.LOOT_TABLE, new {cls_name}LootTableProvider())"] * loot
+            w.line("event")
+            for i, line in enumerate(add):
+                w.line(line + ";" * (i == len(add) - 1))
+        elif mc.newest:
             w.line("event.getGenerator().addProvider(true, RegistriesDatapackGenerator.forReloadableLayer(output,")
             w.line(f"    event.getLookupProvider().thenApply({name}::build)));")
         for provider, runner in providers if not mc.newest else ():
             w.line(f"event.getGenerator().addProvider(true, new {provider}{runner}(output{', event.getLookupProvider()' if mc.modern else ''}));")
     w.close_block()
-    if mc.newest:
+    if mc.newest and not own_set:
         w.line()
         w.open_block("private static HolderLookup.Provider build(HolderLookup.Provider world)")
         w.line("return new RegistrySetBuilder()")

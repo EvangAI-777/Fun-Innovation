@@ -6,9 +6,10 @@ from abc import abstractmethod
 
 from mcstudio.codegen.entity import default_attributes, is_mob, spawn_placement
 from mcstudio.codegen.potions import new_potion, write_effect_lookup
-from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, write_nbt_serializers, write_simple_type
+from mcstudio.codegen.recipes import nbt_serializers, new_recipe_type, new_serializer, write_nbt_serializers, write_simple_type
 from mcstudio.codegen.particles import NEW_TYPE, write_bursts
 from mcstudio.codegen.java import JavaWriter, to_java_string
+from mcstudio.codegen.newer import group_size
 from mcstudio.codegen.worldgen import _feature_to_generation_step, unique_features
 from mcstudio.codegen.screens import block_of, write_openers
 from mcstudio.model.block import Block
@@ -22,6 +23,7 @@ class DeferredExporter(JavaModExporter):
     dist_imports: tuple[str, str]
     get = ".get()"
     event_bus: tuple[str, str]  # class with the game's EVENT_BUS, and its import
+    dist = "dist"  # where FMLEnvironment says which side this is
     bus = "modEventBus"  # what a DeferredRegister is given to register itself
 
     # --- What a registered object looks like ---
@@ -58,7 +60,7 @@ class DeferredExporter(JavaModExporter):
 
     def _cube_model(self, project: ModProject, block: Block | None, sides: dict[str, str]) -> dict:
         model = super()._cube_model(project, block, sides)
-        if block and block.transparent:
+        if block and block.transparent and not self.mc.newest:  # 26.4 sees the holes in the picture by itself
             model["render_type"] = "minecraft:cutout"
         return model
 
@@ -95,7 +97,7 @@ class DeferredExporter(JavaModExporter):
             w.line(f"{self.cls}Network.register({'modEventBus' if self.loader_name() == 'neoforge' else ''});")
         if self._has_client_class():
             w.add_import(*self.dist_imports, f"{self.pkg}.client.{self.cls}Client")
-            w.line(f"if (FMLEnvironment.dist == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
+            w.line(f"if (FMLEnvironment.{self.dist} == Dist.CLIENT) {self.cls}Client.register(modEventBus);")
         if self._generates_data:
             w.add_import(f"{self.pkg}.datagen.{self.cls}DataGenerator")
             w.line(f"modEventBus.addListener({self.cls}DataGenerator::gather);")
@@ -275,13 +277,14 @@ class DeferredExporter(JavaModExporter):
             starts.append(f"TYPES.register({self.bus});")
         for kind in self.project.recipe_types:
             name, recipe = kind.java_constant, kind.java_class_name
+            made = f"() -> {new_serializer(kind, self.mc)}" if self.mc.newest else f"{recipe}.Serializer::new"
             w.field(
                 "public static final", self._holder("RecipeType<?>", f"RecipeType<{recipe}>"), name,
                 f'TYPES.register("{kind.type_id}", () -> {new_recipe_type(self.project, kind)})',
             )
             w.field(
                 "public static final", self._holder("RecipeSerializer<?>", f"RecipeSerializer<{recipe}>"), f"{name}_SERIALIZER",
-                f'SERIALIZERS.register("{kind.type_id}", {recipe}.Serializer::new)',
+                f'SERIALIZERS.register("{kind.type_id}", {made})',
             )
         if self.project.recipe_types:
             write_simple_type(w)
@@ -491,7 +494,7 @@ class DeferredExporter(JavaModExporter):
                     "spawners": {
                         "type": f"{mod_id}:{entity.entity_id}",
                         "weight": rules.weight,
-                        "minCount": rules.min_group,
-                        "maxCount": rules.max_group,
+                        **({"count": group_size(rules.min_group, rules.max_group)} if self.mc.newest
+                           else {"minCount": rules.min_group, "maxCount": rules.max_group}),
                     },
                 })

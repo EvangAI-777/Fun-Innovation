@@ -90,6 +90,11 @@ def _biome_spawns(data: dict) -> dict:
     return data
 
 
+def group_size(least: int, most: int) -> int | dict:
+    """How many of a mob come at once, for 26.4."""
+    return least if least == most else {"type": "minecraft:uniform", "min_inclusive": least, "max_inclusive": most}
+
+
 def _feature(data: dict) -> tuple[dict, list[dict]]:
     """A feature, and what a place for it has to say in addition."""
     kind, config = data["type"].removeprefix("minecraft:"), _states(data["config"])
