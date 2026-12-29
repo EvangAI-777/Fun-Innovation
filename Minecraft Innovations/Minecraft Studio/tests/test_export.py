@@ -1,4 +1,4 @@
-"""Tests for all export engines (Fabric, Forge, Data Pack)."""
+"""Tests for all export engines (Fabric, Forge, NeoForge, Quilt, Data Pack, Resource Pack). Architectury has a file of its own."""
 
 import json
 import tempfile
