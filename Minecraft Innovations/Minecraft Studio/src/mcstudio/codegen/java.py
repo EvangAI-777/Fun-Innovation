@@ -5,18 +5,18 @@ from __future__ import annotations
 import re
 from io import StringIO
 
-# Classes from Java, Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
+# Classes from Java, MethodHandles Minecraft and the loaders that exported code uses by name. A mod's own classes can't share them
 USED_CLASSES = set((
     "AbstractArrow AbstractContainerMenu AbstractContainerScreen AgeableMob Animal ArchitecturySpawnEggItem "
     "ArrayList AssertionError AttachCapabilitiesEvent AttachmentRegistry AttachmentTarget AttachmentType "
-    "AttackEntityCallback AttackEntityEvent AttributeSupplier Attributes AvoidEntityGoal AxeItem "
+    "AttackEntityCallback AttackEntityEvent AttributeSupplier Attributes AutoRegisterCapability AvoidEntityGoal AxeItem "
     "BaseEntityBlock BiConsumer BiomeModifications BiomeSelectors Block BlockBehaviour BlockEntity "
     "BlockEntityTicker BlockEntityType BlockEvent BlockHitResult BlockItem BlockPos BlockPosArgument "
     "BlockRenderLayerMap BlockState BlockStateArgument BlockTags BoolArgumentType Boolean BreakEvent "
     "BreedGoal BrewingRecipeRegisterEvent BrewingRecipeRegistry BuildCreativeModeTabContentsEvent "
-    "BuiltInRegistries Button ByteBufCodecs Capability CapabilityManager CapabilityToken ChannelBuilder "
+    "BuiltInRegistries BusGroup Button ByteBufCodecs Capability CapabilityManager CapabilityToken ChannelBuilder "
     "ChestMenu Class ClientGamePacketListener ClientLevel ClientModInitializer ClientPlayNetworking "
-    "ClientboundBlockEntityDataPacket Codec Collection CommandBuildContext CommandContext CommandDispatcher "
+    "ClientRegistries ClientboundBlockEntityDataPacket Codec Collection CommandBuildContext CommandContext CommandDispatcher "
     "CommandRegistrationCallback CommandRegistrationEvent CommandSourceStack CommandSyntaxException "
     "Commands Component CompoundTag Consumables Container ContainerHelper Containers CreativeModeTab "
     "CreativeModeTabs CreativeTabRegistry CustomPacketPayload DamageSource DataComponents DeferredBlock "
@@ -29,7 +29,7 @@ USED_CLASSES = set((
     "FabricBlockEntityTypeBuilder FabricBrewingRecipeRegistry FabricBrewingRecipeRegistryBuilder "
     "FabricDefaultAttributeRegistry FabricItemGroup FabricLoader FeatureFlags Files Float FloatArgumentType "
     "FloatGoal FluidTags FlyingMob FollowOwnerGoal FollowParentGoal FoodProperties ForgeConfigSpec "
-    "ForgeRegistries ForgeSpawnEggItem FriendlyByteBuf Function GenerationStep GsonBuilder GsonHelper "
+    "ForgeRegistries ForgeSpawnEggItem FriendlyByteBuf Function GatherDataEvent GenerationStep GsonBuilder GsonHelper "
     "GuiGraphics Heightmap HoeItem Holder HolderLookup HopperMenu HumanoidArm HumanoidModel "
     "HumanoidRenderState HurtByTargetGoal IBrewingRecipe ICapabilitySerializable IEventBus IForgeMenuType "
     "IMenuTypeExtension IOException IPayloadRegistrar Ingredient Integer IntegerArgumentType "
@@ -43,13 +43,13 @@ USED_CLASSES = set((
     "NeoForge NeoForgeRegistries NetworkDirection NetworkHooks NetworkManager NetworkRegistry NonNullList "
     "Object Optional Override OwnerHurtByTargetGoal OwnerHurtTargetGoal Packet PacketByteBufs "
     "PacketDistributor PanicGoal Particle ParticleFactoryRegistry ParticleProvider ParticleProviderRegistry "
-    "ParticleRenderType ParticleType Path PathfinderMob PayloadRegistrar PayloadTypeRegistry PickaxeItem "
+    "ParticleRenderType ParticleResources ParticleType Path PathfinderMob PayloadRegistrar PayloadTypeRegistry PickaxeItem "
     "PlacementInfo Platform Player PlayerBlockBreakEvents PlayerEvent PlayerLoggedInEvent "
-    "PlayerLoggedOutEvent PlayerRespawnEvent Post Potion PotionItem PotionUtils ProjectileUtil Provider "
+    "PlayerLoggedOutEvent PlayerRespawnEvent Post Potion PotionItem PotionUtils Priority ProjectileUtil Provider "
     "QuiltLoader RandomLookAroundGoal RandomSource RandomizableContainerBlockEntity RangedAttackGoal "
     "RangedAttackMob Reader Recipe RecipeBookCategories RecipeBookCategory RecipeHolder RecipeInput "
     "RecipeManager RecipeSerializer RecipeType RecordCodecBuilder RegisterBrewingRecipesEvent "
-    "RegisterCapabilitiesEvent RegisterCommandsEvent RegisterMenuScreensEvent "
+    "RegisterCapabilitiesEvent RegisterCommandsEvent RegisterEvent RegisterMenuScreensEvent "
     "RegisterParticleProvidersEvent RegisterPayloadHandlerEvent RegisterPayloadHandlersEvent "
     "RegisterSpawnPlacementsEvent Registries Registry RegistryAccess RegistryFriendlyByteBuf RegistryObject "
     "RegistrySupplier ReloadListenerRegistry ResourceLoaderEvents ResourceManagerReloadListener PackType RenderShape RenderType RenderTypeRegistry ResourceKey ResourceLocation "
