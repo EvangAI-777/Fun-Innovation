@@ -172,3 +172,7 @@ class TestJava:
     def test_what_a_command_can_take(self, java, version):
         """26.4 stops at the start when it finds one of Brigadier's own."""
         assert ("com.mojang.brigadier.arguments" in java("FullmodCommands")) == (version == "1.21.11")
+
+    def test_particles_show_their_own_picture(self, java, version):
+        """The other layers cut their pieces out of the sheet with the blocks."""
+        assert "return Layer.TRANSLUCENT;" in java("GemSparkParticle")
