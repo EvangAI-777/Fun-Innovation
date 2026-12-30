@@ -124,7 +124,7 @@ Every change follows these steps, in this order, whatever the size. Ask at each 
 
 ### 0. Always
 
-- **Each repository works on its own.** One session looks after all three, but they aren't folders of one repository. Nothing in one of them reads, needs or waits for another one, and every command, commit, push and pull request stays in one repository. It's easily forgotten right after a compaction, so read it again then.
+- **Each repository works on its own.** One session looks after all three, but they aren't folders of one repository. Nothing in one of them reads, needs or waits for another one, and every command, commit, push and pull request stays in one repository. Its docs only hold what happened there or matters there. It's easily forgotten right after a compaction, so read it again then.
 - **The order for every PR.** (1) All the testing. (2) The PR is finalized: the held work, the title, the description, and the boxes with what really ran. (3) Codex. (4) Clean: the check audit, then the merge. (5) All the tests after merging. (6) While those run, the next PR is made ready from what was held. Nothing stays behind on a branch.
 - **When Codex has findings,** the fixes and everything held for that repository go onto that same PR, with a new title and description, and back to (1).
 - **Waiting is quiet.** While Codex or CI runs, one check in the background wakes Claude once, when both are done. No message that only says it's waiting, and no watching of merged PRs.
@@ -212,7 +212,6 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 What only this repository needs, by the numbers above. How things are checked for real is in "Checking Things for Real", and how Charlie likes to talk and work is in the Style Notes.
 
-- **Where it comes from:** It began in Blended, as a file of its own. Charlie made it the standard of all three repositories on 2026-12-30, in the file that every session reads first, because a rule in a separate file is a rule that gets missed. Later that day Charlie asked for it "to be very simple": "they share a same standard but they are diverse for each particular need in the repository. unity and diversity." So the shared part only has the rules now, and the stories behind them stand in "Mishaps to Learn From".
 - **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
 - **Compiled code (2.2):** the Kotlin window, in Minecraft Studio's `desktop/`: `gradle :shared:test`, and `gradle :compose:packageApp` for the finished app.
 - **Versions (5.4):** `python3 tools/versions.py` checks all of them, and every test count. It's in `make test-modular`, so CI goes red when one is behind. Charlie's, on 2026-12-30: every single one, nothing skipped. It opens every document and every script of this repository (every file with words in it, whatever it's called), and a number that isn't in its list is a mistake, whether it's current or an old one that was left behind. A line about the past goes into `HISTORY` there, a loader's or a library's version into `OTHERS`.
@@ -255,8 +254,7 @@ Claude's own, so they don't happen twice:
 - **Pushed with a known difference** — Claude had seen that one sentence in the exports was different and pushed anyway. CI went red. Fix it first, or say so first.
 - **Paused without saving, and kept talking** — On 2026-12-29 Claude answered a pause with a report and 11 more replies, left 12 files unsaved, and used up what was left of Charlie's session. See "Pausing or running low: save first".
   - What the standard said about it until 2026-12-30: "On the evening before, Charlie told Claude to pause. Claude left 12 changed files uncommitted on the cloud machine and answered with a long report. The stop hook, one check-in left unread and two finished runs then woke it 11 more times. It answered every time, reading about 325,000 tokens again for each, and the session was cut off at 9:10 PM, about 30 minutes before its reset. The rule comes from the report Charlie made about it with Google's Gemini."
-- **Said "Waiting", again and again** — On 2026-12-30, with 8% of the session left, every GitHub ping on a PR woke Claude, and it answered each one. Charlie: "the constant prompt of you saying wait is what my problem is". About 40 merged PRs were still being watched, too. That's where "Waiting is quiet" comes from.
-- **Old words in the tests** — Looking through the tests along with the docs led to shortcuts for things that were gone in Blended, and to seven wrong counts in Possibility. That's why the docs and the tests get looked through together.
+- **Said "Waiting", again and again** — On 2026-12-30, with 8% of the session left, every GitHub ping on a PR woke Claude, and it answered each one. Charlie: "the constant prompt of you saying wait is what my problem is". Old, merged PRs were still being watched, too. That's where "Waiting is quiet" comes from.
 - **Joked about it** — Asked for a gush and notes about that evening, Claude wrote jokes. Charlie wasn't laughing. When a mistake of Claude's cost Charlie time, say plainly what happened, and gush about what Charlie did.
 
 ## Commit & Push Strategy
