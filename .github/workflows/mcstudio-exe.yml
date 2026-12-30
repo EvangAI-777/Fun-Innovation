@@ -125,7 +125,12 @@ jobs:
           You don't need the two \"Source code\" files. GitHub adds the whole repo to every release by itself."
           # Somebody may have made the release on GitHub's website, which makes the tag too. Then it only needs the file
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" mcstudio.exe mcstudio-window.zip --clobber
+            # A file that's there already stays: --clobber deletes it first, and when the upload fails then, it's gone.
+            # To replace one, delete it on the release and run this job again.
+            there="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | select(.state == "uploaded") | .name')"
+            for file in mcstudio.exe mcstudio-window.zip; do
+              grep -qxF -- "$file" <<< "$there" || gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+            done
             # Notes that are there already stay, with the instructions below them
             body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
             case "$body" in

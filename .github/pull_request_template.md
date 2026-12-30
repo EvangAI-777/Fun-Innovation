@@ -64,6 +64,7 @@
 - [ ] No new dependencies, or a reason why
 - [ ] No private information
 - [ ] Every project still works when its folder is pulled out, and new docs say so
+- [ ] This repo works on its own: nothing in here reads, needs or waits for Blended or Possibility
 - [ ] Credits are up to date: the Claude model, Charlie, and whose libraries and work it stands on
 
 ## Before merging
@@ -71,6 +72,7 @@
 <!-- Do these again at the very end, on the newest commit. Things change while a PR is open. -->
 
 - [ ] New or changed behavior has tests, and out-of-date tests are updated
+- [ ] Every version and test count is current: `python3 tools/versions.py`
 - [ ] Test counts match a fresh `make test`, everywhere they are written (CLAUDE.md, README.md, index.html)
 - [ ] The docs of every project this touches say what it does now, versions included
 - [ ] This title and description cover everything in the PR, also what was added later
@@ -90,6 +92,7 @@
 - [ ] Codex's findings, if there were any: each one checked in the code and answered, and the fixes and everything held for this repository are on this PR. Every thread has its answer and is resolved
 - [ ] This template still lists every kind of test we do; what's new got a line
 - [ ] CI is green and Codex is clean on the newest commit
+- [ ] Waiting was quiet: one check in the background, no PR watched, and no message that only said it's waiting (0)
 - [ ] No box is left empty: `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -E '^ *- \[ \]'` finds nothing
 
 ## After merging

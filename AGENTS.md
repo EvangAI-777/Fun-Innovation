@@ -14,7 +14,9 @@ A creative monorepo by Charlie (the human, who decides) and Claude (the AI). Pro
 
 ## The Codex Standard
 
-Claude follows the Codex Standard in `CLAUDE.md` for every change, steps 0 to 8, in order: start, code, tests, docs, consistency, commit and push, pull request, merge. A PR that skips one of its steps is a finding, for example a doc that the table under step 4 asks for. Its shared part has the same words in Fun-Innovation, Blended and Possibility (Blended writes Charles for Charlie); changing it in only one is a finding, too.
+Claude follows the Codex Standard in `CLAUDE.md` for every change, steps 0 to 8, in order: start, code, tests, docs, consistency, commit and push, pull request, merge. A PR that skips one of its steps is a finding, for example a doc that the table under step 4 asks for. Its shared part has the same words in Fun-Innovation, Blended and Possibility (Blended writes Charles for Charlie); changing it in only one is a finding, too. Each repository gets the change in a pull request of its own, so for a short while one can be ahead of the others: the pull request says so, and that isn't a finding. What only Fun-Innovation needs stands right after the shared part.
+
+Each of the three works on its own. Nothing here reads, needs or waits for another repository: no test, workflow, doc or release. The check of the standard compares this repository's copy with a fingerprint, and that's on purpose.
 
 ## Review guidelines
 
@@ -32,12 +34,13 @@ Check these first. Most of them come from something that really went wrong here:
    - Undo, New, Open and closing the window never lose unsaved work.
 7. **Roblox.** Text from players goes through Roblox's filter before others see it, private text only goes to its writer, and a save that can't be read is never overwritten. The server checks who may do something, and how much of it, before it calls the filter or the storage. Those calls wait, so what was true before them is checked again after them: the player may have left, or changed it again. The 7 games share the same `pretend_roblox.luau`, `pretend_roblox.py` and `test_scripts.py`.
 8. **Tests.** New behavior has a test that fails on the old code. No test depends on luck, and none is skipped or weakened to get green.
-9. **Counts, versions and credits** match everywhere they're written: `CLAUDE.md`, `README.md`, `index.html` and the project's docs.
+9. **Counts, versions and credits** match everywhere they're written: `CLAUDE.md`, `README.md`, `index.html` and the project's docs. `tools/versions.py` knows every place of a version or test count, and opens every document to look for more. A new place, or a new project, that isn't in its list is a finding.
 10. **Accuracy.** A claim in a doc, comment, commit or PR that the diff or the record contradicts is a finding.
 11. **Web pages.** Full or blocked storage, a refused library and a failed import are said, not reported as success. Omniversal Calculator: a fix for one formula has to hold for the whole kind (negative, scientific, already in parentheses).
-12. **Workflows.** Actions run on Node.js 24, and permissions are as small as they can be.
-13. **Private things.** No keys, email addresses or other private information, anywhere.
-14. **OvertaleRPG** uses nothing of the original creators' work for now, and credits them.
+12. **This repository works alone, too.** A test, workflow or release that reads or waits for another repository of Charlie's is a finding.
+13. **Workflows.** Actions run on Node.js 24, and permissions are as small as they can be.
+14. **Private things.** No keys, email addresses or other private information, anywhere.
+15. **OvertaleRPG** uses nothing of the original creators' work for now, and credits them.
 
 ### Not a finding
 
