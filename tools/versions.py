@@ -158,7 +158,7 @@ HISTORY = (
     (f"{STUDIO}/Design/ROADMAP_1.0.md", "it goes out without it, as v0.6.1"), (f"{STUDIO}/STUDYME.md", "all 3,160 tests of the repo"),
     (f"{OMNI}/The Kitchen/STAYME.md", "taken to v0.3.0"), (f"{ROBLOX}/Ecosystem Survival/SETUP.md", "Before 1.1.0"),
     ("CLAUDE.md", "Fetch the v2.4 release notes"), (".github/workflows/mcstudio-exe.yml", "A tag such as mcstudio-v0.5.1"),
-    ("tests/modular/test_release.py", "mcstudio-v9.9.9"), ("tests/modular/test_versions.py", "v7.7.7"), ("tests/modular/test_versions.py", '("words", ["8 tests"'),
+    ("tests/modular/test_release.py", "mcstudio-v9.9.9"), ("tests/modular/test_versions.py", "v7.7.7"), ("tests/modular/test_versions.py", '("app.'), ("tests/modular/test_versions.py", '("App.'), ("tests/modular/test_versions.py", '("words", ["8 tests"'),
     (f"{AUTOMUSE}/MUSEME.md", "*new in v0.2.0*"), (f"{GEOVOX}/VOXELME.md", "**What's next (v0.4.0"),
     (f"{OMNI}/Omni Writer/WRITEME.md", "Version 2.2 by Claude"), (f"{OMNI}/Omni Writer/Omni Writer.json", '"version": "0.0.1"'),
     (f"{OMNI}/Omni Writer/tests/test_omni_writer.py", "#  v2.1.0 FEATURE"),
@@ -173,20 +173,33 @@ HISTORY = (
         "\n### Layer ", "| **Binary Milestone** |", "\n### The desktop app -- v", "\n### The new window -- v", "name=Gems, version=1.0.0",
         "such as `mcstudio-v0.6.0`",
         *(f"\n| **{layer}** |" for layer in range(1, 9)))),
+    # The version of the mod that somebody makes, and of tools in what the Studio exports
+    (f"{STUDIO}/src/mcstudio/app/example_mod.json", '"version": "'), (f"{STUDIO}/desktop/shared/src/main/resources/example_mod.json", '"version": "'),
+    (f"{STUDIO}/src/mcstudio/model/project.py", 'version: str = "'), (f"{STUDIO}/src/mcstudio/model/project.py", 'data.get("version", "'),
+    (f"{STUDIO}/desktop/shared/src/main/kotlin/model/ModProject.kt", 'text("version", "'),
+    (f"{STUDIO}/desktop/compose/src/main/kotlin/Main.kt", 'studio.set("version", "'),
+    (f"{STUDIO}/tests/full_project.py", 'mod_id="fullmod"'), (f"{STUDIO}/tests/test_model.py", 'p.version == "'),
+    *((f"{STUDIO}/{file}", start) for file in ("src/mcstudio/export/forge.py", "src/mcstudio/export/neoforge.py",
+      "desktop/shared/src/main/kotlin/export/Forge.kt", "desktop/shared/src/main/kotlin/export/NeoForge.kt")
+      for start in ("id 'org.gradle.toolchains.foojay-resolver-convention' version", "id 'net.minecraftforge.gradle' version")),
+    (".github/workflows/mcstudio-desktop.yml", "gradle-version:"),
     (f"{STUDIO}/desktop/PICKME.md", "From v0.6.0 on"), (f"{STUDIO}/desktop/PICKME.md", "for the v0.6.0 release"),
 )
 # Versions of other people's software that a project's documents name: loaders, build tools, libraries
 OTHERS = {
-    "Minecraft Studio": """0.17.3 0.19.5 0.20.1 0.30.2 1.8.5 1.11.1 2.0.152 3.5.171 7.0.42 9.6.1 9.9.4 15.0.3 19.0.1 21.11.48
+    "Minecraft Studio": """0.17.3 0.19.5 0.20.1 0.30.2 1.8.5 1.11.1 1.13.0 2.0.152 2.5.0 3.5.171 7.0.42 8.14.3 9.6.1 9.9.4 15.0.3 19.0.1 21.11.48
                            23.3.6 53.1.0 54.1.0 61.2.6 68.0.2""".split(),
     "The Kitchen": ["0.160.0"], "The Loop of Resolution": ["4.3.5"],
 }
 SKIP = re.compile(r"/vendor/|/Design/HISTORY\.md$|/three[.\w]*js$|vanilla_ids\.json$|^tools/versions\.py$")
-MINECRAFTS = re.compile(r"1\.(1[4-9]|2\d)(\.|$)|2[5-9]\.")
+MINECRAFTS = re.compile(r"1\.(1[2-9]|2\d)(\.|$)|2[5-9]\.")
 VERSION = r"\d+\.\d+\.\d+"
 # 1.2.3, and the short v1.2 or "Version 1.2"
 ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|[Vv]ersion )(\d+\.(?:\d+|x))(?!\.?\d))")
 ANY_COUNT = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)\*{0,2} (?:passing |automatic )?(?:tests?\b(?! suites| files)|test files\b)")
+# "version": "1.2.3", __version__ = '1.2.3', version: str = "1.2.3", version "1.2.3"
+CALLED_VERSION = re.compile(r"version\w*[\"']?(?:\s*:\s*\w+)?\W{0,6}$", re.IGNORECASE)
+DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec")
 SCRIPTS = r"\.(html|py|kts?|java|js|luau|json|yml|toml|txt|spec|properties)$|(^|/)Makefile$"
 
 
@@ -273,8 +286,9 @@ def check_versions():
             if (any(start <= m.start() and m.end() <= end for start, end in spans) or MINECRAFTS.match(number)
                     or number in OTHERS.get(owner, ())):
                 continue
-            # In a script a plain 1.2.3 can be anything. A v1.2.3 is one of ours
-            if m[0][0] in "vV" or file in SHARED or (owner and file.endswith((".md", ".html", ".luau", ".toml", ".txt"))):
+            # In a script a plain 1.2.3 can be anything. A v1.2.3 is one of ours, and so is what's called a version
+            if (m[0][0] in "vV" or file in SHARED or (owner and file.endswith(DOCUMENTS))
+                    or CALLED_VERSION.search(content, content.rfind("\n", 0, m.start()) + 1, m.start())):
                 line = content.count("\n", 0, m.start()) + 1
                 problems.append(f"{file}:{line}: {m[0]} isn't in tools/versions.py. Is it a place to keep current, or history?")
     folders = {"/".join(file.split("/")[:2]) for file in files if file.count("/") > 1 and " INNOVATIONS/" in file.upper()}
