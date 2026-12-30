@@ -36,6 +36,7 @@ from mcstudio.codegen.newer_java import newer_java
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import NEWER_GRADLE_VERSION, JavaModExporter
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
+from mcstudio.model.project import ModProject
 from mcstudio.visual import EditSession, SeedScrubber, ServerSettings, StructureEditor, TerrainPreview
 from mcstudio.visual.particle import fly
 from newer_checks import newer_checks
@@ -201,12 +202,28 @@ def modules(root: Path) -> list[Path]:
     return [p.parent for p in sorted(root.glob("*/build.gradle")) if p.parent.name != "common"] or [root]
 
 
+def exported_project(loader: str, version: str) -> ModProject:
+    """The mod that's in the export, with the village that its Minecraft makes of it."""
+    if WINDOW is None:
+        return make_full_project(version)
+    # The window exports one and the same mod for every version, so that's the one to count with, not Python's
+    project = ModProject.load(WINDOW / "mod.json")
+    project.mc_version = version
+    if version == "1.20.1" or (loader, version) == ("forge", "1.20.4"):
+        # There is no crafter yet, or it's an experiment that this test server has switched off: the game puts air there
+        for piece in project.structure_pieces:
+            for spot, block in piece.blocks.items():
+                if block.startswith("minecraft:crafter"):
+                    piece.blocks[spot] = "minecraft:air"
+    return project
+
+
 def add_server_checks(root: Path, loader: str, version: str, shared: Path | None = None) -> None:
     """Put ServerChecks.java into an exported project, filled in for its loader and version.
 
     ``shared`` is the common module when ``root`` is a loader's module in an Architectury project.
     """
-    project, mc = make_full_project(version), McVersion(version)
+    project, mc = exported_project(loader, version), McVersion(version)
     fabric = loader in ("fabric", "quilt")
     new_forge = loader == "forge" and version != "1.20.1"
 
