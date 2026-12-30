@@ -1,10 +1,10 @@
 # Minecraft Studio -- Roadmap to 1.0
 
-What needs to happen between v0.6.0 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
+What needs to happen between v0.6.1 (where we are) and v1.0.0 (a usable desktop application that can create, preview, and export Minecraft mods).
 
 The Python export engine is the modular development/testing phase — each layer (model, codegen, export) is built and tested as a Python module, then compiled into the `mcstudio.exe` desktop IDE. The x64 binary is a full desktop application drawing from Roblox Studio's panel-based UX, not just a compiled CLI. Remaining roadmap features continue as planned; they're building the modules that ship inside the application.
 
-## Where We Are (v0.6.0)
+## Where We Are (v0.6.1)
 
 Layers 1-3 are complete, and there is a first desktop window, `mcstudio.exe`. Next to it is the new window of Layer 4, in Kotlin: start a mod, add to it, change it, and export it. The Python testing phase proves the core abstraction: define a mod once as structured data, export it to Fabric, Forge, NeoForge, Quilt, all of them at once with Architectury, vanilla data pack, or resource pack. 1845 tests, zero external dependencies, CLI-driven. All modeled types generate correct output for all 7 export targets, checked by building one mod that uses everything on all 16 loader and Minecraft version combinations and loading it in a real server.
 
@@ -213,7 +213,7 @@ NeoForge is the second one that's done, for both versions and through the same s
 
 Forge is the third one, for both versions and through the same steps (Forge 61.2.6 and 68.0.2, ForgeGradle 7.0.42). Next come Quilt and Architectury. When every loader works on both versions, there's another release.
 
-Quilt is the fourth, and here the two versions part ways. 1.21.11 is done, through the same steps (Quilt Loader 0.30.2, Quilt Loom 1.15.1). 26.4.1 comes later, as soon as Quilt has a loader that fits, because today no mod with Fabric API starts there on Quilt. We could have gone around that, but then everybody who plays such a mod would have to go around it too. So Charlie picked: 1.21.11 now, 26.4.1 later. The next release waits for that, or goes out without Quilt on 26.4.1. Next comes Architectury.
+Quilt is the fourth, and here the two versions part ways. 1.21.11 is done, through the same steps (Quilt Loader 0.30.2, Quilt Loom 1.15.1). 26.4.1 comes later, as soon as Quilt has a loader that fits, because today no mod with Fabric API starts there on Quilt. We could have gone around that, but then everybody who plays such a mod would have to go around it too. So Charlie picked: 1.21.11 now, 26.4.1 later. The next release waits for that, or goes out without Quilt on 26.4.1. (Charlie on 2026-12-30: it goes out without it, as v0.6.1.) Next comes Architectury.
 
 Quilt's round was the first one with all the older versions in it, for every loader that's done so far. It found a bug on NeoForge 1.20.4, and that's fixed: a mod's new look for Minecraft's own blocks, its shaders and its color filters show up there now. The story is in [`STUDYME.md`](../STUDYME.md). Architectury's round gets all of its older versions, too.
 
@@ -290,6 +290,7 @@ Each layer is a usable product on its own:
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation. v0.5.3 adds a picture for each side of a block, looks for blocks, and shaders.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional. **It's out** since 2026-12-28: [download](https://github.com/EvangAI-777/Fun-Innovation/releases) `mcstudio-window.zip`, next to `mcstudio.exe`.
+- **v0.6.1** -- The two newest Minecrafts, 1.21.11 and 26.4.1, for Fabric, NeoForge, Forge and Architectury, in both windows. Quilt has 1.21.11; 26.4.1 is the one exception, until there's a Quilt Loader that fits.
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
 
