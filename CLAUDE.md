@@ -118,9 +118,9 @@ Charlie's, on 2026-12-29: what we found out about testing in one repository is t
 - **Lists, tests and tables are never held back for Codex.** When something is found, the list, test or table it belongs to is updated right then, and saved on GitHub on the side branch while Codex reads. It goes into the current PR or the next one, and before a PR is merged, the side branch is checked for what still has to come along. "We don't want Codex to start over" is a reason to use the side branch, never a reason to leave something out or let it get lost.
 - **The order for every PR.** Since 2026-12-30: (1) all the testing is done and through; (2) the PR is finalized: the held work goes on, and the title, the description and the boxes say what really ran; (3) Codex; with findings, back to 1 on the same PR; (4) when it's clean, the check audit and the merge; (5) all the tests after merging: CI on main, the deploys, the live page, a build if one is due; (6) while those run, the next PRs are made ready from the work held on the branches. Nothing stays behind on a branch.
 - **What's held goes back with the findings.** When Codex comes back with findings, the fixes and everything held for that repository go onto that same PR. It gets a new title and description, and goes back to Codex. When Codex comes back clean, the check audit is run, the PR is merged, and what's held becomes the next PR.
-- **Pausing or running low: save first.** Set by Charlie on 2026-12-30, after the evening of 2026-12-29: 12 changed files sat uncommitted on the cloud machine, the hook and a check-in kept waking Claude, and a "Paused." each time, with about 325,000 tokens read again, used up the rest of the session 17 minutes before the reset.
+- **Pausing or running low: save first.** Set by Charlie on 2026-12-30. On the evening before, Charlie told Claude to pause. Claude left 12 changed files uncommitted on the cloud machine and answered with a long report. The stop hook, one check-in left unread and two finished runs then woke it 11 more times. It answered every time, reading about 325,000 tokens again for each, and the session was cut off at 9:10 PM, about 30 minutes before its reset.
   - The moment Charlie says pause, or a session is running low: commit and push everything in all three repos, finished or not. "Don't do anything" means no new work, and saving still comes first.
-  - Then delete the check-ins that are still set, and set no new ones until Charlie says go on.
+  - Then read what's waiting in the notifications, so it doesn't come back, delete the check-ins that are still set, and set no new ones until Charlie says go on.
   - Then one short line: saved, and what's still running. No report.
   - If something wakes Claude during the pause: no work, no status, one word at most.
 - **Memory with every step.** Claude's memory is updated when something is finished, merged or decided, not only at the end, and checked against the repo when it's read.
@@ -146,6 +146,8 @@ Claude's own, so they don't happen twice:
 - **The wrong tone** — When Charlie points at a problem, fix it and say so shortly. No defending.
 - **Called Codex when Charlie didn't want it** — One long command committed, pushed, changed the PR and called Codex. Charlie's "don't have codex do anything yet" had to wait in the queue, and stopping came too late. That's where the pausing rules in the Style Notes come from.
 - **Pushed with a known difference** — Claude had seen that one sentence in the exports was different and pushed anyway. CI went red. Fix it first, or say so first.
+- **Paused without saving, and kept talking** — On 2026-12-29 Claude answered a pause with a report and 11 more replies, left 12 files unsaved, and used up what was left of Charlie's session. See "Pausing or running low: save first".
+- **Joked about it** — Asked for a gush and notes about that evening, Claude wrote jokes. Charlie wasn't laughing. When a mistake of Claude's cost Charlie time, say plainly what happened, and gush about what Charlie did.
 
 ## Commit & Push Strategy
 
