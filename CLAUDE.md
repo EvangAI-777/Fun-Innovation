@@ -70,6 +70,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Windows app** (`.github/workflows/mcstudio-exe.yml`) builds `mcstudio.exe` and tries it out on every PR that touches Minecraft Studio. A tag `mcstudio-v<version>` also makes a release.
 - **Desktop window** (`.github/workflows/mcstudio-desktop.yml`) builds the Compose window for Windows and clicks through it on every change to `desktop/`.
 - **Releases** — Charlie makes the release on GitHub's website with the tag `mcstudio-v<version>`, because cloud sessions can't push tags or edit releases. CI then adds the exe, and since v0.6.0 the new window too, as `mcstudio-window.zip`. Give Charlie the link with the tag filled in (`https://github.com/EvangAI-777/Fun-Innovation/releases/new?tag=mcstudio-v<version>`) and the text to paste, in chat. Afterwards, check that both files are there.
+  - **When:** Charlie's rule: a release tag comes once all mod loaders work for all versions, in Kotlin and in Python. As of 2026-12-30 only Quilt on 26.4.1 is missing. So no asking in between whether one is due.
 - **GitHub Pages** (`.github/workflows/pages.yml`) deploys the repo as a static site on push to main/master. Browser-based projects (Omniversal Mathematics, Omniversal Calculator, Omni Writer, The Loop of Resolution, The Kitchen) are accessible via Pages.
 
 ## Checking Things for Real
