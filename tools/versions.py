@@ -4,7 +4,7 @@
     python3 tools/versions.py "The Kitchen" 0.4.0   gives a project a new version, everywhere
     python3 tools/versions.py --counts              counts the tests and corrects every place that names a count
 
-The check goes through every document and every script. It fails when a place is behind, when a changelog has no entry for the
+The check goes through every file with words in it. It fails when a place is behind, when a changelog has no entry for the
 version, when a version or a count stands somewhere that isn't listed here, the old ones too, and when a project is missing
 from the list. `make test-modular` runs it. What it leaves out is in UNVERSIONED and SKIP. When such a project gets updated, it comes in, in the same PR.
 
@@ -12,6 +12,7 @@ In the places, {v} is the version, {n} is a number of tests, {d} is another numb
 on the same card on the home page.
 """
 
+import collections
 import re
 import subprocess
 import sys
@@ -140,12 +141,20 @@ COUNTS = {
 }
 SUITES = ("GeoVox", "Roblox", "Originals", "AutoMuse", "Minecraft Studio", "Omniversal", "Modular")
 COUNTS["All"] = ([folder for suite in SUITES for folder in COUNTS[suite][0]], [
-    ("CLAUDE.md", "make test … suites ({n} tests)"), ("README.md", "\n{n} tests in 7 suites")])
+    ("CLAUDE.md", "make test … suites ({n} tests)"), ("README.md", "\n{n} tests in {d} suites")])
 # And the places that say how many files the tests are in
 FILES = {
     "AutoMuse": [(f"{AUTOMUSE}/MUSEME.md", "passing tests across {n} test files")],
     "Minecraft Studio": [(f"{STUDIO}/STUDYME.md", "passing tests across {n} test files")],
 }
+# How many suites there are, and what one kind of the calculator's tests adds up to
+SUITE_PLACES = [("CLAUDE.md", "Run all {n} test suites ("), ("README.md", " tests in {n} suites")]
+KINDS = (f"{OMNI}/Omniversal Calculator", f"{OMNI}/Omniversal Calculator/CALCULATEME.md", {
+    "TestStructure": "structural tests**", "TestRealArithmetic": "real arithmetic tests**", "TestComplexArithmetic": "complex arithmetic tests**",
+    "TestModularArithmetic": "modular arithmetic tests**", "TestMatrixOperations": "matrix tests**", "TestQuaternionArithmetic": "quaternion tests**",
+    "TestBooleanAlgebra": "boolean tests**", "TestTropicalArithmetic": "tropical tests**", "TestDualNumbers": "dual number tests**",
+    "TestOmnidirectionalTransforms": "omnidirectional tests** -- all 14 operators", "TestReceiveAndGraphStructure": "receive & graph structural tests**",
+    "TestExpressionParser": "expression parser tests**"})
 
 # Lines that are about one version for good, or about one count at that time. They stay when the version moves on
 HISTORY = (
@@ -158,7 +167,7 @@ HISTORY = (
     (f"{STUDIO}/Design/ROADMAP_1.0.md", "it goes out without it, as v0.6.1"), (f"{STUDIO}/STUDYME.md", "all 3,160 tests of the repo"),
     (f"{OMNI}/The Kitchen/STAYME.md", "taken to v0.3.0"), (f"{ROBLOX}/Ecosystem Survival/SETUP.md", "Before 1.1.0"),
     ("CLAUDE.md", "Fetch the v2.4 release notes"), (".github/workflows/mcstudio-exe.yml", "A tag such as mcstudio-v0.5.1"),
-    ("tests/modular/test_release.py", "mcstudio-v9.9.9"), ("tests/modular/test_versions.py", "v7.7.7"), ("tests/modular/test_versions.py", '("app.'), ("tests/modular/test_versions.py", '("App.'), ("tests/modular/test_versions.py", '("words", ["8 tests"'),
+    ("tests/modular/test_release.py", "mcstudio-v9.9.9"),
     (f"{AUTOMUSE}/MUSEME.md", "*new in v0.2.0*"), (f"{GEOVOX}/VOXELME.md", "**What's next (v0.4.0"),
     (f"{OMNI}/Omni Writer/WRITEME.md", "Version 2.2 by Claude"), (f"{OMNI}/Omni Writer/Omni Writer.json", '"version": "0.0.1"'),
     (f"{OMNI}/Omni Writer/tests/test_omni_writer.py", "#  v2.1.0 FEATURE"),
@@ -186,24 +195,31 @@ HISTORY = (
     (".github/workflows/mcstudio-exe.yml", "python-version:"), (".github/workflows/ci.yml", "python-version:"),
     (f"{STUDIO}/desktop/PICKME.md", "From v0.6.0 on"), (f"{STUDIO}/desktop/PICKME.md", "for the v0.6.0 release"),
 )
+# The Minecraft that a palette is for
+HISTORY += tuple((f"{GEOVOX}/{file}", '"version": "1.21"') for file in ("Design/ARCHITECTURE.md", *(
+    f"palettes/{name}.json" for name in ("elevation-overlay", "nether", "slope-overlay", "steampunk", "vanilla-survival"))))
 # Versions of other people's software that a project's documents name: loaders, build tools, libraries
 OTHERS = {
     "Minecraft Studio": """0.17.3 0.19.5 0.20.1 0.30.2 1.8.5 1.11.1 1.13.0 2.0.152 2.5.0 3.5.171 7.0.42 8.14.3 9.6.1 9.9.4 15.0.3 19.0.1 21.11.48
                            23.3.6 53.1.0 54.1.0 61.2.6 68.0.2""".split(),
     "The Kitchen": ["0.160.0"], "The Loop of Resolution": ["4.3.5"],
 }
-SKIP = re.compile(r"/vendor/|/Design/HISTORY\.md$|/three[.\w]*js$|vanilla_ids\.json$|^tools/versions\.py$")
+# The last two are this check and its test, which is full of made-up numbers
+SKIP = re.compile(r"/vendor/|/Design/HISTORY\.md$|/three[.\w]*js$|vanilla_ids\.json$|^tools/versions\.py$|^tests/modular/test_versions\.py$")
 MINECRAFTS = re.compile(r"1\.(1[2-9]|2\d)(\.|$)|2[5-9]\.")
 VERSION = r"\d+\.\d+\.\d+"
-ANY_COUNT = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)\*{0,2} (?:passing |automatic )?(?:tests?\b(?! suites| files)|test files\b)")
+# 8 tests, **12** unit tests, 9 test files, 7 suites, and Tests: 8. A bare number in a table about tests is in counted()
+ANY_COUNT = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)\*{0,2} (?:(?:[A-Za-z&][\w-]* ){0,3}(?:tests|test files|(?:test )?suites)|(?:[a-z][\w-]* )?test)\b"
+                       r"|\btests?\**(?::| =)\** ?\**(\d[\d,]*)(?![\d.])", re.IGNORECASE)
+CELL = re.compile(r"(?<=\|) *\**(\d{1,3}(?:,\d{3})+|\d+)\** *(?=\|)")
 # "version": "1.2.3", __version__ = '1.2.3', version: str = "1.2.3", version "1.2.3"
 # The whole word, or the end of APP_VERSION and appVersion, but not of "conversion"
 CALLED = r"""(?:\w*(?:_|(?<=[a-z])(?=V)))?(?i:version)\w*(?:["']?\s*:\s*[a-z]+)?[\s"'`:=|*<>{\[-]{1,12}"""
 # 1.2.3, and the short one: v1.2, version 1.2, "version": "1.2"
 ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|{CALLED})(\d+\.(?:\d+|x))(?!\.?\d))")
 CALLED_VERSION = re.compile(r"(?<!\w)" + CALLED + "$")
-DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec")
-SCRIPTS = r"\.(html|py|kts?|java|js|luau|json|yml|toml|txt|spec|properties)$|(^|/)Makefile$"
+DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec", ".yml", ".yaml")
+CODE = (".py", ".kt", ".kts", ".java")
 
 
 def text(file):
@@ -264,8 +280,34 @@ def allowed(file, content, places):
 
 
 def documents(files):
-    """Every file with words in it, but the vendored ones and the old plans."""
-    return ((file, text(file)) for file in files if (file.endswith(".md") or re.search(SCRIPTS, file)) and not SKIP.search(file))
+    """Every file with words in it, whatever it's called, but the vendored ones and the old plans."""
+    for file in files:
+        if not SKIP.search(file):
+            try:
+                content = text(file)
+            except UnicodeDecodeError:
+                continue
+            if "\0" not in content:
+                yield file, content
+
+
+def is_minecraft(file, number, before, called):
+    """A number is a Minecraft version where the game is the subject, but not where something says it's its own version."""
+    if not MINECRAFTS.match(number) or not (file.startswith("Minecraft Innovations/") or file in SHARED):
+        return False
+    return not called or file.endswith(CODE) or bool(re.search(r"(?i)(?:(?:minecraft|mc|pack)[ _]?version|versions)\W{0,12}$", before))
+
+
+def counted(content):
+    """Every count of tests: where the number starts and ends, and the words around it"""
+    for m in ANY_COUNT.finditer(content):
+        yield *m.span(m.lastindex), m[0]
+    for table in re.finditer(r"(?:^\|.*(?:\n|$))+", content, re.MULTILINE):
+        head = table[0].split("\n", 1)[0]
+        for row in re.finditer(r"^\|.*$", table[0], re.MULTILINE):
+            if re.search(r"(?i)\b(?:tests?|make test[\w-]*)\b", head + row[0]):
+                for m in CELL.finditer(row[0]):
+                    yield table.start() + row.start() + m.start(1), table.start() + row.start() + m.end(1), row[0].strip()[:80]
 
 
 def check_versions():
@@ -286,12 +328,13 @@ def check_versions():
         owner = next((name for name, (folder, *_) in PROJECTS.items() if file.startswith(folder + "/")), None)
         for m in ANY_VERSION.finditer(content):
             number = m[1] or m[2]
-            if (any(start <= m.start(m.lastindex) and m.end() <= end for start, end in spans) or MINECRAFTS.match(number)
+            before = content[content.rfind("\n", 0, m.start()) + 1:m.start(m.lastindex)]
+            called = bool(m[2] or m[0][0] == "v" or CALLED_VERSION.search(before))
+            if (any(start <= m.start(m.lastindex) and m.end() <= end for start, end in spans) or is_minecraft(file, number, before, called)
                     or number in OTHERS.get(owner, ())):
                 continue
             # In a script a plain 1.2.3 can be anything. A v1.2.3 is one of ours, and so is what's called a version
-            if (m[2] or m[0][0] == "v" or file in SHARED or (owner and file.endswith(DOCUMENTS))
-                    or CALLED_VERSION.search(content, content.rfind("\n", 0, m.start()) + 1, m.start())):
+            if called or file in SHARED or (owner and file.endswith(DOCUMENTS)):
                 line = content.count("\n", 0, m.start()) + 1
                 problems.append(f"{file}:{line}: {m[0].strip()} isn't in tools/versions.py. Is it a place to keep current, or history?")
     folders = {"/".join(file.split("/")[:2]) for file in files if file.count("/") > 1 and " INNOVATIONS/" in file.upper()}
@@ -306,12 +349,17 @@ def count(folder):
     collected = re.search(r"^(\d+) tests? collected", result.stdout, re.MULTILINE)
     if result.returncode or not collected:
         sys.exit(f"The tests in {folder} can't be counted:\n{result.stdout[-1500:]}{result.stderr[-500:]}")
-    return int(collected[1]), len(set(re.findall(r"^(\S+\.py)::", result.stdout, re.MULTILINE)))
+    kinds = collections.Counter(re.findall(r"^\S+\.py::(\w+)::", result.stdout, re.MULTILINE))
+    return int(collected[1]), len(set(re.findall(r"^(\S+\.py)::", result.stdout, re.MULTILINE))), kinds
 
 
 def counts():
     """Every number that has to do with tests: (its places, the number, what it is)"""
     each = {folder: count(folder) for folder in COUNTS["All"][0]}
+    yield SUITE_PLACES, len(SUITES), "the number of suites"
+    folder, file, kinds = KINDS
+    for kind, words in kinds.items():
+        yield [(file, f"- **{{n}} {words}")], each[folder][2][kind], f"the number of tests in {kind}"
     for suite, (folders, places) in COUNTS.items():
         yield places, sum(each[folder][0] for folder in folders), f"the number of tests of {suite}"
         if suite in FILES:
@@ -319,15 +367,16 @@ def counts():
 
 
 def check_new_counts():
-    problems, places = [], [place for own in [*(own for _, own in COUNTS.values()), *FILES.values()] for place in own]
+    problems, places = [], [place for own in [*(own for _, own in COUNTS.values()), *FILES.values(), SUITE_PLACES] for place in own]
+    places += [(KINDS[1], f"- **{{n}} {words}") for words in KINDS[2].values()]
     for file, content in documents(tracked()):
         spans = allowed(file, content, places)
         if file.endswith("CALCULATEME.md"):
             spans.append((content.index("# Changelog"), len(content)))
-        for m in ANY_COUNT.finditer(content):
-            if not any(start <= m.start(1) and m.end(1) <= end for start, end in spans):
-                line = content.count("\n", 0, m.start()) + 1
-                problems.append(f"{file}:{line}: \"{m[0]}\" isn't in tools/versions.py. Is it a place to keep current, or history?")
+        for first, last, words in counted(content):
+            if not any(start <= first and last <= end for start, end in spans):
+                line = content.count("\n", 0, first) + 1
+                problems.append(f"{file}:{line}: \"{words}\" isn't in tools/versions.py. Is it a place to keep current, or history?")
     return problems
 
 
@@ -348,10 +397,11 @@ def main(arguments):
             write(*place, version)
     elif arguments:
         sys.exit(__doc__)
-    problems = check_versions() + check_counts()
+    every = list(counts())
+    problems = check_versions() + [problem for each in every for problem in behind(*each)] + check_new_counts()
     if problems:
         sys.exit("\n".join(problems))
-    print(f"All {len(PROJECTS)} versions and {len(COUNTS)} test counts are the same everywhere")
+    print(f"All {len(PROJECTS)} versions and {len(every)} test counts are the same everywhere")
 
 
 if __name__ == "__main__":

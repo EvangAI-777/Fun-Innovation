@@ -26,7 +26,7 @@ def test_every_test_count_is_current():
 @pytest.fixture
 def copy(tmp_path, monkeypatch):
     """The files that hold versions, in a folder where a test may change them."""
-    files = [file for file in versions.tracked() if file.endswith((".md", ".html", ".toml", ".kts", "__init__.py"))]
+    files = [file for file in versions.tracked() if file.endswith((".md", ".html", ".toml", ".kts", ".json", "__init__.py"))]
     for file in files:
         (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / file, tmp_path / file)
@@ -73,13 +73,33 @@ def test_notices_what_a_new_version_left_behind(copy, name, how):
     assert len(left) == 1 and number in left[0]
 
 
-@pytest.mark.parametrize("words", ["8 tests", "1 test", "**12** tests", "3 passing tests", "9 test files", "1,234 tests"])
+@pytest.mark.parametrize("words", ["8 tests", "1 test", "**12** tests", "3 passing tests", "9 test files", "1,234 tests",
+                                   "8 unit tests", "9 brand new tests", "3 suites", "4 test suites", "Tests: 8", "**Tests:** 8"])
 def test_notices_new_counts(copy, words):
     assert versions.check_new_counts() == []
     file = f"{versions.GEOVOX}/VOXELME.md"
     with open(copy / file, "a", encoding="utf-8") as document:
         document.write(f"\nThere are {words} here\n")
     assert len(versions.check_new_counts()) == 1
+
+
+@pytest.mark.parametrize("table", [
+    "| Suite | Tests | Run with |\n|---|---|---|\n| **New** | 88 | `make new` |",
+    "| New | What it covers | 88 | `make test-new` |", "| New tests | **88** |",
+])
+def test_notices_a_count_in_a_table(copy, table):
+    """As in the README, where only the head of the table says what the number is."""
+    with open(copy / "README.md", "a", encoding="utf-8") as document:
+        document.write(f"\n{table}\n\n| Layer | Size |\n|---|---|\n| Stone | 77 |\n")
+    problems = versions.check_new_counts()
+    assert len(problems) == 1 and "88" in problems[0]
+
+
+def test_the_calculators_kinds_of_tests_are_counted():
+    kinds = {what: (places, number) for places, number, what in versions.counts()}
+    for kind in versions.KINDS[2]:
+        places, number = kinds[f"the number of tests in {kind}"]
+        assert versions.behind(places, number, kind) == [] and len(versions.behind(places, number + 1, kind)) == 1
 
 
 def test_notices_new_places_and_projects(copy, monkeypatch):
@@ -99,6 +119,8 @@ def test_notices_new_places_and_projects(copy, monkeypatch):
     # The short ones, and written tightly
     ("app.json", '{"version":"7.7"}'), ("app.js", "const APP_VERSION='7.7';"), ("app.py", '__version__="7.7"'), ("app.md", "| **Version** | 7.7 |"),
     ("app.yml", "version: 7.7"), ("app.js", "const appVersion = '7.7';"),
+    # Files that no list of endings would have had
+    ("app.yaml", "version: 7.7"), ("app.cfg", "version = 7.7"), ("app.sh", 'VERSION="7.7"'), ("app.css", "/* Version 7.7 */"), ("VERSION", "v7.7.7"),
 ])
 def test_notices_a_version_in_every_kind_of_file(copy, monkeypatch, name, words):
     files = [f"{folder}/{name}" for folder, *_ in versions.PROJECTS.values()]
@@ -114,3 +136,17 @@ def test_a_conversion_is_no_version(copy, monkeypatch):
     (copy / file).write_text("# conversion 2.0, inversion 7.7, an inversion = '7.7'\nconversion = '7.7.7'\n", encoding="utf-8")
     monkeypatch.setattr(versions, "tracked", lambda known=versions.tracked(): [*known, file])
     assert versions.check_versions() == []
+
+
+def test_only_minecrafts_own_versions_look_like_minecraft(copy, monkeypatch):
+    """1.20.1 is a Minecraft. A project that says it's version 1.20.1 is a project with a version."""
+    own = {f"{folder}/{name}": words for folder, *_ in versions.PROJECTS.values() for name, words in (
+        ("app.yml", "version: 1.20.1"), ("app.json", '{"version": "1.21.4"}'), ("NEW.md", "Now with v1.20.1"), ("app.toml", 'version = "26.4.1"'))}
+    own[f"{versions.AUTOMUSE}/OTHER.md"] = "It's 1.20.1 today"
+    game = {f"{versions.STUDIO}/{name}": words for name, words in (
+        ("RUNS.md", "Runs on 1.20.1 and 26.4.1"), ("ON.md", "Minecraft version 1.21.4"), ("mc.json", '{"mc_version": "1.21.4"}'),
+        ("app.py", 'if version == "1.20.1":'))}
+    for file, words in {**own, **game}.items():
+        (copy / file).write_text(words + "\n", encoding="utf-8")
+    monkeypatch.setattr(versions, "tracked", lambda known=versions.tracked(): [*known, *own, *game])
+    assert {problem.split(":1: ")[0] for problem in versions.check_versions()} == set(own)

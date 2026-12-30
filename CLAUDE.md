@@ -34,14 +34,14 @@ AGENTS.md                 — What Codex reads by itself: the rules here, and wh
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3262 tests)
+make test             # Run all 7 test suites (3278 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (210 tests)
+make test-modular     # Every project works when pulled out on its own (226 tests)
 make versions         # Every version and test count is the same everywhere (also part of test-modular)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
@@ -221,7 +221,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 ### The Codex Standard in Fun-Innovation
 
 - **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
-- **Versions (5.4):** `python3 tools/versions.py` checks all of them, and every test count. It's in `make test-modular`, so CI goes red when one is behind. Charlie's, on 2026-12-30: every single one, nothing skipped. It opens every document and every script of this repository, and a number that isn't in its list is a mistake, whether it's current or an old one that was left behind. A line about the past goes into `HISTORY` there, a loader's or a library's version into `OTHERS`.
+- **Versions (5.4):** `python3 tools/versions.py` checks all of them, and every test count. It's in `make test-modular`, so CI goes red when one is behind. Charlie's, on 2026-12-30: every single one, nothing skipped. It opens every document and every script of this repository (every file with words in it, whatever it's called), and a number that isn't in its list is a mistake, whether it's current or an old one that was left behind. A line about the past goes into `HISTORY` there, a loader's or a library's version into `OTHERS`.
   - **Not checked on purpose, for now:** the original projects in `INVALID_REQUEST` and OvertaleRPG have no version (`UNVERSIONED` there), and Minecraft Studio's `Design/HISTORY.md`, its list of Minecraft's own names, and the libraries in `vendor/` aren't opened (`SKIP`). Charlie's, on 2026-12-30: something left out like this is to be changed when that project gets updated. In the PR that updates it, take it off `UNVERSIONED` or `SKIP`, give it its places in `PROJECTS` and `COUNTS`, and change this note.
 - **Tests (3):** in the project's own `tests/` folder. What has to run for real is in "Checking Things for Real".
 - **Docs (4):**
