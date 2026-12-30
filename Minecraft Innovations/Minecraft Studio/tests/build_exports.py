@@ -647,6 +647,11 @@ def main() -> int:
     parser.add_argument("--data", action="store_true", help="only run the Java data generation")
     parser.add_argument("--window", type=Path, metavar="FOLDER", help="try the exports that the Kotlin window's --check left in this folder")
     args = parser.parse_args()
+    unknown = [target for target in args.targets if target not in TARGETS]
+    if unknown:
+        parser.error(f"unknown: {', '.join(unknown)}. Pick from: {', '.join(TARGETS)}")
+    if args.window and not (args.window / "mod.json").is_file():
+        parser.error(f"no exports in {args.window}. Make them first: StudioCompose --check {args.window}")
     global WINDOW
     WINDOW = args.window
     out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
