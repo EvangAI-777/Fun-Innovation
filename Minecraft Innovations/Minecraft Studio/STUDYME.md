@@ -202,6 +202,8 @@ As of 2026-12-30, 1.21.11 and 26.4.1 are through for every loader that has them:
 
 At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped: the server check of Fabric, NeoForge and Quilt on 1.20.4. It's the crafter again ("The crafter that wasn't there yet"), from the other side. The window exports one and the same mod for every version, with a crafter in every hall. The check counts blocks with Python's test mod, which leaves the crafters out on 1.20.4, and those three servers have the experiment switched on. So the village has crafters, and the list says air. Next: with `--window` the check gets its list from the window's own mod, and these run again.
 
+That's in since 01:24 UTC. Fabric and NeoForge pass on 1.20.4 with it. Forge on 1.20.4 had passed without it, because its test server has the experiment off, and there the check expects air. Quilt, Forge and Architectury on 1.20.4 are running again with it.
+
 Charlie asked whether that really means every check. The list for this round, before its PR:
 
 - all 25 pairs of loader and version, each with data, server and game window
