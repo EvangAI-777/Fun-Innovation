@@ -162,6 +162,23 @@ def test_only_minecrafts_own_versions_look_like_minecraft(copy, monkeypatch):
     assert {problem.split(":1: ")[0] for problem in versions.check_versions()} == set(own)
 
 
+def test_a_loaders_number_is_not_a_projects_own_version(copy, monkeypatch):
+    """9.9.4 is Gradle's in Minecraft Studio. A line that says the Studio is version 9.9.4 still has to be noticed."""
+    own, other = {}, {}
+    for owner, numbers in versions.OTHERS.items():
+        folder, tool = versions.PROJECTS[owner][0], {"The Kitchen": "three.js", "The Loop of Resolution": "tailwindcss"}.get(owner, "Gradle")
+        for n, number in enumerate(numbers):
+            for name, words in (("a.py", f'__version__ = "{number}"'), ("a.kt", f'const val VERSION = "{number}"'), ("a.json", f'{{"version": "{number}"}}'),
+                                ("a.toml", f'version = "{number}"'), ("a.md", f"| **Version** | {number} |"), ("b.md", f"Now with v{number}")):
+                own[f"{folder}/{n}{name}"] = words
+            for name, words in (("c.py", f'GRADLE_VERSION = "{number}"'), ("c.md", f"{tool} v{number}"), ("d.md", f"It's built with {number}")):
+                other[f"{folder}/{n}{name}"] = words
+    for file, words in {**own, **other}.items():
+        (copy / file).write_text(words + "\n", encoding="utf-8")
+    monkeypatch.setattr(versions, "tracked", lambda known=versions.tracked(): [*known, *own, *other])
+    assert {problem.split(":1: ")[0] for problem in versions.check_versions()} == set(own)
+
+
 @pytest.mark.parametrize("name", versions.PROJECTS)
 def test_changes_nothing_when_a_place_is_gone(copy, name):
     """It used to change the other places first, and to stop halfway when the one that decides was gone."""

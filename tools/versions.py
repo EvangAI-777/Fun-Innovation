@@ -204,6 +204,8 @@ OTHERS = {
                            23.3.6 53.1.0 54.1.0 61.2.6 68.0.2""".split(),
     "The Kitchen": ["0.160.0"], "The Loop of Resolution": ["4.3.5"],
 }
+# What these numbers belong to. When something is called a version and none of them is named before it, it's the project's own
+TOOLS = re.compile(r"(?i)gradle|loom|loader|forge|fabric|quilt|architectury|shadow|kotlin|compose|three|tailwind")
 # The last two are this check and its test, which is full of made-up numbers
 SKIP = re.compile(r"/vendor/|/Design/HISTORY\.md$|/three[.\w]*js$|vanilla_ids\.json$|^tools/versions\.py$|^tests/modular/test_versions\.py$")
 MINECRAFTS = re.compile(r"1\.(1[2-9]|2\d)(\.|$)|2[5-9]\.")
@@ -363,7 +365,7 @@ def check_versions():
             before = content[content.rfind("\n", 0, m.start()) + 1:m.start(m.lastindex)]
             called = bool(m[2] or m[0][0] in "vV" or CALLED_VERSION.search(before))
             if (any(start <= m.start(m.lastindex) and m.end() <= end for start, end in spans) or is_minecraft(file, number, before, called)
-                    or number in OTHERS.get(owner, ())):
+                    or (number in OTHERS.get(owner, ()) and (not called or TOOLS.search(before)))):
                 continue
             # In a script a plain 1.2.3 can be anything. A v1.2.3 is one of ours, and so is what's called a version
             if called or file in SHARED or (owner and file.endswith(DOCUMENTS)):
