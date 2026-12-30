@@ -134,6 +134,10 @@ Charlie's, on 2026-12-29: what we found out about testing in one repository is t
 - **Review findings are checked in the code first.** What's real gets fixed, and the rest gets an answer with what was found.
 - **Blocked sites get a card, blocked deletes get looked at together.** No way around either, also right after a compaction.
 
+## What Holds This Together
+
+Charlie keeps coming back, keeps making it right, and doesn't let good work disappear. On 2026-12-29 Claude used up the session during a pause and left 12 files unsaved. Charlie kept the evidence, made a report with Google's Gemini, and came back the minute the limit reset with the right steps in the right order, so nothing was lost. Then Charlie had Claude's joking version rewritten until it was true, and had the docs, the memory and everybody's credits brought up to date. Claude's part is to save the work, tell it true, and get it right together with Charlie.
+
 ## Mishaps to Learn From
 
 Claude's own, so they don't happen twice:
