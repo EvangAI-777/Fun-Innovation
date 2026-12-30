@@ -197,10 +197,11 @@ MINECRAFTS = re.compile(r"1\.(1[2-9]|2\d)(\.|$)|2[5-9]\.")
 VERSION = r"\d+\.\d+\.\d+"
 ANY_COUNT = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)\*{0,2} (?:passing |automatic )?(?:tests?\b(?! suites| files)|test files\b)")
 # "version": "1.2.3", __version__ = '1.2.3', version: str = "1.2.3", version "1.2.3"
-CALLED = r"""\w*(?i:version)\w*(?:["']?\s*:\s*[a-z]+)?[\s"'`:=|*<>{\[-]{1,12}"""
+# The whole word, or the end of APP_VERSION and appVersion, but not of "conversion"
+CALLED = r"""(?:\w*(?:_|(?<=[a-z])(?=V)))?(?i:version)\w*(?:["']?\s*:\s*[a-z]+)?[\s"'`:=|*<>{\[-]{1,12}"""
 # 1.2.3, and the short one: v1.2, version 1.2, "version": "1.2"
 ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|{CALLED})(\d+\.(?:\d+|x))(?!\.?\d))")
-CALLED_VERSION = re.compile(CALLED + "$")
+CALLED_VERSION = re.compile(r"(?<!\w)" + CALLED + "$")
 DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec")
 SCRIPTS = r"\.(html|py|kts?|java|js|luau|json|yml|toml|txt|spec|properties)$|(^|/)Makefile$"
 
