@@ -210,6 +210,8 @@ All 75 were green, and there was still something in the logs. Quilt Loader said 
 
 **Those 12 are through since 02:10 UTC on 2026-12-30.** Quilt on 1.20.4, 1.21.3, 1.21.4 and 1.21.11, each with data, server and game window, all passed, and Quilt's line is gone from all 12 logs. Still to do for them: their new pictures next to the ones from before the fix, and then all of `make test` once more, because the fix came after the last full run.
 
+Both are done, too. The 44 new pictures show the same as the 44 from before the fix: only the particles and the recipe that pops up first land differently, and in the End the advancement is in the picture now. And all 3,160 tests of the repo pass.
+
 Charlie asked whether that really means every check. The list for this round, before its PR:
 
 - all 25 pairs of loader and version, each with data, server and game window
