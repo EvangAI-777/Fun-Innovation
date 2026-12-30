@@ -67,6 +67,7 @@ GitHub's computers have no real graphics card, and each number is from one run. 
 - `tools/save_mods.py` asks Python what becomes of 3,292 mods, most of them with something missing or wrong. A test has Kotlin do the same ones. With `--all` it's 9,372. The two differ in one thing: Python lets a `null` pass in many places where it means nothing, and Kotlin says which one it is.
 - `tools/save_exports.py` has Python export those mods, each for another loader and Minecraft version, and the example mod for all of them. A test has Kotlin make the same files: every line, every pixel and every structure. If something is different, `--files` saves the files too, and then the test says which line it is. With `--everywhere` every mod goes to every loader and version. On 2026-12-29, when 1.21.11 and 26.4.1 came to the window, that was 96,696 exports, and all of them were the same.
 - `--check` also exports the example mod from the window itself, for every loader and every Minecraft version. When a loader doesn't have a version, the window has to say so and make no files.
+- Those exports go into the real game as well, since 2026-12-30: `python tests/build_exports.py --window some_folder`, from the Studio's folder, builds them and runs their data, server and game window. How far it is stands in `STUDYME.md`, under "Checked against the real game".
 
 Layer 4 goes in four steps:
 
@@ -85,4 +86,4 @@ With Java 21 and Gradle 9.9: `gradle :compose:run`, `gradle :shared:test` for th
 
 ---
 
-*Both windows built by Claude (Opus 5.6), and picked by Charlie, December 2026. Minecraft 1.21.11 and 26.4.1 came to the window by the same two, December 2026. Made with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains.*
+*Both windows built by Claude (Opus 5.6), and picked by Charlie, December 2026. Minecraft 1.21.11 and 26.4.1 came to the window by the same two, December 2026. So did the round that plays the window's exports in real Minecraft, on every version. Made with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains.*

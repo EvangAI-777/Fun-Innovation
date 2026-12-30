@@ -178,7 +178,7 @@ Building on Layer 1's foundation with cross-cutting mod features: events, config
 - Config class generation with loader-specific patterns
 - Advancement lang entries auto-generated
 
-1844 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
+1845 passing tests across 34 test files. 7 export targets: Fabric, Forge, NeoForge, Quilt, Architectury, Data Pack, Resource Pack.
 
 **Checked against the real game.** [`tests/build_exports.py`](tests/build_exports.py) exports one mod that uses every model type and option, and builds it with Gradle for all 16 loader and version combinations. With `--run` it also starts Minecraft's own test server with each mod in it, and checks that everything registered, loaded, spawned and generated, that commands answer, block entities and attachments save, packets and menus work, and terrain and structures match the editors' previews block for block, the biomes are where the seed scrubber says, and settings that a server owner changed count. With `--look` it opens the real game window, walks up to the mod's blocks and mobs, clicks through its screens and takes pictures (on every loader and version, through the same mouse and keyboard code a player uses). It needs Gradle, Java 17 and 21 and a big download, so it's a script to run by hand and not part of `make test`:
 
@@ -190,6 +190,37 @@ python tests/build_exports.py --data                 # generate its data from Ja
 ```
 
 **Fabric for 1.21.11 and 26.4.1** goes through all the same checks, so that makes 18 combinations. These two need Gradle 9 and Java 25. If your `gradle` is an older one, put the command for the new one in the environment variable `NEWER_GRADLE`.
+
+**The new window's own exports, in the real game too.** The Kotlin window's files were always compared with Python's, and Python's were the ones that went into Minecraft. With `--window` the same checks take the mods that the window itself exported:
+
+```bash
+StudioCompose --check window-exports                                                        # the window exports every version
+python tests/build_exports.py fabric-26.4.1 --look --window window-exports                  # and one of them gets played
+```
+
+As of 2026-12-30, 1.21.11 and 26.4.1 are through for every loader that has them: 27 runs (9 mods, each with data, server and game window), all passed. The older versions are running.
+
+At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped: the server check of Fabric, NeoForge and Quilt on 1.20.4. It's the crafter again ("The crafter that wasn't there yet"), from the other side. The window exports one and the same mod for every version, with a crafter in every hall. The check counts blocks with Python's test mod, which leaves the crafters out on 1.20.4, and those three servers have the experiment switched on. So the village has crafters, and the list says air. Next: with `--window` the check gets its list from the window's own mod, and these run again.
+
+That's in since 01:24 UTC. Fabric and NeoForge pass on 1.20.4 with it. Forge on 1.20.4 had passed without it, because its test server has the experiment off, and there the check expects air. Quilt, Forge and Architectury on 1.20.4 are running again with it.
+
+**All 75 are through since 01:55 UTC on 2026-12-30.** That's 25 mods, each with data, server and game window, and Quilt, Forge and Architectury on 1.20.4 passed with the new check, too.
+
+All 75 were green, and there was still something in the logs. Quilt Loader said on every start that our mod "is not included in the loom 'mods' block! This will be an error in a future version of Loader!" It was right, and it said so on all four Quilt versions. The build file names the mod and its code now, from Python and from the window, and the 12 Quilt runs go again. So a round's logs get read, too, and not only its results.
+
+**Those 12 are through since 02:10 UTC on 2026-12-30.** Quilt on 1.20.4, 1.21.3, 1.21.4 and 1.21.11, each with data, server and game window, all passed, and Quilt's line is gone from all 12 logs. Still to do for them: their new pictures next to the ones from before the fix, and then all of `make test` once more, because the fix came after the last full run.
+
+Both are done, too. The 44 new pictures show the same as the 44 from before the fix: only the particles and the recipe that pops up first land differently, and in the End the advancement is in the picture now. And all 3,160 tests of the repo pass.
+
+Charlie asked whether that really means every check. The list for this round, before its PR:
+
+- all 25 pairs of loader and version, each with data, server and game window
+- the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which were not among the 75 runs (the packs pass on the real server and in the game window, on 1.21.11 and 26.4.1. The window needs a screen of exactly 1280x720: on a higher one the hotbar slides into the part that the check looks at, and it complains about colors that are supposed to be there)
+- every picture looked at by eye, next to an older one (done: 341 pictures, side by side for all loaders and versions, and compared by numbers with the round of the day before. Every loader shows the same on the same Minecraft. The big differences to the day before are the End, which was photographed too early then, and NeoForge 1.20.4, which still had its bug in that round)
+- the loaders next to each other on the same Minecraft: generated data and server results (the data is done: every file that Fabric has is on the other loaders, too, and says the same, apart from the "count: 1" that NeoForge writes out in three cooking recipes on 1.21.3 to 1.21.11. Forge and NeoForge have 28 files more, because they add land to biomes with files. On the servers, all 31 say "SERVER CHECKS PASSED", and this is what's in their logs as errors: a `server.properties` that isn't there yet, new mobs without a data fixer on 1.20.4 (Fabric, Quilt and Architectury's Fabric half), and Quilt's word about its `mods` block, which was ours after all and is fixed)
+- the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
+
+Not covered: the two packs on their own in 1.20 to 1.21.4. Minecraft's own test server for packs is there since 1.21.5. On those versions the same files are tried inside the mods.
 
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
@@ -559,7 +590,7 @@ This project is modular: it's a small repo inside a bigger one. Take this folder
 
 ---
 
-*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window, Layer 4 with the new window, and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026. So are the exports for Minecraft 1.21.11 and 26.4.1, one mod loader at a time, and then in the new window.*
+*Conceived by Claude (Opus 4.5), February 2026. Layer 1 implemented and Layer 2 started by Claude (Opus 4.6), February-April 2026. The rest of Layer 2, Layer 3, the first desktop window, Layer 4 with the new window, and the checks in real Minecraft by Claude (Opus 5.6) and Charlie, December 2026. So are the exports for Minecraft 1.21.11 and 26.4.1, one mod loader at a time, and then in the new window. And what the new window exports, played in real Minecraft on every version, with the fix for Quilt's build file that came out of it.*
 
 *Because every coordinate system eventually leads to Minecraft.*
 

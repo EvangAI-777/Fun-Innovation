@@ -41,6 +41,18 @@ class QuiltExporter(FabricExporter):
             return f"org.quiltmc.quilted-fabric-api:quilted-fabric-api:{self.pins['qfapi']}"
         return super()._api_artifact()
 
+    def _named_code(self) -> str:
+        return f"""
+// Tells Quilt which code belongs to the mod
+loom {{
+    mods {{
+        register('{self.project.mod_id}') {{
+            sourceSet 'main'
+        }}
+    }}
+}}
+"""
+
     def _entrypoints(self) -> dict[str, list[str]]:
         points = super()._entrypoints()
         if self._own_library:

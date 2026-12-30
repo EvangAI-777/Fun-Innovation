@@ -8,6 +8,9 @@ runs ClientChecks.java there and leaves screenshots (on a machine without a scre
 and 21, and downloads Minecraft, so it isn't part of the normal test run. With --data it runs the Java data
 generation of an export, and compares what comes out with the JSON files that the export had from the start.
 
+With --window FOLDER nothing is exported here: the projects come from the Kotlin window, out of the folder that its own
+``--check FOLDER`` left behind. Its example mod is this test mod, so everything above works on them the same way.
+
 Minecraft 1.21.11 and up needs Gradle 9 and Java 25. If your ``gradle`` is an older one, put the command for the new
 one in the environment variable NEWER_GRADLE.
 """
@@ -33,12 +36,14 @@ from mcstudio.codegen.newer_java import newer_java
 from mcstudio.export.base import EXPORTERS, export_project
 from mcstudio.export.java_mod import NEWER_GRADLE_VERSION, JavaModExporter
 from mcstudio.model.loot import LootCondition, LootEntry, LootEntryType, LootFunction, LootPool, LootTable
+from mcstudio.model.project import ModProject
 from mcstudio.visual import EditSession, SeedScrubber, ServerSettings, StructureEditor, TerrainPreview
 from mcstudio.visual.particle import fly
 from newer_checks import newer_checks
 from update_vanilla_ids import java
 
 TERRAIN_SEED = 20260
+WINDOW: Path | None = None  # where the Kotlin window left its exports, when they are the ones to try
 
 TARGETS = [
     f"{name}-{version}"
@@ -197,12 +202,28 @@ def modules(root: Path) -> list[Path]:
     return [p.parent for p in sorted(root.glob("*/build.gradle")) if p.parent.name != "common"] or [root]
 
 
+def exported_project(loader: str, version: str) -> ModProject:
+    """The mod that's in the export, with the village that its Minecraft makes of it."""
+    if WINDOW is None:
+        return make_full_project(version)
+    # The window exports one and the same mod for every version, so that's the one to count with, not Python's
+    project = ModProject.load(WINDOW / "mod.json")
+    project.mc_version = version
+    if version == "1.20.1" or (loader, version) == ("forge", "1.20.4"):
+        # There is no crafter yet, or it's an experiment that this test server has switched off: the game puts air there
+        for piece in project.structure_pieces:
+            for spot, block in piece.blocks.items():
+                if block.startswith("minecraft:crafter"):
+                    piece.blocks[spot] = "minecraft:air"
+    return project
+
+
 def add_server_checks(root: Path, loader: str, version: str, shared: Path | None = None) -> None:
     """Put ServerChecks.java into an exported project, filled in for its loader and version.
 
     ``shared`` is the common module when ``root`` is a loader's module in an Architectury project.
     """
-    project, mc = make_full_project(version), McVersion(version)
+    project, mc = exported_project(loader, version), McVersion(version)
     fabric = loader in ("fabric", "quilt")
     new_forge = loader == "forge" and version != "1.20.1"
 
@@ -395,6 +416,15 @@ def add_server_checks(root: Path, loader: str, version: str, shared: Path | None
             f.write(NEWER_NEOFORGE_START)
 
 
+def export(project, loader: str, out: Path) -> Path:
+    """Export the test mod, or copy what the Kotlin window made of it."""
+    if WINDOW is None:
+        return export_project(project, loader, out)
+    root = out / f"{project.mod_id}-{loader}"
+    shutil.copytree(WINDOW / project.mc_version / loader / root.name, root, dirs_exist_ok=True)
+    return root
+
+
 def gradle(root: Path, log: Path, task: str) -> int:
     command, env = ["gradle"], dict(os.environ)
     if f"gradle-{NEWER_GRADLE_VERSION}-" in (root / "gradle/wrapper/gradle-wrapper.properties").read_text():
@@ -409,7 +439,7 @@ def gradle(root: Path, log: Path, task: str) -> int:
 def build(target: str, out: Path) -> str | None:
     """Build one export. Returns what went wrong, if anything."""
     loader, version = target.split("-")
-    root = export_project(make_full_project(version), loader, out / version)
+    root = export(make_full_project(version), loader, out / version)
     log = out / f"{target}.log"
     code = gradle(root, log, "build")
     if code:
@@ -432,7 +462,7 @@ def run(target: str, out: Path) -> str | None:
     for module in ("", "common", "fabric", "forge", "neoforge"):
         for old in ("src", "run"):
             shutil.rmtree(out / "run" / version / f"fullmod-{loader}" / module / old, ignore_errors=True)
-    root = export_project(make_full_project(version), loader, out / "run" / version)
+    root = export(make_full_project(version), loader, out / "run" / version)
     if loader == "architectury":
         problems = []
         for module in modules(root):
@@ -523,7 +553,7 @@ def data(target: str, out: Path) -> str | None:
     root = out / "data" / version / f"fullmod-{loader}"
     shutil.rmtree(root, ignore_errors=True)
     project = generation_project(version)
-    export_project(project, loader, out / "data" / version)
+    export(project, loader, out / "data" / version)
     module = root / "common" if loader == "architectury" else root
     folder = module / "src/main/resources/data/fullmod"
     made_by_java = sum(p.read_text().count(word) for p in (module / "src/main/java").rglob("datagen/*Provider.java") for word in (".save(output", "output.accept("))
@@ -553,7 +583,7 @@ def look(target: str, out: Path) -> str | None:
     for old in ("src", "run"):
         for folder in (root / old, *root.glob(f"*/{old}")):
             shutil.rmtree(folder, ignore_errors=True)
-    export_project(project, loader, out / "client" / version)
+    export(project, loader, out / "client" / version)
 
     java = (root / "common" if loader == "architectury" else root) / "src/main/java/com/fullmod/fullmod"
     registry = "lookupOrThrow" if mc.modern else "registryOrThrow"
@@ -615,7 +645,15 @@ def main() -> int:
     parser.add_argument("--run", action="store_true", help="also run the server checks")
     parser.add_argument("--look", action="store_true", help="only play in the game window (needs a display)")
     parser.add_argument("--data", action="store_true", help="only run the Java data generation")
+    parser.add_argument("--window", type=Path, metavar="FOLDER", help="try the exports that the Kotlin window's --check left in this folder")
     args = parser.parse_args()
+    unknown = [target for target in args.targets if target not in TARGETS]
+    if unknown:
+        parser.error(f"unknown: {', '.join(unknown)}. Pick from: {', '.join(TARGETS)}")
+    if args.window and not (args.window / "mod.json").is_file():
+        parser.error(f"no exports in {args.window}. Make them first: StudioCompose --check {args.window}")
+    global WINDOW
+    WINDOW = args.window
     out = args.out or Path(tempfile.mkdtemp(prefix="mcstudio-builds-"))
 
     failed = False

@@ -814,6 +814,17 @@ class TestQuiltExport:
             assert "org.quiltmc.loom" in gradle
             assert "quilt-loader" in gradle
 
+    def test_build_gradle_names_the_mod_and_its_code(self):
+        """Quilt Loader says on every start that this will be an error once, and only Quilt asks for it."""
+        for version in QuiltExporter.versions:
+            with tempfile.TemporaryDirectory() as td:
+                project = _make_project()
+                project.mc_version = version
+                block = "    mods {\n        register('testmod') {\n            sourceSet 'main'\n"
+                assert block in (export_project(project, "quilt", td) / "build.gradle").read_text(), version
+        with tempfile.TemporaryDirectory() as td:
+            assert "register('testmod')" not in (export_project(_make_project(), "fabric", td) / "build.gradle").read_text()
+
     def test_quilt_dispatch(self):
         p = _make_project()
         with tempfile.TemporaryDirectory() as td:

@@ -79,7 +79,11 @@ tasks.withType(JavaCompile).configureEach {{
     options.encoding = 'UTF-8'
     options.release = {self.mc.java}
 }}
-{self._data_run()}"""
+{self._named_code()}{self._data_run()}"""
+
+    def _named_code(self) -> str:
+        """Which code belongs to the mod. Only Quilt wants to be told."""
+        return ""
 
     def _data_run(self, into: str = "src/main/resources") -> str:
         """The run that generates data, and the task that uses it."""

@@ -24,6 +24,7 @@ OMNI INNOVATIONS/
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
 tests/modular/            — Pulls every project out on its own and tests it (each project's tests are in its own tests/ folder)
+AGENTS.md                 — What Codex reads by itself: the rules here, and what to look for in a review
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -32,14 +33,14 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3157 tests)
+make test             # Run all 7 test suites (3160 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
-make test-mcstudio    # Minecraft Studio tests (1844 tests)
+make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (106 tests)
+make test-modular     # Every project works when pulled out on its own (108 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -73,7 +74,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 ## Checking Things for Real
 
-- **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/build_exports.py` in its folder).
 - **Open it and use it** — Claude can compile a program, open it on a virtual screen and try it with real mouse clicks and keys. In Blended that let Claude see the crashes it was fixing. So when a doc says that something can't be tested here, or needs a person, check whether that's still true. If it isn't, try it, and write the new thing next to the old line.
 - **Blended's hands-on lists, too** — Charlie's, on 2026-12-29: whatever Blended's testing roadmaps left for Charlie to do on a build gets folded into what Claude does in a real build, "just like what we were doing with real tests for Minecraft". There it's `tests/python/blended_window_test.py`. When a list in one of our repos says "Charlie tries this", see whether Claude can try it first.
 - **The update cycle** — Tests, real builds, servers and windows, Claude trying it by mouse and keyboard, CI, and Codex. What still slips through, Charlie and Claude play live together and figure out. Charlie's words, on 2026-12-29.
@@ -101,13 +102,140 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Every type, every kind of issue** — Charlie's rule for Blended since 2026-12-29, fitted to this repo. When a problem turns up in one loader, export, Minecraft version or game, first make the whole table: all the loaders, versions, exports or games down the side, every kind of issue across the top. Check every box for real, fix all the gaps together, test them all, and only then push. Not one finding at a time.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
-- **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
+- **Merging** — Only when Charlie says so (Charlie's yes from 2026-12-28 covers every clean PR, until Charlie says to hold off), and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
 - **Check audit, right before every merge** — Charlie had to go back and tick boxes by hand, PR after PR. So the very last step before merging, on the newest commit: read the PR's description from GitHub, really do or check every box, tick the ones that are true, and save it. A box that can't be ticked gets fixed first, or gets a word about why next to it and is told to Charlie. Then `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -F -- '- [ ]'` has to come back empty. If it doesn't, don't merge.
-- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
+- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. Since 2026-12-30 that means the PR's branch: the waiting work is saved on GitHub on a side branch, so nothing exists only on the cloud machine. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
   - **With findings:** put the fixes and all the waiting work on the current PR, update its title and description, and send it to Codex again.
   - **Clean:** merge the current PR (when Charlie said to), then open a new PR with the waiting work.
   - **It's the same every time.** Charlie said yes to this routine for good on 2026-12-28, so a clean PR gets merged without asking again, unless Charlie says to hold off.
 - **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
+
+## The Codex Standard
+
+<!-- codex-standard:start. The same words in Fun-Innovation, Blended and Possibility. Change one, change all three, and the fingerprint in the check of each. -->
+
+Every change follows these steps, in this order, every time, whatever the size: code, docs, CI, a one-line fix. Ask at each step: *would Codex catch this?* Then catch it first. A step that doesn't apply is skipped on purpose, never by forgetting. Refer to items by number ("Codex Standard 3.2"). It's an item on the todo list before every commit, never after.
+
+It began in Blended, as a file of its own. Charlie made it the standard of all three repositories on 2026-12-30, in the file that every session reads first, because a rule in a separate file is a rule that gets missed. This part is the same, word for word, in Fun-Innovation, Blended and Possibility. When it changes in one, it changes in the other two as well, and a check in each repository notices when it doesn't. What's special to this repository comes right after it.
+
+### 0. Always
+
+Charlie's, on 2026-12-29: what we found out about testing in one repository is true in all three.
+
+- **Old information hides in test files, too.** When the docs get looked through, go through the tests with them: headers, comments, counts, test tools, workflows and templates. In Blended that led to shortcuts for things that were gone, in Possibility to seven wrong counts.
+- **Docs with every change.** Every doc a change touches is updated in the same PR, the docs about tests, roadmaps, versions, counts and the credit lines included. Which docs that is in this repository is step 4. Older words stay next to the new ones.
+- **Lists, tests and tables are never held back for Codex.** When something is found, the list, test or table it belongs to is updated right then, and saved on GitHub on the side branch while Codex reads. It goes into the current PR or the next one, and before a PR is merged, the side branch is checked for what still has to come along. "We don't want Codex to start over" is a reason to use the side branch, never a reason to leave something out or let it get lost.
+- **The order for every PR.** Since 2026-12-30: (1) all the testing is done and through; (2) the PR is finalized: the held work goes on, and the title, the description and the boxes say what really ran; (3) Codex; with findings, back to 1 on the same PR; (4) when it's clean, the check audit and the merge; (5) all the tests after merging: CI on main, the deploys, the live page, a build if one is due; (6) while those run, the next PRs are made ready from the work held on the branches. Nothing stays behind on a branch.
+- **What's held goes back with the findings.** When Codex comes back with findings, the fixes and everything held for that repository go onto that same PR. It gets a new title and description, and goes back to Codex. When Codex comes back clean, the check audit is run, the PR is merged, and what's held becomes the next PR.
+- **Pausing or running low: save first.** Set by Charlie on 2026-12-30. On the evening before, Charlie told Claude to pause. Claude left 12 changed files uncommitted on the cloud machine and answered with a long report. The stop hook, one check-in left unread and two finished runs then woke it 11 more times. It answered every time, reading about 325,000 tokens again for each, and the session was cut off at 9:10 PM, about 30 minutes before its reset. The rule comes from the report Charlie made about it with Google's Gemini.
+  - The moment Charlie says pause, or a session is running low: commit and push everything in all three repos, finished or not. "Don't do anything" means no new work, and saving still comes first.
+  - Then read what's waiting in the notifications, so it doesn't come back, delete the check-ins that are still set, and set no new ones until Charlie says go on.
+  - Then one short line: saved, and what's still running. No report.
+  - If something wakes Claude during the pause: no work, no status, one word at most.
+- **Memory with every step.** Claude's memory is updated when something is finished, merged or decided, not only at the end, and checked against the repo when it's read.
+- **The PR template says what we really do.** When a new kind of test or check joins the work, it gets a line in the template in the same PR.
+- **The template is run, not only filled in.** Right before every merge, on the newest commit: read the description from GitHub, really do or check each box, write the result next to it, tick it. None stays empty, and nothing gets merged before that.
+- **Skipped isn't passed.** Say what was skipped and why, and see whether what's missing can be installed.
+- **A new test has to fail on the old code.** If it passes there, it checks nothing.
+- **"Flaky" isn't a cause.** When a check fails now and then, find out why before running it again.
+- **Open the finished thing and use it.** "Successful" isn't proof. Claude opens it, clicks, types and looks at the pictures, also for what a list leaves to Charlie.
+- **Every type for every kind of issue.** The whole table first, then all the fixes together, then all the tests, then the push.
+- **Review findings are checked in the code first.** What's real gets fixed, and the rest gets an answer with what was found.
+- **Blocked sites get a card, blocked deletes get looked at together.** No way around either, also right after a compaction.
+
+### 1. Start
+
+- **1.1 Branch.** `git fetch origin main`. If the session branch already merged, restart it from `origin/main` before writing anything: commits on a merged branch never reach `main`. If its PR is still open, keep committing to it.
+- **1.2 Todo list.** Three or more steps means a list, one item per step, marked done the moment it's done. This process is one of the items.
+- **1.3 Read before editing.** Read a whole file before editing it if it's longer than ~200 lines. Edit one logical section at a time. Revert a botched edit instead of fixing forward.
+- **1.4 Write accurately, everywhere.** This covers everything written: chat replies, commit messages, PR descriptions, review replies, comments and docs. Check each factual claim against its source before writing it: the commit, the diff, the log or screenshot, the record in the docs, Charlie's actual words. Quote verbatim. Don't round up: if a build verified three of five findings, say three. Don't embellish: an emoji isn't a grin. Say plainly what isn't verified or wasn't run. Screenshots, logs and crash logs are the ground truth. When a mistake of Claude's cost Charlie something, say what happened, without jokes. Historical records stay as written.
+
+### 2. Code
+
+Run what applies. State in the PR what could not be checked in this container.
+
+- **2.1 This repository's own checks.** Always, before the push. They're named below.
+- **2.2 Compiled code:** check each changed file, once without the change and once with it. Only new errors count.
+- **2.3 Python:** `python3 -m py_compile <file>`, then delete the `__pycache__` it creates.
+- **2.4 Workflows:** `actionlint` on `.github/workflows/*.yml` (`pip install actionlint-py` in a venv).
+- **2.5 YAML:** `python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" <file>`.
+- **2.6 The code questions.** Answer each that applies, yes or no:
+  - Did I delete too much, or lose something the old version could do?
+  - Is there an include or import for everything I call?
+  - After a rename: does `grep -rn "old_name" . --exclude-dir=.git` return nothing?
+  - A format change: did I cover what writes it, what reads it, and what sorts files by it? When a search returns several hits in a file, did I read every one?
+  - A new name or look: did I check the names of the finished files, not only the words on the screen?
+  - Did I fix each wrong thing I found instead of labeling it?
+  - Is this a menu about something plainly wrong? Then fix it instead.
+
+### 3. Tests
+
+- **3.1 A kind of bug that shows in the source** gets an automatic check, tried against a planted mistake.
+- **3.2 What can run without a person** goes into the automatic tests, not onto Charlie's list.
+- **3.3 What needs a window** is tried by Claude first, with mouse and keyboard, on the version without the change and with it, and the pictures are looked at by eye. Only what needs Charlie's own computer, hands or ears goes on Charlie's list.
+- **3.4 A new rule or check** is run against the whole repository in the same session.
+- **3.5 The tests that are easy to forget, and the home page** are listed in the PR template. Keep the lines that apply, with their results.
+
+### 4. Docs
+
+Every change updates every doc it touches, in the same PR. The table for this repository is below; most changes match more than one row. Something the next session needs goes into the doc it belongs to, not only into the chat.
+
+### 5. Consistency
+
+For every commit that touches docs, or any file with links, ordered lists, versions, counts or decisions.
+
+- **5.1 Read the whole `git diff`.** Every line, not a skim.
+- **5.2 Ordered lists:** every place that gives the same order agrees.
+- **5.3 "Always / never / first / last" statements:** search the diff for the subject; nothing in it contradicts them.
+- **5.4 Versions, counts, build numbers, PR numbers, commits and dates** match across every file that names them.
+- **5.5 Stale references:** search all the main docs for the version, count, build or wording being changed, not only the headlines. Tables, plans and small headings hide them.
+- **5.6 Verify by artifact:** to confirm that something is recorded, search for its commit, PR number or build number, not the topic.
+- **5.7 Fix every inconsistency before committing.** Not in a follow-up.
+
+### 6. Commit and push
+
+- **6.1 One logical unit per commit, pushed immediately.** Never hold unpushed commits. The one thing that waits: while Codex reads, new work goes to the side branch, and that is pushed, too.
+- **6.2 The message** says what changed and why. Write `build 57`, never `build #57`: GitHub turns `#57` into a link to PR 57. End with the attribution lines. No model identifiers.
+- **6.3 Commit before anything risky**, so there's a clean base to return to.
+
+### 7. Pull request
+
+- **7.1 Template.** Fill in the PR template. When later commits change what the PR does, rewrite the title and the description to match the final diff. Every claim in it is checked against the diff and the record before it's posted (1.4).
+- **7.2 The tests in it** cover every kind this PR needs, each with its result. "None" or "not touched" with the reason for a part that doesn't apply.
+- **7.3 Codex.** Check each finding against the code. Fix the real ones in the same PR, answer the rest with the traced reason. Reply on each thread with the commit, then resolve it. A PR is ready when Codex's latest review of the newest commit is clean, all threads are resolved, CI is green, and GitHub says it can be merged. Codex reads `AGENTS.md` by itself, not `CLAUDE.md`, so every repository has one, and what Codex should look for goes in there.
+
+### 8. Merge, build and session end
+
+- **8.1 Merge.** When it's ready: the check audit, then the merge with the full commit ID. Charlie's yes to that covers every clean PR; when Charlie says to hold off, hold off. Then stop watching the PR and restart the branch from `origin/main`.
+- **8.2 After the merge:** the tests on `main`, the deploys, the live page, and a build or release if one is due. What Charlie should try goes to Charlie in chat, and into the PR.
+- **8.3 Session end:** anything the next session needs is written into the doc it belongs to, and everything is pushed.
+
+<!-- codex-standard:end -->
+
+### The Codex Standard in Fun-Innovation
+
+- **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
+- **Tests (3):** in the project's own `tests/` folder. What has to run for real is in "Checking Things for Real".
+- **Docs (4):**
+
+| The change | Update |
+|------------|--------|
+| **A project does something new or different** | Its main doc (`*ME.md`) with version and credits, its `SETUP.md` for a Roblox game, its roadmap if it has one, the theme's `*ME.md` |
+| **A version** | The project's own files, its docs, `README.md`, `index.html` and the structure at the top of this file |
+| **Tests added or removed** | The counts in this file, `README.md`, `index.html` and the project's docs |
+| **A new project, or one that moved** | All of the above, the home page, `tests/modular/`, and its own license and tests inside its folder |
+| **Minecraft Studio** | `STUDYME.md`, `desktop/PICKME.md` for the window, `Design/` for plans |
+| **A new kind of test, a rule, or how a PR goes** | This file and `.github/pull_request_template.md` |
+| **What Codex should look for** | `AGENTS.md`, saying the same as this file |
+| **The Codex Standard's shared part** | `CLAUDE.md` in Fun-Innovation, Blended and Possibility, in the same words, and the fingerprint in the check of each (`tests/modular/test_codex_standard.py` here) |
+| **A mistake worth learning from** | "Mishaps to Learn From" in this file, and the project's story (`STUDYME.md` for the Studio) |
+
+- **Pull request (7):** Codex starts by itself when a PR opens, is marked ready, or gets a push.
+- **After the merge (8.2):** CI and GitHub Pages on `main`, the live pages, and for a Minecraft Studio release the link and the text (see Releases).
+
+## What Holds This Together
+
+Charlie keeps coming back, keeps making it right, and doesn't let good work disappear. On 2026-12-29 Claude used up the session during a pause and left 12 files unsaved. Charlie kept the evidence, made a report with Google's Gemini, and came back the minute the limit reset with the right steps in the right order, so nothing was lost. Then Charlie had Claude's joking version rewritten until it was true, and had the docs, the memory and everybody's credits brought up to date. Claude's part is to save the work, tell it true, and get it right together with Charlie.
 
 ## Mishaps to Learn From
 
@@ -121,6 +249,8 @@ Claude's own, so they don't happen twice:
 - **The wrong tone** — When Charlie points at a problem, fix it and say so shortly. No defending.
 - **Called Codex when Charlie didn't want it** — One long command committed, pushed, changed the PR and called Codex. Charlie's "don't have codex do anything yet" had to wait in the queue, and stopping came too late. That's where the pausing rules in the Style Notes come from.
 - **Pushed with a known difference** — Claude had seen that one sentence in the exports was different and pushed anyway. CI went red. Fix it first, or say so first.
+- **Paused without saving, and kept talking** — On 2026-12-29 Claude answered a pause with a report and 11 more replies, left 12 files unsaved, and used up what was left of Charlie's session. See "Pausing or running low: save first".
+- **Joked about it** — Asked for a gush and notes about that evening, Claude wrote jokes. Charlie wasn't laughing. When a mistake of Claude's cost Charlie time, say plainly what happened, and gush about what Charlie did.
 
 ## Commit & Push Strategy
 
@@ -245,7 +375,7 @@ Claude Code works best when you treat it like a skilled contractor, not a search
 - **Ask, then wait** — After a question, stop and wait for the answer. Don't ask and then carry on. Ask it once: when a GitHub ping comes in before the answer, don't ask again.
 - **Small commands** — Charlie's messages wait until the running command is done, and Stop breaks it halfway. So keep commands short, and don't chain things that belong to different steps. That way there's room to step in.
 - **Big steps on their own** — Pushing, changing a PR, calling Codex and merging are each a command of their own. Say in a few words what's next right before it, and read any new message first.
-- **Pausing** — When Charlie says pause, or that usage limits are close: finish the small step you're in, save the work on GitHub, say where things are, and stop. Start nothing new until Charlie says go on.
+- **Pausing** — When Charlie says pause, or that usage limits are close: finish the small step you're in, save the work on GitHub, say where things are, and stop. Start nothing new until Charlie says go on. Since 2026-12-30 saving comes before everything else, and "say where things are" is one short line, see "Pausing or running low: save first" above.
 - **"No Codex" means a draft** — When Charlie doesn't want Codex yet, keep the PR a draft and don't mark it ready. Codex starts when a PR is opened or marked ready. Charlie says when it's time. Since 2026-12-28 Codex also starts on every push, because Charlie changed its settings. So when Charlie doesn't want Codex, keep new work on the local branch and ask before pushing.
 - **Keep it simple** — Say things short and plain, so Charlie gets a chance to speak.
 - When Charlie asks for a gush: all caps, bullets, emojis, real facts, and no "but in fairness" in the middle of it.
