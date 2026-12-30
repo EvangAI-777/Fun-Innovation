@@ -204,12 +204,14 @@ At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped:
 
 That's in since 01:24 UTC. Fabric and NeoForge pass on 1.20.4 with it. Forge on 1.20.4 had passed without it, because its test server has the experiment off, and there the check expects air. Quilt, Forge and Architectury on 1.20.4 are running again with it.
 
+**All 75 are through since 01:55 UTC on 2026-12-30.** That's 25 mods, each with data, server and game window, and Quilt, Forge and Architectury on 1.20.4 passed with the new check, too.
+
 Charlie asked whether that really means every check. The list for this round, before its PR:
 
 - all 25 pairs of loader and version, each with data, server and game window
 - the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which were not among the 75 runs (the packs pass on the real server and in the game window, on 1.21.11 and 26.4.1. The window needs a screen of exactly 1280x720: on a higher one the hotbar slides into the part that the check looks at, and it complains about colors that are supposed to be there)
 - every picture looked at by eye, next to an older one (done: 341 pictures, side by side for all loaders and versions, and compared by numbers with the round of the day before. Every loader shows the same on the same Minecraft. The big differences to the day before are the End, which was photographed too early then, and NeoForge 1.20.4, which still had its bug in that round)
-- the loaders next to each other on the same Minecraft: generated data and server results (the data is done: every file that Fabric has is on the other loaders, too, and says the same, apart from the "count: 1" that NeoForge writes out in three cooking recipes on 1.21.3 to 1.21.11. Forge and NeoForge have 28 files more, because they add land to biomes with files)
+- the loaders next to each other on the same Minecraft: generated data and server results (the data is done: every file that Fabric has is on the other loaders, too, and says the same, apart from the "count: 1" that NeoForge writes out in three cooking recipes on 1.21.3 to 1.21.11. Forge and NeoForge have 28 files more, because they add land to biomes with files. On the servers, all 31 say "SERVER CHECKS PASSED", and the errors in their logs aren't about our files: a `server.properties` that isn't there yet, new mobs without a data fixer on 1.20.4 (Fabric, Quilt and Architectury's Fabric half), and Quilt's own word about the folder the mod is started from)
 - the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
 
 Not covered: the two packs on their own in 1.20 to 1.21.4. Minecraft's own test server for packs is there since 1.21.5. On those versions the same files are tried inside the mods.

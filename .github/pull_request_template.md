@@ -41,7 +41,7 @@
 - [ ] Minecraft Studio's exports for real: build, generated data, server and game window (`tests/build_exports.py --look`), for every loader and Minecraft version it touches
 - [ ] The new window's own exports, when the window or its exporters change: the same checks with `--window` (`StudioCompose --check` makes them)
 - [ ] The older versions and the cross-checks: next to the other loaders, and next to the same loader's other versions
-- [ ] The data pack and the resource pack in Minecraft without a mod loader (`tests/try_packs.py`)
+- [ ] The data pack and the resource pack in Minecraft without a mod loader (`tests/try_packs.py`), and the resource pack in the game window (`tests/try_window.py`, on a screen of exactly 1280x720)
 - [ ] The pictures were looked at by eye, next to the other ones
 - [ ] `mcstudio.exe` and the new window: the Windows runs built them and tried them out
 - [ ] Browser projects and The Kitchen: played with mouse and keyboard

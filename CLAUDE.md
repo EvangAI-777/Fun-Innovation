@@ -73,7 +73,7 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 ## Checking Things for Real
 
-- **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/mcstudio/build_exports.py`).
+- **"Successful" isn't proof** — Open the finished thing and look. A build once said BUILD SUCCESSFUL and left an empty jar, and servers can't see that particles are missing. Minecraft Studio's checks build every export, run it on a real server, and open it in a real game window (`tests/build_exports.py` in its folder).
 - **Open it and use it** — Claude can compile a program, open it on a virtual screen and try it with real mouse clicks and keys. In Blended that let Claude see the crashes it was fixing. So when a doc says that something can't be tested here, or needs a person, check whether that's still true. If it isn't, try it, and write the new thing next to the old line.
 - **Blended's hands-on lists, too** — Charlie's, on 2026-12-29: whatever Blended's testing roadmaps left for Charlie to do on a build gets folded into what Claude does in a real build, "just like what we were doing with real tests for Minecraft". There it's `tests/python/blended_window_test.py`. When a list in one of our repos says "Charlie tries this", see whether Claude can try it first.
 - **The update cycle** — Tests, real builds, servers and windows, Claude trying it by mouse and keyboard, CI, and Codex. What still slips through, Charlie and Claude play live together and figure out. Charlie's words, on 2026-12-29.
