@@ -200,6 +200,8 @@ python tests/build_exports.py fabric-26.4.1 --look --window window-exports      
 
 As of 2026-12-30, 1.21.11 and 26.4.1 are through for every loader that has them: 27 runs (9 mods, each with data, server and game window), all passed. The older versions are running.
 
+At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped: the server check of Fabric, NeoForge and Quilt on 1.20.4. It's the crafter again ("The crafter that wasn't there yet"), from the other side. The window exports one and the same mod for every version, with a crafter in every hall. The check counts blocks with Python's test mod, which leaves the crafters out on 1.20.4, and those three servers have the experiment switched on. So the village has crafters, and the list says air. Next: with `--window` the check gets its list from the window's own mod, and these run again.
+
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
