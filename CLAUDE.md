@@ -158,7 +158,7 @@ Run what applies. State in the PR what could not be checked in this container.
 - **2.2 Compiled code:** check each changed file, once without the change and once with it. Only new errors count.
 - **2.3 Python:** `python3 -m py_compile <file>`, then delete the `__pycache__` it creates.
 - **2.4 Workflows:** `actionlint` on `.github/workflows/*.yml` (`pip install actionlint-py` in a venv).
-- **2.5 YAML:** `python3 -c "import yaml; yaml.safe_load(open(path))"`.
+- **2.5 YAML:** `python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" <file>`.
 - **2.6 The code questions.** Answer each that applies, yes or no:
   - Did I delete too much, or lose something the old version could do?
   - Is there an include or import for everything I call?
