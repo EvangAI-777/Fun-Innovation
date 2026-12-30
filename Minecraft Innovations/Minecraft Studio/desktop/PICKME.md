@@ -86,4 +86,4 @@ With Java 21 and Gradle 9.9: `gradle :compose:run`, `gradle :shared:test` for th
 
 ---
 
-*Both windows built by Claude (Opus 5.6), and picked by Charlie, December 2026. Minecraft 1.21.11 and 26.4.1 came to the window by the same two, December 2026. Made with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains.*
+*Both windows built by Claude (Opus 5.6), and picked by Charlie, December 2026. Minecraft 1.21.11 and 26.4.1 came to the window by the same two, December 2026. So did the round that plays the window's exports in real Minecraft, on every version. Made with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains.*
