@@ -14,7 +14,7 @@ A creative monorepo by Charlie (the human, who decides) and Claude (the AI). Pro
 
 ## The Codex Standard
 
-Claude follows the Codex Standard in `CLAUDE.md` for every change, steps 0 to 8, in order: start, code, tests, docs, consistency, commit and push, pull request, merge. A PR that skips one of its steps is a finding, for example a doc that the table under step 4 asks for. Its shared part has the same words in Fun-Innovation, Blended and Possibility (Blended writes Charles for Charlie); changing it in only one is a finding, too.
+Claude follows the Codex Standard in `CLAUDE.md` for every change, steps 0 to 8, in order: start, code, tests, docs, consistency, commit and push, pull request, merge. A PR that skips one of its steps is a finding, for example a doc that the table under step 4 asks for. Its shared part has the same words in Fun-Innovation, Blended and Possibility (Blended writes Charles for Charlie); changing it in only one is a finding, too. Each repository gets the change in a pull request of its own, so for a short while one can be ahead of the others: the pull request says so, and that isn't a finding. What only Fun-Innovation needs stands right after the shared part.
 
 Each of the three works on its own. Nothing here reads, needs or waits for another repository: no test, workflow, doc or release. The check of the standard compares this repository's copy with a fingerprint, and that's on purpose.
 
