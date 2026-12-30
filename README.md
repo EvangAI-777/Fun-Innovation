@@ -83,7 +83,7 @@ See [`Audio Innovations/HEARME.md`](./Audio%20Innovations/HEARME.md) for the the
 
 ## Testing
 
-3159 tests in 7 suites. They run through pytest and are wired into CI (GitHub Actions) and a top-level Makefile. Each project keeps its tests in its own `tests/` folder, so they come along when you pull it out.
+3160 tests in 7 suites. They run through pytest and are wired into CI (GitHub Actions) and a top-level Makefile. Each project keeps its tests in its own `tests/` folder, so they come along when you pull it out.
 
 | Suite | What it covers | Tests | Run with |
 |-------|---------------|-------|----------|
@@ -93,7 +93,7 @@ See [`Audio Innovations/HEARME.md`](./Audio%20Innovations/HEARME.md) for the the
 | **AutoMuse** | Unit + integration tests for the composition engine -- notes, intervals, scales, chords, keys, rhythm, progressions, harmonic analysis, voicings, motifs, melody generation, arrangement, drums, bass, counterpoint, score model, MIDI writer, MusicXML export, and the Muse conversational interface | 427 | `make test-automuse` |
 | **Minecraft Studio** | Unit + integration tests for the mod data model and export engine -- blocks, items, entities, biomes, recipes, loot tables, advancements, events, configs, sounds, commands, block entities, data attachments, packets, screens, project serialization, Java codegen, Fabric/Forge/NeoForge/Quilt/Architectury/Data Pack/Resource Pack export with entity registration, worldgen, lang files, tags, creative tabs, drawn and placeholder textures, Java data generation, seed scrubbing, server settings, a picture for each side of a block, looks for blocks, color filters and shaders, validation engine | 1845 | `make test-mcstudio` |
 | **Omniversal** | Structural validation + reference math-engine tests for the Omniversal Calculator (all 9 universes, Receive & Graph UI, expression parser, metadegrees, responsive tags, omni operators, no external deps), the Omni Writer (UI elements, AI Mode infrastructure, accessibility, export formats, localStorage, word count, HTML-to-markdown conversion), The Loop of Resolution (structure, accessibility, self-containment, scenario completeness and scoring), and The Kitchen (structure, bundled engine, offline self-containment, shift order, touch handlers, chores, body, people, saving) | 174 + 137 + 50 + 63, and 45 for Omniversal Mathematics | `make test-omniversal` |
-| **Modular** | Every project gets copied into an empty folder and has to pass its own tests there, down to each game, level and web page. Its docs have to say so, and point to nothing outside. And the Codex Standard in `CLAUDE.md` has to be the same as in Blended and Possibility | 107 | `make test-modular` |
+| **Modular** | Every project gets copied into an empty folder and has to pass its own tests there, down to each game, level and web page. Its docs have to say so, and point to nothing outside. And the Codex Standard in `CLAUDE.md` has to be the same as in Blended and Possibility, with its box in the PR template and `AGENTS.md` | 108 | `make test-modular` |
 
 Run everything: `make test`
 

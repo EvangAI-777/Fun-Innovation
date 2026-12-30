@@ -24,6 +24,7 @@ OMNI INNOVATIONS/
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
 tests/modular/            — Pulls every project out on its own and tests it (each project's tests are in its own tests/ folder)
+AGENTS.md                 — What Codex reads by itself: the rules here, and what to look for in a review
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
 
@@ -32,14 +33,14 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3159 tests)
+make test             # Run all 7 test suites (3160 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (107 tests)
+make test-modular     # Every project works when pulled out on its own (108 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -101,9 +102,9 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 - **Every type, every kind of issue** — Charlie's rule for Blended since 2026-12-29, fitted to this repo. When a problem turns up in one loader, export, Minecraft version or game, first make the whole table: all the loaders, versions, exports or games down the side, every kind of issue across the top. Check every box for real, fix all the gaps together, test them all, and only then push. Not one finding at a time.
 - **"Flaky" isn't a cause** — When a check fails now and then, find out why before running it again. Then fix the check or the code, whichever is wrong. A check must not hope for luck either: one waited for "an ancient river" in 300 random poems, and once in 1,500 tries none came.
 - **Check review comments against the real thing** — Codex is often right and sometimes wrong. Look in the code (or Minecraft's own) before changing anything. Fix what's real, and answer the rest with what you found.
-- **Merging** — Only when Charlie says so, and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
+- **Merging** — Only when Charlie says so (Charlie's yes from 2026-12-28 covers every clean PR, until Charlie says to hold off), and only once CI is green and Codex is clean on the newest commit. First go through "Before merging" in the PR template: tests, test counts, docs, and the PR's own title and description all up to date.
 - **Check audit, right before every merge** — Charlie had to go back and tick boxes by hand, PR after PR. So the very last step before merging, on the newest commit: read the PR's description from GitHub, really do or check every box, tick the ones that are true, and save it. A box that can't be ticked gets fixed first, or gets a word about why next to it and is told to Charlie. Then `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -F -- '- [ ]'` has to come back empty. If it doesn't, don't merge.
-- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
+- **While Codex reads** — Keep working on a local branch and don't push, because a push starts Codex over. Since 2026-12-30 that means the PR's branch: the waiting work is saved on GitHub on a side branch, so nothing exists only on the cloud machine. This is for any kind of work, in any project. What happens to that work depends on how Codex comes back:
   - **With findings:** put the fixes and all the waiting work on the current PR, update its title and description, and send it to Codex again.
   - **Clean:** merge the current PR (when Charlie said to), then open a new PR with the waiting work.
   - **It's the same every time.** Charlie said yes to this routine for good on 2026-12-28, so a clean PR gets merged without asking again, unless Charlie says to hold off.
@@ -193,7 +194,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 ### 6. Commit and push
 
-- **6.1 One logical unit per commit, pushed immediately.** Never hold unpushed commits. The one thing that waits: while Codex reads, new work goes to the side branch.
+- **6.1 One logical unit per commit, pushed immediately.** Never hold unpushed commits. The one thing that waits: while Codex reads, new work goes to the side branch, and that is pushed, too.
 - **6.2 The message** says what changed and why. Write `build 57`, never `build #57`: GitHub turns `#57` into a link to PR 57. End with the attribution lines. No model identifiers.
 - **6.3 Commit before anything risky**, so there's a clean base to return to.
 
@@ -201,7 +202,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 - **7.1 Template.** Fill in the PR template. When later commits change what the PR does, rewrite the title and the description to match the final diff. Every claim in it is checked against the diff and the record before it's posted (1.4).
 - **7.2 The tests in it** cover every kind this PR needs, each with its result. "None" or "not touched" with the reason for a part that doesn't apply.
-- **7.3 Codex.** Check each finding against the code. Fix the real ones in the same PR, answer the rest with the traced reason. Reply on each thread with the commit, then resolve it. A PR is ready when Codex's latest review of the newest commit is clean, all threads are resolved, CI is green, and GitHub says it can be merged.
+- **7.3 Codex.** Check each finding against the code. Fix the real ones in the same PR, answer the rest with the traced reason. Reply on each thread with the commit, then resolve it. A PR is ready when Codex's latest review of the newest commit is clean, all threads are resolved, CI is green, and GitHub says it can be merged. Codex reads `AGENTS.md` by itself, not `CLAUDE.md`, so every repository has one, and what Codex should look for goes in there.
 
 ### 8. Merge, build and session end
 
@@ -225,6 +226,8 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 | **A new project, or one that moved** | All of the above, the home page, `tests/modular/`, and its own license and tests inside its folder |
 | **Minecraft Studio** | `STUDYME.md`, `desktop/PICKME.md` for the window, `Design/` for plans |
 | **A new kind of test, a rule, or how a PR goes** | This file and `.github/pull_request_template.md` |
+| **What Codex should look for** | `AGENTS.md`, saying the same as this file |
+| **The Codex Standard's shared part** | `CLAUDE.md` in Fun-Innovation, Blended and Possibility, in the same words, and the fingerprint in the check of each (`tests/modular/test_codex_standard.py` here) |
 | **A mistake worth learning from** | "Mishaps to Learn From" in this file, and the project's story (`STUDYME.md` for the Studio) |
 
 - **Pull request (7):** Codex starts by itself when a PR opens, is marked ready, or gets a push.
