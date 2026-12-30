@@ -57,6 +57,31 @@ def test_updates_every_place(copy, name):
     assert [problem.split(":")[0] for problem in problems] == ([changelog[0]] if changelog else [])
 
 
+@pytest.mark.parametrize("how", ["v{}", "{}", "{}: v{}"])
+@pytest.mark.parametrize("name", versions.PROJECTS)
+def test_notices_what_a_new_version_left_behind(copy, name, how):
+    """A place in the project's own document that nobody listed. It's found right away, and also once its number is the old one."""
+    folder, changelog, places = versions.PROJECTS[name]
+    file = changelog[0] if changelog else next(file for file, _ in places if file.startswith(folder) and file.endswith(".md"))
+    number = versions.current(name)
+    with open(copy / file, "a", encoding="utf-8") as document:
+        document.write("\n\nThis one is " + how.replace("{}: ", name + ": ").format(number) + " today\n")
+    assert any(number in problem and "isn't in tools" in problem for problem in versions.check_versions())
+    for place in places:
+        versions.write(*place, "9.9.9")
+    left = [problem for problem in versions.check_versions() if problem.startswith(file) and "isn't in tools" in problem]
+    assert len(left) == 1 and number in left[0]
+
+
+@pytest.mark.parametrize("words", ["8 tests", "1 test", "**12** tests", "3 passing tests", "9 test files", "1,234 tests"])
+def test_notices_new_counts(copy, words):
+    assert versions.check_new_counts() == []
+    file = f"{versions.GEOVOX}/VOXELME.md"
+    with open(copy / file, "a", encoding="utf-8") as document:
+        document.write(f"\nThere are {words} here\n")
+    assert len(versions.check_new_counts()) == 1
+
+
 def test_notices_new_places_and_projects(copy, monkeypatch):
     readme = copy / "README.md"
     readme.write_text(readme.read_text(encoding="utf-8") + "\nNow with v7.7.7\n", encoding="utf-8", newline="")
