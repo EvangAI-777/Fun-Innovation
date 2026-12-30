@@ -183,6 +183,7 @@ HISTORY = (
       "desktop/shared/src/main/kotlin/export/Forge.kt", "desktop/shared/src/main/kotlin/export/NeoForge.kt")
       for start in ("id 'org.gradle.toolchains.foojay-resolver-convention' version", "id 'net.minecraftforge.gradle' version")),
     (".github/workflows/mcstudio-desktop.yml", "gradle-version:"),
+    (".github/workflows/mcstudio-exe.yml", "python-version:"), (".github/workflows/ci.yml", "python-version:"),
     (f"{STUDIO}/desktop/PICKME.md", "From v0.6.0 on"), (f"{STUDIO}/desktop/PICKME.md", "for the v0.6.0 release"),
 )
 # Versions of other people's software that a project's documents name: loaders, build tools, libraries
@@ -194,11 +195,12 @@ OTHERS = {
 SKIP = re.compile(r"/vendor/|/Design/HISTORY\.md$|/three[.\w]*js$|vanilla_ids\.json$|^tools/versions\.py$")
 MINECRAFTS = re.compile(r"1\.(1[2-9]|2\d)(\.|$)|2[5-9]\.")
 VERSION = r"\d+\.\d+\.\d+"
-# 1.2.3, and the short v1.2 or "Version 1.2"
-ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|[Vv]ersion )(\d+\.(?:\d+|x))(?!\.?\d))")
 ANY_COUNT = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)\*{0,2} (?:passing |automatic )?(?:tests?\b(?! suites| files)|test files\b)")
 # "version": "1.2.3", __version__ = '1.2.3', version: str = "1.2.3", version "1.2.3"
-CALLED_VERSION = re.compile(r"version\w*[\"']?(?:\s*:\s*\w+)?\W{0,6}$", re.IGNORECASE)
+CALLED = r"""\w*(?i:version)\w*(?:["']?\s*:\s*[a-z]+)?[\s"'`:=|*<>{\[-]{1,12}"""
+# 1.2.3, and the short one: v1.2, version 1.2, "version": "1.2"
+ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|{CALLED})(\d+\.(?:\d+|x))(?!\.?\d))")
+CALLED_VERSION = re.compile(CALLED + "$")
 DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec")
 SCRIPTS = r"\.(html|py|kts?|java|js|luau|json|yml|toml|txt|spec|properties)$|(^|/)Makefile$"
 
@@ -283,14 +285,14 @@ def check_versions():
         owner = next((name for name, (folder, *_) in PROJECTS.items() if file.startswith(folder + "/")), None)
         for m in ANY_VERSION.finditer(content):
             number = m[1] or m[2]
-            if (any(start <= m.start() and m.end() <= end for start, end in spans) or MINECRAFTS.match(number)
+            if (any(start <= m.start(m.lastindex) and m.end() <= end for start, end in spans) or MINECRAFTS.match(number)
                     or number in OTHERS.get(owner, ())):
                 continue
             # In a script a plain 1.2.3 can be anything. A v1.2.3 is one of ours, and so is what's called a version
-            if (m[0][0] in "vV" or file in SHARED or (owner and file.endswith(DOCUMENTS))
+            if (m[2] or m[0][0] == "v" or file in SHARED or (owner and file.endswith(DOCUMENTS))
                     or CALLED_VERSION.search(content, content.rfind("\n", 0, m.start()) + 1, m.start())):
                 line = content.count("\n", 0, m.start()) + 1
-                problems.append(f"{file}:{line}: {m[0]} isn't in tools/versions.py. Is it a place to keep current, or history?")
+                problems.append(f"{file}:{line}: {m[0].strip()} isn't in tools/versions.py. Is it a place to keep current, or history?")
     folders = {"/".join(file.split("/")[:2]) for file in files if file.count("/") > 1 and " INNOVATIONS/" in file.upper()}
     known = {folder for folder, *_ in PROJECTS.values()} | UNVERSIONED
     return problems + [f"{folder} has no version in tools/versions.py" for folder in sorted(folders - known)]

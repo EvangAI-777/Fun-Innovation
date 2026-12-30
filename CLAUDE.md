@@ -34,14 +34,14 @@ AGENTS.md                 — What Codex reads by itself: the rules here, and wh
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3255 tests)
+make test             # Run all 7 test suites (3260 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (203 tests)
+make test-modular     # Every project works when pulled out on its own (208 tests)
 make versions         # Every version and test count is the same everywhere (also part of test-modular)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```

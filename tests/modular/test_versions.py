@@ -96,6 +96,9 @@ def test_notices_new_places_and_projects(copy, monkeypatch):
     ("app.py", "__version__ = '7.7.7'"), ("other.py", 'version: str = "7.7.7"'), ("app.js", 'const APP_VERSION = "7.7.7";'),
     ("app.kts", 'version = "7.7.7"'), ("App.kt", 'const val VERSION = "7.7.7"'), ("App.java", 'String version = "7.7.7";'),
     ("app.yml", "version: 7.7.7"), ("app.spec", "exe = 'app-7.7.7'"),
+    # The short ones, and written tightly
+    ("app.json", '{"version":"7.7"}'), ("app.js", "const APP_VERSION='7.7';"), ("app.py", '__version__="7.7"'), ("app.md", "| **Version** | 7.7 |"),
+    ("app.yml", "version: 7.7"),
 ])
 def test_notices_a_version_in_every_kind_of_file(copy, monkeypatch, name, words):
     files = [f"{folder}/{name}" for folder, *_ in versions.PROJECTS.values()]
@@ -103,4 +106,4 @@ def test_notices_a_version_in_every_kind_of_file(copy, monkeypatch, name, words)
         (copy / file).write_text(words + "\n", encoding="utf-8")
     monkeypatch.setattr(versions, "tracked", lambda known=versions.tracked(): known + files)
     problems = versions.check_versions()
-    assert [file for file in files if not any(problem.startswith(file + ":1: 7.7.7") for problem in problems)] == []
+    assert [file for file in files if not any(problem.startswith(file + ":1: ") and "7.7" in problem for problem in problems)] == []
