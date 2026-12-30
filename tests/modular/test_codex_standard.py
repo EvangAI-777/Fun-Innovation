@@ -1,4 +1,7 @@
-"""The Codex Standard is in CLAUDE.md, with the same words as in Blended and Possibility."""
+"""The Codex Standard is in CLAUDE.md, with the same words as in Blended and Possibility.
+
+It reads only this repository's own copy: every repository works on its own.
+"""
 
 import hashlib
 from pathlib import Path
@@ -6,10 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # The same in all three repositories. When the standard changes, change it in all three, and this too.
-FINGERPRINT = "974940099ad80b9f"
+FINGERPRINT = "41b0978321807af4"
 
 
-def test_the_codex_standard_is_the_same_in_all_three():
+def test_the_codex_standard_is_the_same_in_all_three():  # by its fingerprint, the other two aren't read
     text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     start, end = "<!-- codex-standard:start", "<!-- codex-standard:end -->"
     assert text.count(start) == text.count(end) == 1

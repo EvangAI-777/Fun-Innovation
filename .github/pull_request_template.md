@@ -64,6 +64,7 @@
 - [ ] No new dependencies, or a reason why
 - [ ] No private information
 - [ ] Every project still works when its folder is pulled out, and new docs say so
+- [ ] This repo works on its own: nothing in here reads, needs or waits for Blended or Possibility
 - [ ] Credits are up to date: the Claude model, Charlie, and whose libraries and work it stands on
 
 ## Before merging

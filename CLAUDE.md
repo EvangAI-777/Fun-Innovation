@@ -118,12 +118,13 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
 
 Every change follows these steps, in this order, every time, whatever the size: code, docs, CI, a one-line fix. Ask at each step: *would Codex catch this?* Then catch it first. A step that doesn't apply is skipped on purpose, never by forgetting. Refer to items by number ("Codex Standard 3.2"). It's an item on the todo list before every commit, never after.
 
-It began in Blended, as a file of its own. Charlie made it the standard of all three repositories on 2026-12-30, in the file that every session reads first, because a rule in a separate file is a rule that gets missed. This part is the same, word for word, in Fun-Innovation, Blended and Possibility. When it changes in one, it changes in the other two as well, and a check in each repository notices when it doesn't. What's special to this repository comes right after it.
+It began in Blended, as a file of its own. Charlie made it the standard of all three repositories on 2026-12-30, in the file that every session reads first, because a rule in a separate file is a rule that gets missed. This part is the same, word for word, in Fun-Innovation, Blended and Possibility. When it changes in one, it changes in the other two as well, and the check in each repository, which reads only its own copy, notices a change. What's special to this repository comes right after it.
 
 ### 0. Always
 
 Charlie's, on 2026-12-29: what we found out about testing in one repository is true in all three.
 
+- **Each repository works on its own.** Charlie's, on 2026-12-30. One session looks after Fun-Innovation, Blended and Possibility, but they aren't folders of one repository. No test, workflow, doc or release in one of them reads, needs or waits for another one, and every command, commit, push and pull request stays in one repository. What they share, such as this part, stands in each as a copy of its own. It's easily forgotten right after a compaction, so that's when to read it again.
 - **Old information hides in test files, too.** When the docs get looked through, go through the tests with them: headers, comments, counts, test tools, workflows and templates. In Blended that led to shortcuts for things that were gone, in Possibility to seven wrong counts.
 - **Docs with every change.** Every doc a change touches is updated in the same PR, the docs about tests, roadmaps, versions, counts and the credit lines included. Which docs that is in this repository is step 4. Older words stay next to the new ones.
 - **Lists, tests and tables are never held back for Codex.** When something is found, the list, test or table it belongs to is updated right then, and saved on GitHub on the side branch while Codex reads. It goes into the current PR or the next one, and before a PR is merged, the side branch is checked for what still has to come along. "We don't want Codex to start over" is a reason to use the side branch, never a reason to leave something out or let it get lost.
@@ -210,7 +211,8 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 - **8.1 Merge.** When it's ready: the check audit, then the merge with the full commit ID. Charlie's yes to that covers every clean PR; when Charlie says to hold off, hold off. Then stop watching the PR and restart the branch from `origin/main`.
 - **8.2 After the merge:** the tests on `main`, the deploys, the live page, and a build or release if one is due. What Charlie should try goes to Charlie in chat, and into the PR.
-- **8.3 Session end:** anything the next session needs is written into the doc it belongs to, and everything is pushed.
+- **8.3 A release** goes the same way in each repository. The version is merged first. Then Charlie gets a link with the tag and title filled in and the text to paste, in chat, and publishes it. The workflow checks the tag against the version, builds, tries the result out, and adds the files; the title and text on the release stay. Claude checks that the files are there and work. When one is due is Charlie's decision, and stands in the part below.
+- **8.4 Session end:** anything the next session needs is written into the doc it belongs to, and everything is pushed.
 
 <!-- codex-standard:end -->
 
@@ -234,6 +236,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 - **Pull request (7):** Codex starts by itself when a PR opens, is marked ready, or gets a push.
 - **After the merge (8.2):** CI and GitHub Pages on `main`, the live pages, and for a Minecraft Studio release the link and the text (see Releases).
+- **A release (8.3):** Minecraft Studio, by `mcstudio-exe.yml`. The version is in `src/mcstudio/__init__.py`, and when one is due is under Releases.
 
 ## What Holds This Together
 
