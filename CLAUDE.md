@@ -128,7 +128,7 @@ Every change follows these steps, in this order, whatever the size. Ask at each 
 - **The order for every PR.** (1) All the testing. (2) The PR is finalized: the held work, the title, the description, and the boxes with what really ran. (3) Codex. (4) Clean: the check audit, then the merge. (5) All the tests after merging. (6) While those run, the next PR is made ready from what was held. Nothing stays behind on a branch.
 - **When Codex has findings,** the fixes and everything held for that repository go onto that same PR, with a new title and description, and back to (1).
 - **Waiting is quiet.** While Codex or CI runs, one check in the background wakes Claude once, when both are done. No message that only says it's waiting, and no watching of merged PRs.
-- **Pausing or running low: save first.** Commit and push everything in all three, finished or not. Read what's waiting in the notifications, delete the check-ins, set no new ones, and stop watching PRs. Then one short line, and no report. If something wakes Claude during the pause: no work, no status, one word at most. Nothing new starts until Charlie says go on.
+- **Pausing or running low: save first.** Commit and push everything in all three, finished or not. "Don't do anything" means no new work, and saving still comes first. Read what's waiting in the notifications, delete the check-ins, set no new ones, and stop watching PRs. Then one short line, and no report. If something wakes Claude during the pause: no work, no status, one word at most. Nothing new starts until Charlie says go on.
 - **Every type for every kind of issue.** The whole table first, then all the fixes together, then all the tests, then the push.
 - **Lists, tests and tables are updated right when something is found,** on the side branch while Codex reads. They are never held back or lost because of Codex, and before a merge the side branch is checked for what still has to come along.
 - **Docs and memory with every change.** That includes the roadmaps, the docs about tests, and the credit lines. Older words stay next to the new ones. Memory is updated when something is finished, merged or decided, and checked against the repository when it's read.
@@ -144,7 +144,7 @@ Every change follows these steps, in this order, whatever the size. Ask at each 
 - **1.1 Branch.** `git fetch origin main`. If the session branch already merged, restart it from `origin/main` before writing anything, because commits on a merged branch never reach `main`. If its PR is still open, keep committing to it.
 - **1.2 Todo list.** Three or more steps means a list, each marked done the moment it's done.
 - **1.3 Read before editing.** Read a whole file before editing it if it's longer than ~200 lines. Edit one logical section at a time. Revert a botched edit instead of fixing forward.
-- **1.4 Write accurately, everywhere:** chat, commits, PRs, replies, comments and docs. Check each claim against its source first: the diff, the log, the screenshot, Charlie's actual words. Quote verbatim, don't round up, don't embellish, and say what wasn't verified. When a mistake of Claude's cost Charlie something, say what happened, without jokes. Historical records stay as written.
+- **1.4 Write accurately, everywhere:** chat, commits, PRs, replies, comments and docs. Check each claim against its source first: the commit, the diff, the log, the screenshot, the record in the docs, Charlie's actual words. Screenshots and logs are the ground truth. Quote verbatim, don't round up, don't embellish, and say what wasn't verified. When a mistake of Claude's cost Charlie something, say what happened, without jokes. Historical records stay as written.
 
 ### 2. Code
 
@@ -160,7 +160,7 @@ Run what applies, and say in the PR what couldn't be checked here.
   - Is there an include or import for everything I call?
   - After a rename: does a search for the old name find nothing?
   - A format change: did I cover what writes it, what reads it, and what sorts files by it? Did I read every hit of a search?
-  - A new name or look: did I check the names of the finished files, too?
+  - A new name or look: did I check the names of the finished files, not only the words on the screen?
   - Did I fix each wrong thing I found, instead of labeling it or asking about it?
 
 ### 3. Tests
@@ -180,10 +180,10 @@ Every change updates every doc it touches, in the same PR. The table is in this 
 For every commit that touches docs, or any file with links, ordered lists, versions, counts or decisions.
 
 - **5.1 Read the whole `git diff`,** every line.
-- **5.2 Ordered lists** agree wherever the same order stands.
+- **5.2 Ordered lists:** every place that gives the same order agrees.
 - **5.3 "Always", "never", "first" and "last":** nothing else in the diff contradicts them.
 - **5.4 Versions, counts, build numbers, PR numbers, commits and dates** match everywhere. Each repository has a command that knows every place, updates them, and fails when one is behind or missing from its list. A new place goes into the list in the same commit.
-- **5.5 Stale references:** search all the main docs, the tables, plans and small headings too.
+- **5.5 Stale references:** search all the main docs for the version, count, build or wording that changes, in the tables, plans and small headings too.
 - **5.6 Verify by artifact:** search for the commit, PR or build number, not for the topic.
 - **5.7 Fix every inconsistency before committing.**
 
@@ -195,15 +195,15 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 ### 7. Pull request
 
-- **7.1 The template** is filled in, and rewritten when later commits change what the PR does. Every claim is checked first (1.4).
+- **7.1 The template** is filled in. When later commits change what the PR does, the title and the description are rewritten to match the final diff. Every claim is checked first (1.4).
 - **7.2 The tests in it** are every kind this PR needs, each with its result, or the reason why it doesn't apply.
-- **7.3 Codex.** Check each finding in the code. Fix what's real, answer the rest with what was found, reply on each thread and resolve it. A PR is ready when Codex is clean on the newest commit, all threads are resolved, CI is green, and GitHub says it can be merged. Codex reads `AGENTS.md`, not `CLAUDE.md`, so what it should look for goes in there.
+- **7.3 Codex.** Check each finding in the code. Fix what's real, answer the rest with what was found, reply on each thread with the commit, and resolve it. A PR is ready when Codex is clean on the newest commit, all threads are resolved, CI is green, and GitHub says it can be merged. Codex reads `AGENTS.md`, not `CLAUDE.md`, so what it should look for goes in there.
 
 ### 8. Merge, build and session end
 
 - **8.1 The check audit, then the merge.** On the newest commit: read the description from GitHub, really do or check each box, write the result next to it, and tick it. None stays empty. Then merge with the full commit ID. Charlie's yes covers every clean PR, until Charlie says to hold off. Then stop watching the PR and restart the branch from `origin/main`.
 - **8.2 After the merge:** the tests on `main`, the deploys, the live page, and a build or release if one is due. What Charlie should try goes to Charlie in chat, and into the PR.
-- **8.3 A release.** The version is merged first. Charlie gets a link with the tag and title filled in, and the text to paste, in chat, and publishes it. The workflow checks the tag against the version, builds, tries the result out and adds the files. Claude checks that they are there and work. When one is due is Charlie's decision.
+- **8.3 A release.** The version is merged first. Charlie gets a link with the tag and title filled in, and the text to paste, in chat, and publishes it. The workflow checks the tag against the version, builds, tries the result out and adds the files. The title and text on the release stay. Claude checks that the files are there and work. When one is due is Charlie's decision.
 - **8.4 Session end:** what the next session needs stands in the doc it belongs to, and everything is pushed.
 
 <!-- codex-standard:end -->

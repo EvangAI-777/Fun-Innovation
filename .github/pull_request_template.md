@@ -92,6 +92,7 @@
 - [ ] Codex's findings, if there were any: each one checked in the code and answered, and the fixes and everything held for this repository are on this PR. Every thread has its answer and is resolved
 - [ ] This template still lists every kind of test we do; what's new got a line
 - [ ] CI is green and Codex is clean on the newest commit
+- [ ] Waiting was quiet: one check in the background, no PR watched, and no message that only said it's waiting (0)
 - [ ] No box is left empty: `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -E '^ *- \[ \]'` finds nothing
 
 ## After merging
