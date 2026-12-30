@@ -61,8 +61,11 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = ${mc.java}
 }
-${dataRun()}"""
+${namedCode()}${dataRun()}"""
     }
+
+    /** Which code belongs to the mod. Only Quilt wants to be told. */
+    internal open fun namedCode(): String = ""
 
     /** The run that generates data, and the task that uses it. */
     internal fun dataRun(into: String = "src/main/resources"): String {

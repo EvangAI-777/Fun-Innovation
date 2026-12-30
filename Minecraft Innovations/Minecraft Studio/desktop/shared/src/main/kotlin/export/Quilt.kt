@@ -32,6 +32,18 @@ class QuiltExporter(project: ModProject, files: Files) : FabricExporter(project,
     override fun apiArtifact(): String =
         if (ownLibrary) "org.quiltmc.quilted-fabric-api:quilted-fabric-api:${pins["qfapi"]}" else super.apiArtifact()
 
+    override fun namedCode(): String =
+        """
+// Tells Quilt which code belongs to the mod
+loom {
+    mods {
+        register('$modId') {
+            sourceSet 'main'
+        }
+    }
+}
+"""
+
     override fun entrypoints() = super.entrypoints().mapKeys { (name, _) -> if (name == "main" && ownLibrary) "init" else name }
 
     override fun writeMetadata() {
