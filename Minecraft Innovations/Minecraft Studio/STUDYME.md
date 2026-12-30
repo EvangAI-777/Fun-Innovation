@@ -209,7 +209,7 @@ Charlie asked whether that really means every check. The list for this round, be
 - all 25 pairs of loader and version, each with data, server and game window
 - the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which were not among the 75 runs
 - every picture looked at by eye, next to an older one (done: 341 pictures, side by side for all loaders and versions, and compared by numbers with the round of the day before. Every loader shows the same on the same Minecraft. The big differences to the day before are the End, which was photographed too early then, and NeoForge 1.20.4, which still had its bug in that round)
-- the loaders next to each other on the same Minecraft: generated data and server results
+- the loaders next to each other on the same Minecraft: generated data and server results (the data is done: every file that Fabric has is on the other loaders, too, and says the same, apart from the "count: 1" that NeoForge writes out in three cooking recipes on 1.21.3 to 1.21.11. Forge and NeoForge have 28 files more, because they add land to biomes with files)
 - the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
 
 Not covered: the two packs on their own in 1.20 to 1.21.4. Minecraft's own test server for packs is there since 1.21.5. On those versions the same files are tried inside the mods.
