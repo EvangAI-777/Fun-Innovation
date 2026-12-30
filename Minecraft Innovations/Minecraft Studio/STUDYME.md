@@ -540,6 +540,13 @@ The data model and export engine are the foundation that validates the core abst
 
 Every piece of this puzzle has been built in isolation by the Minecraft modding community -- Blockbench for visual tooling, Architectury for cross-loader abstraction, IntelliJ's Minecraft Development plugin for IDE integration. Nobody has assembled them into one coherent application. The testing phase proves the abstraction works. Visual editors, the embedded viewport, and the full IDE shell build on top.
 
+### What's new in v0.6.1
+
+- Minecraft 1.21.11 and 26.4.1, in the Python Studio and in the Kotlin window: Fabric, NeoForge, Forge and Architectury have both, and Quilt has 1.21.11. All the older versions are still there.
+- **The one exception:** Quilt doesn't work on 26.4.1 yet. Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader stands in for 0.19.5. The Studio says so when you pick it. It comes as soon as Quilt has a loader that fits.
+- On NeoForge 1.20.4, mods can change Minecraft's own blocks and colors now. Before, nothing happened.
+- Quilt's build file names the mod's code, so its log has no warning about that any more.
+
 ### The desktop app -- v0.6.0
 
 ![Minecraft Studio with the test mod open: a village on a hill, a hound next to a chicken, and particles](./Design/images/window.png)
