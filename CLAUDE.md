@@ -222,6 +222,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 
 - **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
 - **Versions (5.4):** `python3 tools/versions.py` checks all of them, and every test count. It's in `make test-modular`, so CI goes red when one is behind. Charlie's, on 2026-12-30: every single one, nothing skipped. It opens every document and every script of this repository, and a number that isn't in its list is a mistake, whether it's current or an old one that was left behind. A line about the past goes into `HISTORY` there, a loader's or a library's version into `OTHERS`.
+  - **Not checked on purpose, for now:** the original projects in `INVALID_REQUEST` and OvertaleRPG have no version (`UNVERSIONED` there), and Minecraft Studio's `Design/HISTORY.md`, its list of Minecraft's own names, and the libraries in `vendor/` aren't opened (`SKIP`). Charlie's, on 2026-12-30: something left out like this is to be changed when that project gets updated. In the PR that updates it, take it off `UNVERSIONED` or `SKIP`, give it its places in `PROJECTS` and `COUNTS`, and change this note.
 - **Tests (3):** in the project's own `tests/` folder. What has to run for real is in "Checking Things for Real".
 - **Docs (4):**
 
@@ -231,6 +232,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 | **A version** | The project's own files, its docs, `README.md`, `index.html` and the structure at the top of this file. `python3 tools/versions.py "<project>" <version>` does all of it but the changelog entry, which comes first in the project's doc |
 | **Tests added or removed** | The counts in this file, `README.md`, `index.html` and the project's docs. `python3 tools/versions.py --counts` counts them and does it |
 | **A new project, or one that moved** | All of the above, the home page, `tests/modular/`, and its own license and tests inside its folder |
+| **A project that the version check leaves out gets updated** | Take it into `tools/versions.py` in the same PR, see "Not checked on purpose" above |
 | **Minecraft Studio** | `STUDYME.md`, `desktop/PICKME.md` for the window, `Design/` for plans |
 | **A new kind of test, a rule, or how a PR goes** | This file and `.github/pull_request_template.md` |
 | **What Codex should look for** | `AGENTS.md`, saying the same as this file |

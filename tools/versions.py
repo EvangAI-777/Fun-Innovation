@@ -6,7 +6,7 @@
 
 The check goes through every document and every script. It fails when a place is behind, when a changelog has no entry for the
 version, when a version or a count stands somewhere that isn't listed here, the old ones too, and when a project is missing
-from the list. `make test-modular` runs it.
+from the list. `make test-modular` runs it. What it leaves out is in UNVERSIONED and SKIP. When such a project gets updated, it comes in, in the same PR.
 
 In the places, {v} is the version, {n} is a number of tests, {d} is another number, and … is anything in between: on the same line in a doc,
 on the same card on the home page.
