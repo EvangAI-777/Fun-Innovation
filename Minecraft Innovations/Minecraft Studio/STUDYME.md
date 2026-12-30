@@ -205,7 +205,7 @@ At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped:
 Charlie asked whether that really means every check. The list for this round, before its PR:
 
 - all 25 pairs of loader and version, each with data, server and game window
-- the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which had not run since the window got the new versions
+- the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which were not among the 75 runs
 - every picture looked at by eye, next to an older one
 - the loaders next to each other on the same Minecraft: generated data and server results
 - the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
