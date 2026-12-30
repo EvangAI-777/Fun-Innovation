@@ -208,6 +208,8 @@ That's in since 01:24 UTC. Fabric and NeoForge pass on 1.20.4 with it. Forge on 
 
 All 75 were green, and there was still something in the logs. Quilt Loader said on every start that our mod "is not included in the loom 'mods' block! This will be an error in a future version of Loader!" It was right, and it said so on all four Quilt versions. The build file names the mod and its code now, from Python and from the window, and the 12 Quilt runs go again. So a round's logs get read, too, and not only its results.
 
+**Those 12 are through since 02:10 UTC on 2026-12-30.** Quilt on 1.20.4, 1.21.3, 1.21.4 and 1.21.11, each with data, server and game window, all passed, and Quilt's line is gone from all 12 logs. Still to do for them: their new pictures next to the ones from before the fix, and then all of `make test` once more, because the fix came after the last full run.
+
 Charlie asked whether that really means every check. The list for this round, before its PR:
 
 - all 25 pairs of loader and version, each with data, server and game window
