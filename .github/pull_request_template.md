@@ -78,6 +78,7 @@
 - [ ] Nothing was skipped, or it says what and why
 - [ ] What wasn't tested is said, and Charlie knows
 - [ ] Docs, credit lines and Claude's memory say what is true now, and the test files, their comments and counts were looked through for old information
+- [ ] Nothing found on the way is only in the chat: every list, test and table is up to date, and what waits on the side branch is written down here or goes into the next PR
 - [ ] This template still lists every kind of test we do; what's new got a line
 - [ ] CI is green and Codex is clean on the newest commit
 - [ ] No box is left empty: `gh api repos/EvangAI-777/Fun-Innovation/pulls/<number> --jq .body | grep -E '^ *- \[ \]'` finds nothing
