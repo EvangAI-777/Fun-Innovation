@@ -208,7 +208,7 @@ Charlie asked whether that really means every check. The list for this round, be
 
 - all 25 pairs of loader and version, each with data, server and game window
 - the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which were not among the 75 runs
-- every picture looked at by eye, next to an older one
+- every picture looked at by eye, next to an older one (done: 341 pictures, side by side for all loaders and versions, and compared by numbers with the round of the day before. Every loader shows the same on the same Minecraft. The big differences to the day before are the End, which was photographed too early then, and NeoForge 1.20.4, which still had its bug in that round)
 - the loaders next to each other on the same Minecraft: generated data and server results
 - the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
 
