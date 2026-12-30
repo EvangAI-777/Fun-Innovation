@@ -290,7 +290,7 @@ Each layer is a usable product on its own:
 - **v0.5.0** -- **Shipped.** Every visual editor as a Python API with undo, and the validation engine they share. 1413 tests.
 - **v0.5.x** -- **x64 desktop IDE.** `mcstudio.exe` with Roblox Studio-inspired panel UX, wrapping the export engine. **v0.5.1 is out**, with the first window: [download it](https://github.com/EvangAI-777/Fun-Innovation/releases). v0.5.2 adds textures, seeds, settings for server owners and Java data generation. v0.5.3 adds a picture for each side of a block, looks for blocks, and shaders.
 - **v0.6.0** -- Desktop project editor (Java/Kotlin). Create mods visually, export to any loader. No code editing or preview, but functional. **It's out** since 2026-12-28: [download](https://github.com/EvangAI-777/Fun-Innovation/releases) `mcstudio-window.zip`, next to `mcstudio.exe`.
-- **v0.6.1** -- The two newest Minecrafts, 1.21.11 and 26.4.1, for Fabric, NeoForge, Forge and Architectury, in both windows. Quilt has 1.21.11; 26.4.1 is the one exception, until there's a Quilt Loader that fits.
+- **v0.6.1** -- The two newest Minecrafts, 1.21.11 and 26.4.1, for Fabric, NeoForge, Forge and Architectury, in both windows. Quilt has 1.21.11; 26.4.1 is the one exception, until there's a Quilt Loader that fits. **It's out** since 2026-12-30: [download](https://github.com/EvangAI-777/Fun-Innovation/releases/tag/mcstudio-v0.6.1).
 - **v0.7.0** -- Desktop project editor with code editing. Competitive with IntelliJ + Minecraft Development plugin for the visual workflow.
 - **v1.0.0** -- The full vision. Roblox Studio for Minecraft.
 

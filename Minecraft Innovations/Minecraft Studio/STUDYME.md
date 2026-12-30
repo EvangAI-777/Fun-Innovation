@@ -542,6 +542,8 @@ Every piece of this puzzle has been built in isolation by the Minecraft modding 
 
 ### What's new in v0.6.1
 
+[Out since 2026-12-30](https://github.com/EvangAI-777/Fun-Innovation/releases/tag/mcstudio-v0.6.1), with `mcstudio.exe` and `mcstudio-window.zip`.
+
 - Minecraft 1.21.11 and 26.4.1, in the Python Studio and in the Kotlin window: Fabric, NeoForge, Forge and Architectury have both, and Quilt has 1.21.11. All the older versions are still there.
 - **The one exception:** Quilt doesn't work on 26.4.1 yet. Fabric API needs Fabric Loader 0.20 there, and the newest Quilt Loader stands in for 0.19.5. The Studio says so when you pick it. It comes as soon as Quilt has a loader that fits.
 - On NeoForge 1.20.4, mods can change Minecraft's own blocks and colors now. Before, nothing happened.

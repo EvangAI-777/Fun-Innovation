@@ -22,7 +22,7 @@ Both projects target **x64 Windows desktop application releases** as their prima
 - **GeoVox** → `geovox.exe` — desktop terrain editor drawing UI/layout from WorldPainter and similar tools. Map viewport, brush palette, layer management, import/export wizards. Pipeline modules (ingest, palette, export) built and tested in Python CI, then compiled into the GUI application via PyInstaller/Nuitka.
 - **Minecraft Studio** → `mcstudio.exe` — full desktop IDE drawing heavily from Roblox Studio's panel-based UX. Dockable Explorer/Properties panels, visual editors, 3D viewport, code editor. Export engine modules (model, codegen, export) built and tested in Python CI, then compiled into the IDE. A first simple window is here, opening with a village, a hound and a chicken.
 
-[`mcstudio.exe` can be downloaded](https://github.com/EvangAI-777/Fun-Innovation/releases) since v0.5.1. Since v0.6.0 the new window comes with it, as `mcstudio-window.zip`. v0.6.1 brings Minecraft 1.21.11 and 26.4.1. GitHub Actions CI builds the binaries on tagged releases. No Python installation required for end users.
+[`mcstudio.exe` can be downloaded](https://github.com/EvangAI-777/Fun-Innovation/releases) since v0.5.1. Since v0.6.0 the new window comes with it, as `mcstudio-window.zip`. v0.6.1, out since 2026-12-30, brings Minecraft 1.21.11 and 26.4.1. GitHub Actions CI builds the binaries on tagged releases. No Python installation required for end users.
 
 ## What Belongs Here
 
