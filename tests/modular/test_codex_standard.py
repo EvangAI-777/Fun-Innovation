@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # The same in all three repositories. When the standard changes, change it in all three, and this too.
-FINGERPRINT = "41b0978321807af4"
+FINGERPRINT = "a7863b869c0852dd"
 
 
 def test_the_codex_standard_is_the_same_in_all_three():  # by its fingerprint, the other two aren't read

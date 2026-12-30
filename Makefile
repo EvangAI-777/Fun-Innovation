@@ -1,4 +1,4 @@
-.PHONY: test test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular install install-luau clean
+.PHONY: test versions test-geovox test-roblox test-originals test-automuse test-mcstudio test-omniversal test-modular install install-luau clean
 
 GEOVOX_DIR = Minecraft Innovations/GeoVox
 AUTOMUSE_DIR = Audio Innovations/AutoMuse
@@ -29,6 +29,9 @@ test-omniversal:
 
 test-modular:
 	pytest tests/modular/ -v
+
+versions:
+	python3 tools/versions.py
 
 install:
 	cd "$(GEOVOX_DIR)" && pip install -e ".[all]" pytest

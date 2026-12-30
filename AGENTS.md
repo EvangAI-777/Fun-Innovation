@@ -34,7 +34,7 @@ Check these first. Most of them come from something that really went wrong here:
    - Undo, New, Open and closing the window never lose unsaved work.
 7. **Roblox.** Text from players goes through Roblox's filter before others see it, private text only goes to its writer, and a save that can't be read is never overwritten. The server checks who may do something, and how much of it, before it calls the filter or the storage. Those calls wait, so what was true before them is checked again after them: the player may have left, or changed it again. The 7 games share the same `pretend_roblox.luau`, `pretend_roblox.py` and `test_scripts.py`.
 8. **Tests.** New behavior has a test that fails on the old code. No test depends on luck, and none is skipped or weakened to get green.
-9. **Counts, versions and credits** match everywhere they're written: `CLAUDE.md`, `README.md`, `index.html` and the project's docs.
+9. **Counts, versions and credits** match everywhere they're written: `CLAUDE.md`, `README.md`, `index.html` and the project's docs. `tools/versions.py` knows every place of a version or test count. A new place, or a new project, that isn't in its list is a finding.
 10. **Accuracy.** A claim in a doc, comment, commit or PR that the diff or the record contradicts is a finding.
 11. **Web pages.** Full or blocked storage, a refused library and a failed import are said, not reported as success. Omniversal Calculator: a fix for one formula has to hold for the whole kind (negative, scientific, already in parentheses).
 12. **This repository works alone, too.** A test, workflow or release that reads or waits for another repository of Charlie's is a finding.

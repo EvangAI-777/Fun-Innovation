@@ -1,0 +1,66 @@
+"""Every version and every test count is the same everywhere: tools/versions.py knows all the places.
+
+The planted mistakes run on a copy, so they show that the check really notices each kind.
+"""
+
+import importlib.util
+import shutil
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[2]
+SPEC = importlib.util.spec_from_file_location("versions", ROOT / "tools/versions.py")
+versions = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(versions)
+
+
+def test_every_version_is_current():
+    assert versions.check_versions() == []
+
+
+def test_every_test_count_is_current():
+    assert versions.check_counts() == []
+
+
+@pytest.fixture
+def copy(tmp_path, monkeypatch):
+    """The files that hold versions, in a folder where a test may change them."""
+    files = [file for file in versions.tracked() if file.endswith((".md", ".html", ".toml", ".kts", "__init__.py"))]
+    for file in files:
+        (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / file, tmp_path / file)
+    monkeypatch.setattr(versions, "ROOT", tmp_path)
+    monkeypatch.setattr(versions, "tracked", lambda: files)
+    assert versions.check_versions() == []
+    return tmp_path
+
+
+@pytest.mark.parametrize("name", versions.PROJECTS)
+def test_notices_every_place(copy, name):
+    """Puts another version into each place of the project, one after the other, and the check names that file."""
+    for file, place in versions.PROJECTS[name][2][1:]:
+        before = versions.text(file)
+        versions.write(file, place, "9.9.9")
+        assert any(problem.startswith(file) for problem in versions.check_versions()), (file, place)
+        (copy / file).write_text(before, encoding="utf-8", newline="")
+
+
+@pytest.mark.parametrize("name", versions.PROJECTS)
+def test_updates_every_place(copy, name):
+    """A new version arrives everywhere, and what's left to do is the changelog, which a person writes."""
+    changelog = versions.PROJECTS[name][1]
+    for place in versions.PROJECTS[name][2]:
+        versions.write(*place, "9.9.9")
+    problems = versions.check_versions()
+    assert versions.current(name) == "9.9.9"
+    assert [problem.split(":")[0] for problem in problems] == ([changelog[0]] if changelog else [])
+
+
+def test_notices_new_places_and_projects(copy, monkeypatch):
+    readme = copy / "README.md"
+    readme.write_text(readme.read_text(encoding="utf-8") + "\nNow with v7.7.7\n", encoding="utf-8", newline="")
+    monkeypatch.delitem(versions.PROJECTS, "GeoVox")
+    problems = "\n".join(versions.check_versions())
+    assert "v7.7.7 isn't in tools/versions.py" in problems
+    assert "GeoVox has no version" in problems

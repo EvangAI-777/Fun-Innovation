@@ -72,6 +72,7 @@
 <!-- Do these again at the very end, on the newest commit. Things change while a PR is open. -->
 
 - [ ] New or changed behavior has tests, and out-of-date tests are updated
+- [ ] Every version and test count is current: `python3 tools/versions.py`
 - [ ] Test counts match a fresh `make test`, everywhere they are written (CLAUDE.md, README.md, index.html)
 - [ ] The docs of every project this touches say what it does now, versions included
 - [ ] This title and description cover everything in the PR, also what was added later

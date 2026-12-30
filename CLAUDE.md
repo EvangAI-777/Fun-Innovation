@@ -24,6 +24,7 @@ OMNI INNOVATIONS/
 Undertale Innovations/
   OvertaleRPG/            — Fan game revival (on hold, engine not picked yet)
 tests/modular/            — Pulls every project out on its own and tests it (each project's tests are in its own tests/ folder)
+tools/versions.py        — Every version and test count, and all the places that repeat one: checks them and updates them
 AGENTS.md                 — What Codex reads by itself: the rules here, and what to look for in a review
 .github/workflows/        — CI (ci.yml), the Windows apps (mcstudio-exe.yml, mcstudio-desktop.yml) and GitHub Pages (pages.yml)
 ```
@@ -33,14 +34,15 @@ AGENTS.md                 — What Codex reads by itself: the rules here, and wh
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3160 tests)
+make test             # Run all 7 test suites (3193 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (108 tests)
+make test-modular     # Every project works when pulled out on its own (141 tests)
+make versions         # Every version and test count is the same everywhere (also part of test-modular)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -190,7 +192,7 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 - **5.1 Read the whole `git diff`.** Every line, not a skim.
 - **5.2 Ordered lists:** every place that gives the same order agrees.
 - **5.3 "Always / never / first / last" statements:** search the diff for the subject; nothing in it contradicts them.
-- **5.4 Versions, counts, build numbers, PR numbers, commits and dates** match across every file that names them.
+- **5.4 Versions, counts, build numbers, PR numbers, commits and dates** match across every file that names them. Every repository has a command of its own, named below, that knows each place of every version, updates all of them, and fails when one is behind or a new place isn't in its list. A new place goes into that list in the same commit.
 - **5.5 Stale references:** search all the main docs for the version, count, build or wording being changed, not only the headlines. Tables, plans and small headings hide them.
 - **5.6 Verify by artifact:** to confirm that something is recorded, search for its commit, PR number or build number, not the topic.
 - **5.7 Fix every inconsistency before committing.** Not in a follow-up.
@@ -219,14 +221,15 @@ For every commit that touches docs, or any file with links, ordered lists, versi
 ### The Codex Standard in Fun-Innovation
 
 - **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
+- **Versions (5.4):** `python3 tools/versions.py` checks all of them, and every test count. It's in `make test-modular`, so CI goes red when one is behind. Charlie's, on 2026-12-30: every single one, nothing skipped.
 - **Tests (3):** in the project's own `tests/` folder. What has to run for real is in "Checking Things for Real".
 - **Docs (4):**
 
 | The change | Update |
 |------------|--------|
 | **A project does something new or different** | Its main doc (`*ME.md`) with version and credits, its `SETUP.md` for a Roblox game, its roadmap if it has one, the theme's `*ME.md` |
-| **A version** | The project's own files, its docs, `README.md`, `index.html` and the structure at the top of this file |
-| **Tests added or removed** | The counts in this file, `README.md`, `index.html` and the project's docs |
+| **A version** | The project's own files, its docs, `README.md`, `index.html` and the structure at the top of this file. `python3 tools/versions.py "<project>" <version>` does all of it but the changelog entry, which comes first in the project's doc |
+| **Tests added or removed** | The counts in this file, `README.md`, `index.html` and the project's docs. `python3 tools/versions.py --counts` counts them and does it |
 | **A new project, or one that moved** | All of the above, the home page, `tests/modular/`, and its own license and tests inside its folder |
 | **Minecraft Studio** | `STUDYME.md`, `desktop/PICKME.md` for the window, `Design/` for plans |
 | **A new kind of test, a rule, or how a PR goes** | This file and `.github/pull_request_template.md` |
