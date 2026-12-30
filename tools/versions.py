@@ -281,8 +281,8 @@ def behind(places, number, what):
 
 
 def allowed(file, content, places):
-    """Which parts of a file are in the list: the places, the changelog entries and the lines that are history."""
-    spans = [m.span() for name, place in places if name == file for m in pattern(file, place).finditer(content)]
+    """Which parts of a file are in the list: the numbers of the places, the changelog entries and the lines that are history."""
+    spans = [m.span(1) for name, place in places if name == file for m in pattern(file, place).finditer(content)]
     for name, start in HISTORY:
         if name == file:
             for m in re.finditer(re.escape(start), content):

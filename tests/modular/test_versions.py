@@ -176,3 +176,24 @@ def test_changes_nothing_when_a_place_is_gone(copy, name):
         assert {each: versions.text(each) for each, _ in places} == {**before, file: content}
         assert any(file in problem and "isn't there any more" in problem for problem in versions.check_versions())
         (copy / file).write_text(before[file], encoding="utf-8", newline="")
+
+
+GAPS = [(file, place) for places in [*(own for *_, own in versions.PROJECTS.values()), *(own for _, own in versions.COUNTS.values())]
+        for file, place in places if "…" in place]
+
+
+@pytest.mark.parametrize("what", ["version", "count"])
+def test_a_place_only_covers_its_own_number(copy, what):
+    """What stood between the words of a place and its number used to pass along with it."""
+    stray, check = ("v9.9.9", versions.check_versions) if what == "version" else ("987 tests", versions.check_new_counts)
+    assert GAPS
+    for file in sorted({file for file, _ in GAPS}):
+        before = content = versions.text(file)
+        for place in {place for name, place in GAPS if name == file}:
+            start = place.split("…")[0]
+            content = versions.pattern(file, place).sub(lambda m: m[0].replace(start, f"{start} {stray} ", 1), content)
+        lines = {n for n, line in enumerate(content.split("\n"), 1) if stray in line}
+        (copy / file).write_text(content, encoding="utf-8", newline="")
+        problems = check()
+        (copy / file).write_text(before, encoding="utf-8", newline="")
+        assert lines and [n for n in lines if not any(p.startswith(f"{file}:{n}:") and stray in p for p in problems)] == []
