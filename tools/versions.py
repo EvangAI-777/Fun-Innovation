@@ -196,11 +196,11 @@ HISTORY = (
     (f"{STUDIO}/desktop/PICKME.md", "From v0.6.0 on"), (f"{STUDIO}/desktop/PICKME.md", "for the v0.6.0 release"),
 )
 # The Minecraft that a palette is for
-HISTORY += tuple((f"{GEOVOX}/{file}", '"version": "1.21"') for file in ("Design/ARCHITECTURE.md", *(
+HISTORY += tuple((f"{GEOVOX}/{file}", '"version": "1.21"') for file in ("Design/ARCHITECTURE.md", "tests/test_palette.py", *(
     f"palettes/{name}.json" for name in ("elevation-overlay", "nether", "slope-overlay", "steampunk", "vanilla-survival"))))
 # Versions of other people's software that a project's documents name: loaders, build tools, libraries
 OTHERS = {
-    "Minecraft Studio": """0.17.3 0.19.5 0.20.1 0.30.2 1.8.5 1.11.1 1.13.0 2.0.152 2.5.0 3.5.171 7.0.42 8.14.3 9.6.1 9.9.4 15.0.3 19.0.1 21.11.48
+    "Minecraft Studio": """0.17.3 0.19.5 0.20.1 0.30.2 1.8.5 1.11.1 1.13.0 2.0.152 2.5.0 3.4.3 3.5.171 7.0.42 8.14.3 9.6.1 9.9.4 15.0.3 19.0.1 21.11.48
                            23.3.6 53.1.0 54.1.0 61.2.6 68.0.2""".split(),
     "The Kitchen": ["0.160.0"], "The Loop of Resolution": ["4.3.5"],
 }
@@ -215,11 +215,14 @@ CELL = re.compile(r"(?<=\|) *\**(\d{1,3}(?:,\d{3})+|\d+)\** *(?=\|)")
 # "version": "1.2.3", __version__ = '1.2.3', version: str = "1.2.3", version "1.2.3"
 # The whole word, or the end of APP_VERSION and appVersion, but not of "conversion"
 CALLED = r"""(?:\w*(?:_|(?<=[a-z])(?=V)))?(?i:version)\w*(?:["']?\s*:\s*[a-z]+)?[\s"'`:=|*<>{\[-]{1,12}"""
-# 1.2.3, and the short one: v1.2, version 1.2, "version": "1.2"
-ANY_VERSION = re.compile(rf"(?<![\w.])(?:v?({VERSION})(?!\.?\d|-\w)|(?:v|{CALLED})(\d+\.(?:\d+|x))(?!\.?\d))")
+# 1.2.3, V1.2.3, app1.2.3 and 1.2.3-beta, and the short one: v1.2, ver. 1.2, version 1.2, "version": "1.2"
+ANY_VERSION = re.compile(rf"(?<![\d.])(?:(?i:v(?:er)?\.? ?)?({VERSION})(?!\.?\d)|(?:(?<!\w)(?i:v(?:er)?\.? ?)|(?<!\w){CALLED})(\d+\.(?:\d+|x))(?!\.?\d))")
+NUMBER = re.compile(r"\d\.[\dx]")
 CALLED_VERSION = re.compile(r"(?<!\w)" + CALLED + "$")
 DOCUMENTS = (".md", ".html", ".luau", ".toml", ".txt", ".json", ".properties", ".spec", ".yml", ".yaml")
-CODE = (".py", ".kt", ".kts", ".java")
+# In code, a line that gives a version its number: __version__ = "1.2.3", const val VERSION = "1.2.3", "version": "1.2.3"
+DECLARED = re.compile(r"""^\W*(?:[\w.<>]+\s+)*[\w.]*version\w*["']?\s*(?::\s*[\w.]+\s*(?==))?[=:]\s*["'`]*$""", re.IGNORECASE)
+CODE = (".py", ".kt", ".java")
 
 
 def text(file):
@@ -252,6 +255,20 @@ def current(name):
     return found(file, place)[0][1]
 
 
+def missing(places, what):
+    return [f"{file}: \"{place.strip()}\" isn't there any more ({what})" for file, place in places if not found(file, place)]
+
+
+def update(changes):
+    """Write every number to its places, but only when all of the places are there."""
+    problems = [problem for places, _, what in changes for problem in missing(places, what)]
+    if problems:
+        sys.exit("\n".join([*problems, "Nothing was changed"]))
+    for places, number, _ in changes:
+        for place in places:
+            write(*place, number)
+
+
 def tracked():
     names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
                            capture_output=True, check=True).stdout.decode()
@@ -259,13 +276,8 @@ def tracked():
 
 
 def behind(places, number, what):
-    problems = []
-    for file, place in places:
-        matches = found(file, place)
-        if not matches:
-            problems.append(f"{file}: \"{place.strip()}\" isn't there any more ({what})")
-        problems += [f"{file}: \"{place.strip()}\" says {m[1]}, and {what} is {number}" for m in matches if m[1] != str(number)]
-    return problems
+    return missing(places, what) + [f"{file}: \"{place.strip()}\" says {m[1]}, and {what} is {number}"
+                                    for file, place in places for m in found(file, place) if m[1] != str(number)]
 
 
 def allowed(file, content, places):
@@ -292,10 +304,27 @@ def documents(files):
 
 
 def is_minecraft(file, number, before, called):
-    """A number is a Minecraft version where the game is the subject, but not where something says it's its own version."""
+    """A number is a Minecraft version where the game is the subject, but not where something says it's its own version.
+
+    Code compares Minecraft versions and passes them along, and there only a line that sets a version is about its own."""
     if not MINECRAFTS.match(number) or not (file.startswith("Minecraft Innovations/") or file in SHARED):
         return False
-    return not called or file.endswith(CODE) or bool(re.search(r"(?i)(?:(?:minecraft|mc|pack)[ _]?version|versions)\W{0,12}$", before))
+    if not called or re.search(r"(?i)(?:(?:minecraft|mc|pack)[ _]?version(?::\s*\w+\s*(?==))?|versions)\W{0,12}$", before):
+        return True
+    return file.endswith(CODE) and not file.endswith("/setup.py") and not DECLARED.search(before)
+
+
+def versions_in(content):
+    """Every version in a text. It only looks around numbers with a dot, because reading everything takes five times as long."""
+    regions = []
+    for m in NUMBER.finditer(content):
+        first, last = content.rfind("\n", 0, max(0, m.start() - 99)) + 1, m.end() + 40
+        if regions and first <= regions[-1][1]:
+            regions[-1][1] = last
+        else:
+            regions.append([first, last])
+    for region in regions:
+        yield from ANY_VERSION.finditer(content, *region)
 
 
 def counted(content):
@@ -312,6 +341,9 @@ def counted(content):
 
 def check_versions():
     problems, places = [], []
+    gone = [problem for name in PROJECTS for problem in missing(PROJECTS[name][2][:1], name)]
+    if gone:
+        return gone
     versions = {name: current(name) for name in PROJECTS}
     for name, (_, changelog, own) in PROJECTS.items():
         problems += behind(own, versions[name], name)
@@ -326,10 +358,10 @@ def check_versions():
     for file, content in documents(files):
         spans = allowed(file, content, places)
         owner = next((name for name, (folder, *_) in PROJECTS.items() if file.startswith(folder + "/")), None)
-        for m in ANY_VERSION.finditer(content):
+        for m in versions_in(content):
             number = m[1] or m[2]
             before = content[content.rfind("\n", 0, m.start()) + 1:m.start(m.lastindex)]
-            called = bool(m[2] or m[0][0] == "v" or CALLED_VERSION.search(before))
+            called = bool(m[2] or m[0][0] in "vV" or CALLED_VERSION.search(before))
             if (any(start <= m.start(m.lastindex) and m.end() <= end for start, end in spans) or is_minecraft(file, number, before, called)
                     or number in OTHERS.get(owner, ())):
                 continue
@@ -386,15 +418,12 @@ def check_counts():
 
 def main(arguments):
     if arguments == ["--counts"]:
-        for places, number, _ in counts():
-            for place in places:
-                write(*place, number)
+        update(list(counts()))
     elif len(arguments) == 2:
         name, version = arguments
         if name not in PROJECTS or not re.fullmatch(VERSION, version):
             sys.exit(f"Give one of these and a version such as 1.2.3: {', '.join(PROJECTS)}")
-        for place in PROJECTS[name][2]:
-            write(*place, version)
+        update([(PROJECTS[name][2], version, name)])
     elif arguments:
         sys.exit(__doc__)
     every = list(counts())

@@ -23,6 +23,9 @@ def test_every_test_count_is_current():
     assert versions.check_counts() == []
 
 
+checked = []
+
+
 @pytest.fixture
 def copy(tmp_path, monkeypatch):
     """The files that hold versions, in a folder where a test may change them."""
@@ -32,7 +35,9 @@ def copy(tmp_path, monkeypatch):
         shutil.copy(ROOT / file, tmp_path / file)
     monkeypatch.setattr(versions, "ROOT", tmp_path)
     monkeypatch.setattr(versions, "tracked", lambda: files)
-    assert versions.check_versions() == []
+    if not checked:  # every test gets the same copy, so one look at it is enough
+        assert versions.check_versions() == []
+        checked.append(True)
     return tmp_path
 
 
@@ -121,6 +126,8 @@ def test_notices_new_places_and_projects(copy, monkeypatch):
     ("app.yml", "version: 7.7"), ("app.js", "const appVersion = '7.7';"),
     # Files that no list of endings would have had
     ("app.yaml", "version: 7.7"), ("app.cfg", "version = 7.7"), ("app.sh", 'VERSION="7.7"'), ("app.css", "/* Version 7.7 */"), ("VERSION", "v7.7.7"),
+    # Other ways to write one
+    ("app.md", "V7.7.7"), ("app.md", "V7.7"), ("app.md", "Ver. 7.7"), ("app.md", "v. 7.7.7"), ("app.md", "app7.7.7.zip"), ("app.md", "7.7.7-beta"),
 ])
 def test_notices_a_version_in_every_kind_of_file(copy, monkeypatch, name, words):
     files = [f"{folder}/{name}" for folder, *_ in versions.PROJECTS.values()]
@@ -141,12 +148,31 @@ def test_a_conversion_is_no_version(copy, monkeypatch):
 def test_only_minecrafts_own_versions_look_like_minecraft(copy, monkeypatch):
     """1.20.1 is a Minecraft. A project that says it's version 1.20.1 is a project with a version."""
     own = {f"{folder}/{name}": words for folder, *_ in versions.PROJECTS.values() for name, words in (
-        ("app.yml", "version: 1.20.1"), ("app.json", '{"version": "1.21.4"}'), ("NEW.md", "Now with v1.20.1"), ("app.toml", 'version = "26.4.1"'))}
+        ("app.py", '__version__ = "1.20.1"'), ("model.py", '    version: str = "1.20.1"'), ("App.kt", 'const val VERSION = "1.20.1"'),
+        ("App.java", 'private static final String VERSION = "1.20.1";'), ("app.kts", 'version = "1.20.1"'), ("setup.py", 'setup(name="x", version="1.20.1")'),
+        ("info.py", '    "version": "1.20.1",'), ("app.yml", "version: 1.20.1"), ("app.json", '{"version": "1.21.4"}'), ("NEW.md", "Now with v1.20.1"), ("app.toml", 'version = "26.4.1"'))}
     own[f"{versions.AUTOMUSE}/OTHER.md"] = "It's 1.20.1 today"
     game = {f"{versions.STUDIO}/{name}": words for name, words in (
         ("RUNS.md", "Runs on 1.20.1 and 26.4.1"), ("ON.md", "Minecraft version 1.21.4"), ("mc.json", '{"mc_version": "1.21.4"}'),
-        ("app.py", 'if version == "1.20.1":'))}
+        ("on.py", 'if version == "1.20.1":'), ("in.py", 'def project(version: str = "1.20.1"):'), ("to.kt", 'export(mod, version = "1.20.1")'),
+        ("mc.py", 'mc_version: str = "1.20.1"'), ("mc.kt", 'val minecraftVersion = "1.20.1"'))}
     for file, words in {**own, **game}.items():
         (copy / file).write_text(words + "\n", encoding="utf-8")
     monkeypatch.setattr(versions, "tracked", lambda known=versions.tracked(): [*known, *own, *game])
     assert {problem.split(":1: ")[0] for problem in versions.check_versions()} == set(own)
+
+
+@pytest.mark.parametrize("name", versions.PROJECTS)
+def test_changes_nothing_when_a_place_is_gone(copy, name):
+    """It used to change the other places first, and to stop halfway when the one that decides was gone."""
+    places = versions.PROJECTS[name][2]
+    for file, place in {places[0], places[-1]}:
+        before = {each: versions.text(each) for each, _ in places}
+        content = versions.pattern(file, place).sub("gone", before[file])
+        (copy / file).write_text(content, encoding="utf-8", newline="")
+        with pytest.raises(SystemExit) as stopped:
+            versions.main([name, "7.7.7"])
+        assert file in str(stopped.value) and "Nothing was changed" in str(stopped.value)
+        assert {each: versions.text(each) for each, _ in places} == {**before, file: content}
+        assert any(file in problem and "isn't there any more" in problem for problem in versions.check_versions())
+        (copy / file).write_text(before[file], encoding="utf-8", newline="")
