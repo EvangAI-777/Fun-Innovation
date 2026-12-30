@@ -202,6 +202,16 @@ As of 2026-12-30, 1.21.11 and 26.4.1 are through for every loader that has them:
 
 At 01:25 UTC that day 69 of 75 are through, and three of the older ones stopped: the server check of Fabric, NeoForge and Quilt on 1.20.4. It's the crafter again ("The crafter that wasn't there yet"), from the other side. The window exports one and the same mod for every version, with a crafter in every hall. The check counts blocks with Python's test mod, which leaves the crafters out on 1.20.4, and those three servers have the experiment switched on. So the village has crafters, and the list says air. Next: with `--window` the check gets its list from the window's own mod, and these run again.
 
+Charlie asked whether that really means every check. The list for this round, before its PR:
+
+- all 25 pairs of loader and version, each with data, server and game window
+- the data pack and the resource pack on their own (`try_packs.py`, `try_window.py`), which had not run since the window got the new versions
+- every picture looked at by eye, next to an older one
+- the loaders next to each other on the same Minecraft: generated data and server results
+- the Kotlin tests, the window's own `--check`, all of `make test`, and `make test-modular`
+
+Not covered: the two packs on their own in 1.20 to 1.21.4. Minecraft's own test server for packs is there since 1.21.5. On those versions the same files are tried inside the mods.
+
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
