@@ -191,6 +191,15 @@ python tests/build_exports.py --data                 # generate its data from Ja
 
 **Fabric for 1.21.11 and 26.4.1** goes through all the same checks, so that makes 18 combinations. These two need Gradle 9 and Java 25. If your `gradle` is an older one, put the command for the new one in the environment variable `NEWER_GRADLE`.
 
+**The new window's own exports, in the real game too.** The Kotlin window's files were always compared with Python's, and Python's were the ones that went into Minecraft. With `--window` the same checks take the mods that the window itself exported:
+
+```bash
+StudioCompose --check window-exports                                                        # the window exports every version
+python tests/build_exports.py fabric-26.4.1 --look --window window-exports                  # and one of them gets played
+```
+
+As of 2026-12-30, 1.21.11 and 26.4.1 are through for every loader that has them: 27 runs (9 mods, each with data, server and game window), all passed. The older versions are running.
+
 **NeoForge for 1.21.11 and 26.4.1** does the same, and with it there are 20. For 26.4.1 there are only beta versions of NeoForge so far, and we use 26.4.1.7-beta.
 
 **Forge for 1.21.11 and 26.4.1** as well, and now there are 22. Forge changed a lot on its own since 1.21.4: every event has a bus of its own, and its Gradle plugin is a new one.
