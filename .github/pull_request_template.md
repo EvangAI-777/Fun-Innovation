@@ -92,3 +92,4 @@
 - CI on main is green
 - GitHub Pages is through, and the live home page and the changed projects open
 - For a release: both files are there, `mcstudio.exe` and `mcstudio-window.zip`
+- The next PR is made ready from what's held on the branch
