@@ -53,6 +53,7 @@
 
 ## Checklist
 
+- [ ] The Codex Standard in `CLAUDE.md` was followed, steps 1 to 8, and a step was only skipped on purpose
 - [ ] Docs and test counts match the code (we don't downgrade from docs)
 - [ ] No new dependencies, or a reason why
 - [ ] No private information

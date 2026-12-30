@@ -32,14 +32,14 @@ tests/modular/            — Pulls every project out on its own and tests it (e
 ```bash
 make install          # Install GeoVox, AutoMuse, Minecraft Studio (editable) + pytest
 make install-luau     # Install Luau on Linux, so test-roblox skips nothing. Do this first when working on the Roblox games
-make test             # Run all 7 test suites (3158 tests)
+make test             # Run all 7 test suites (3159 tests)
 make test-geovox      # GeoVox tests (89 tests)
 make test-roblox      # The 7 Roblox games, played in a pretend Roblox (150 tests, needs luau)
 make test-originals   # Original project tests (72 tests)
 make test-automuse    # AutoMuse tests (427 tests)
 make test-mcstudio    # Minecraft Studio tests (1845 tests)
 make test-omniversal  # Omniversal suite (469 tests)
-make test-modular     # Every project works when pulled out on its own (106 tests)
+make test-modular     # Every project works when pulled out on its own (107 tests)
 make clean            # Remove __pycache__, *.egg-info, dist/, build/
 ```
 
@@ -109,12 +109,20 @@ make clean            # Remove __pycache__, *.egg-info, dist/, build/
   - **It's the same every time.** Charlie said yes to this routine for good on 2026-12-28, so a clean PR gets merged without asking again, unless Charlie says to hold off.
 - **Write the story down** — Bugs worth laughing about go in the project's docs, our own included. See `STUDYME.md`.
 
-## The Same in All Three Repos
+## The Codex Standard
 
-Charlie's, on 2026-12-29: what we found out about testing in one repository is true in all three (Fun-Innovation, Blended and Possibility). This list is the same in each. When one of them changes, change it in the other two as well.
+<!-- codex-standard:start. The same words in Fun-Innovation, Blended and Possibility. Change one, change all three, and the fingerprint in the check of each. -->
+
+Every change follows these steps, in this order, every time, whatever the size: code, docs, CI, a one-line fix. Ask at each step: *would Codex catch this?* Then catch it first. A step that doesn't apply is skipped on purpose, never by forgetting. Refer to items by number ("Codex Standard 3.2"). It's an item on the todo list before every commit, never after.
+
+It began in Blended, as a file of its own. Charlie made it the standard of all three repositories on 2026-12-30, in the file that every session reads first, because a rule in a separate file is a rule that gets missed. This part is the same, word for word, in Fun-Innovation, Blended and Possibility. When it changes in one, it changes in the other two as well, and a check in each repository notices when it doesn't. What's special to this repository comes right after it.
+
+### 0. Always
+
+Charlie's, on 2026-12-29: what we found out about testing in one repository is true in all three.
 
 - **Old information hides in test files, too.** When the docs get looked through, go through the tests with them: headers, comments, counts, test tools, workflows and templates. In Blended that led to shortcuts for things that were gone, in Possibility to seven wrong counts.
-- **Docs with every change.** Every doc a change touches is updated in the same PR: `CLAUDE.md`, the `*ME.md` files, `README.md`, the docs about tests, roadmaps, versions, counts and the credit lines. Older words stay next to the new ones.
+- **Docs with every change.** Every doc a change touches is updated in the same PR, the docs about tests, roadmaps, versions, counts and the credit lines included. Which docs that is in this repository is step 4. Older words stay next to the new ones.
 - **Lists, tests and tables are never held back for Codex.** When something is found, the list, test or table it belongs to is updated right then, and saved on GitHub on the side branch while Codex reads. It goes into the current PR or the next one, and before a PR is merged, the side branch is checked for what still has to come along. "We don't want Codex to start over" is a reason to use the side branch, never a reason to leave something out or let it get lost.
 - **The order for every PR.** Since 2026-12-30: (1) all the testing is done and through; (2) the PR is finalized: the held work goes on, and the title, the description and the boxes say what really ran; (3) Codex; with findings, back to 1 on the same PR; (4) when it's clean, the check audit and the merge; (5) all the tests after merging: CI on main, the deploys, the live page, a build if one is due; (6) while those run, the next PRs are made ready from the work held on the branches. Nothing stays behind on a branch.
 - **What's held goes back with the findings.** When Codex comes back with findings, the fixes and everything held for that repository go onto that same PR. It gets a new title and description, and goes back to Codex. When Codex comes back clean, the check audit is run, the PR is merged, and what's held becomes the next PR.
@@ -133,6 +141,94 @@ Charlie's, on 2026-12-29: what we found out about testing in one repository is t
 - **Every type for every kind of issue.** The whole table first, then all the fixes together, then all the tests, then the push.
 - **Review findings are checked in the code first.** What's real gets fixed, and the rest gets an answer with what was found.
 - **Blocked sites get a card, blocked deletes get looked at together.** No way around either, also right after a compaction.
+
+### 1. Start
+
+- **1.1 Branch.** `git fetch origin main`. If the session branch already merged, restart it from `origin/main` before writing anything: commits on a merged branch never reach `main`. If its PR is still open, keep committing to it.
+- **1.2 Todo list.** Three or more steps means a list, one item per step, marked done the moment it's done. This process is one of the items.
+- **1.3 Read before editing.** Read a whole file before editing it if it's longer than ~200 lines. Edit one logical section at a time. Revert a botched edit instead of fixing forward.
+- **1.4 Write accurately, everywhere.** This covers everything written: chat replies, commit messages, PR descriptions, review replies, comments and docs. Check each factual claim against its source before writing it: the commit, the diff, the log or screenshot, the record in the docs, Charlie's actual words. Quote verbatim. Don't round up: if a build verified three of five findings, say three. Don't embellish: an emoji isn't a grin. Say plainly what isn't verified or wasn't run. Screenshots, logs and crash logs are the ground truth. When a mistake of Claude's cost Charlie something, say what happened, without jokes. Historical records stay as written.
+
+### 2. Code
+
+Run what applies. State in the PR what could not be checked in this container.
+
+- **2.1 This repository's own checks.** Always, before the push. They're named below.
+- **2.2 Compiled code:** check each changed file, once without the change and once with it. Only new errors count.
+- **2.3 Python:** `python3 -m py_compile <file>`, then delete the `__pycache__` it creates.
+- **2.4 Workflows:** `actionlint` on `.github/workflows/*.yml` (`pip install actionlint-py` in a venv).
+- **2.5 YAML:** `python3 -c "import yaml; yaml.safe_load(open(path))"`.
+- **2.6 The code questions.** Answer each that applies, yes or no:
+  - Did I delete too much, or lose something the old version could do?
+  - Is there an include or import for everything I call?
+  - After a rename: does `grep -rn "old_name" . --exclude-dir=.git` return nothing?
+  - A format change: did I cover what writes it, what reads it, and what sorts files by it? When a search returns several hits in a file, did I read every one?
+  - A new name or look: did I check the names of the finished files, not only the words on the screen?
+  - Did I fix each wrong thing I found instead of labeling it?
+  - Is this a menu about something plainly wrong? Then fix it instead.
+
+### 3. Tests
+
+- **3.1 A kind of bug that shows in the source** gets an automatic check, tried against a planted mistake.
+- **3.2 What can run without a person** goes into the automatic tests, not onto Charlie's list.
+- **3.3 What needs a window** is tried by Claude first, with mouse and keyboard, on the version without the change and with it, and the pictures are looked at by eye. Only what needs Charlie's own computer, hands or ears goes on Charlie's list.
+- **3.4 A new rule or check** is run against the whole repository in the same session.
+- **3.5 The tests that are easy to forget, and the home page** are listed in the PR template. Keep the lines that apply, with their results.
+
+### 4. Docs
+
+Every change updates every doc it touches, in the same PR. The table for this repository is below; most changes match more than one row. Something the next session needs goes into the doc it belongs to, not only into the chat.
+
+### 5. Consistency
+
+For every commit that touches docs, or any file with links, ordered lists, versions, counts or decisions.
+
+- **5.1 Read the whole `git diff`.** Every line, not a skim.
+- **5.2 Ordered lists:** every place that gives the same order agrees.
+- **5.3 "Always / never / first / last" statements:** search the diff for the subject; nothing in it contradicts them.
+- **5.4 Versions, counts, build numbers, PR numbers, commits and dates** match across every file that names them.
+- **5.5 Stale references:** search all the main docs for the version, count, build or wording being changed, not only the headlines. Tables, plans and small headings hide them.
+- **5.6 Verify by artifact:** to confirm that something is recorded, search for its commit, PR number or build number, not the topic.
+- **5.7 Fix every inconsistency before committing.** Not in a follow-up.
+
+### 6. Commit and push
+
+- **6.1 One logical unit per commit, pushed immediately.** Never hold unpushed commits. The one thing that waits: while Codex reads, new work goes to the side branch.
+- **6.2 The message** says what changed and why. Write `build 57`, never `build #57`: GitHub turns `#57` into a link to PR 57. End with the attribution lines. No model identifiers.
+- **6.3 Commit before anything risky**, so there's a clean base to return to.
+
+### 7. Pull request
+
+- **7.1 Template.** Fill in the PR template. When later commits change what the PR does, rewrite the title and the description to match the final diff. Every claim in it is checked against the diff and the record before it's posted (1.4).
+- **7.2 The tests in it** cover every kind this PR needs, each with its result. "None" or "not touched" with the reason for a part that doesn't apply.
+- **7.3 Codex.** Check each finding against the code. Fix the real ones in the same PR, answer the rest with the traced reason. Reply on each thread with the commit, then resolve it. A PR is ready when Codex's latest review of the newest commit is clean, all threads are resolved, CI is green, and GitHub says it can be merged.
+
+### 8. Merge, build and session end
+
+- **8.1 Merge.** When it's ready: the check audit, then the merge with the full commit ID. Charlie's yes to that covers every clean PR; when Charlie says to hold off, hold off. Then stop watching the PR and restart the branch from `origin/main`.
+- **8.2 After the merge:** the tests on `main`, the deploys, the live page, and a build or release if one is due. What Charlie should try goes to Charlie in chat, and into the PR.
+- **8.3 Session end:** anything the next session needs is written into the doc it belongs to, and everything is pushed.
+
+<!-- codex-standard:end -->
+
+### The Codex Standard in Fun-Innovation
+
+- **Code (2.1):** `make test`, or the suite of the project first (see Build & Test Commands), and `make test-modular` before pushing exporter changes.
+- **Tests (3):** in the project's own `tests/` folder. What has to run for real is in "Checking Things for Real".
+- **Docs (4):**
+
+| The change | Update |
+|------------|--------|
+| **A project does something new or different** | Its main doc (`*ME.md`) with version and credits, its `SETUP.md` for a Roblox game, its roadmap if it has one, the theme's `*ME.md` |
+| **A version** | The project's own files, its docs, `README.md`, `index.html` and the structure at the top of this file |
+| **Tests added or removed** | The counts in this file, `README.md`, `index.html` and the project's docs |
+| **A new project, or one that moved** | All of the above, the home page, `tests/modular/`, and its own license and tests inside its folder |
+| **Minecraft Studio** | `STUDYME.md`, `desktop/PICKME.md` for the window, `Design/` for plans |
+| **A new kind of test, a rule, or how a PR goes** | This file and `.github/pull_request_template.md` |
+| **A mistake worth learning from** | "Mishaps to Learn From" in this file, and the project's story (`STUDYME.md` for the Studio) |
+
+- **Pull request (7):** Codex starts by itself when a PR opens, is marked ready, or gets a push.
+- **After the merge (8.2):** CI and GitHub Pages on `main`, the live pages, and for a Minecraft Studio release the link and the text (see Releases).
 
 ## What Holds This Together
 
